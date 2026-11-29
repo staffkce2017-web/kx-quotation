@@ -27,6 +27,12 @@ import {
   restorePhraseToThai,
   restoreUnitToThai,
 } from '../utils/quotationTranslator';
+import {
+  deduplicateFoodItems,
+  isFoodOrCateringItem,
+  normalizeComparableDate,
+  computeItemsTotalAmount,
+} from '../utils/foodDeduplication';
 
 function ProcessedSignatureImg({ src, alt, height, className }: { src: string; alt: string; height: number; className: string }) {
   const [processedSrc, setProcessedSrc] = useState<string>(src);
@@ -62,9 +68,10 @@ function ProcessedSignatureImg({ src, alt, height, className }: { src: string; a
 export function consolidateDocumentItems(items: QuotationItem[]): QuotationItem[] {
   if (!items || items.length === 0) return [];
 
-  const result: (QuotationItem & { _dates?: string[] })[] = [];
+  const uniqueItems = deduplicateFoodItems(items);
+  const result: (QuotationItem & { _dates?: string[]; _normDates?: string[] })[] = [];
 
-  for (const item of items) {
+  for (const item of uniqueItems) {
     let cleanDesc = (item.description || '')
       // 1. Remove day notes
       .replace(/\s*•\s*วันธรรมดา\s*จันทร์\s*-\s*ศุกร์/gi, '')
@@ -93,29 +100,42 @@ export function consolidateDocumentItems(items: QuotationItem[]): QuotationItem[
       cleanDesc += ')'.repeat(openCount - closeCount);
     }
 
-    const time = (item.usageTime || item.eventTime || '').trim();
+    const isFood = isFoodOrCateringItem(item) || isFoodOrCateringItem(cleanDesc);
+    const time = isFood ? '' : (item.usageTime || item.eventTime || '').trim();
     const unitPrice = Number(item.unitPrice) || 0;
-    const discountPercent = Number(item.discountPercent) || 0;
+    const discountPercent = isFood ? 0 : (Number(item.discountPercent) || 0);
     const unit = (item.unit || '').trim();
     const itemDate = (item.usageDate || item.eventDate || '').trim();
+    const normItemDate = normalizeComparableDate(itemDate);
     const itemJobTitle = (item.jobTitle || '').trim();
 
     const existingIndex = result.findIndex(
       (r) =>
         r.description.trim() === cleanDesc &&
-        (r.usageTime || r.eventTime || '').trim() === time &&
+        (isFood || (r.usageTime || r.eventTime || '').trim() === time) &&
         (r.jobTitle || '').trim() === itemJobTitle &&
         (Number(r.unitPrice) || 0) === unitPrice &&
-        (Number(r.discountPercent) || 0) === discountPercent &&
+        (isFood || (Number(r.discountPercent) || 0) === discountPercent) &&
         (r.unit || '').trim() === unit
     );
 
     if (existingIndex >= 0) {
       const existing = result[existingIndex];
+      const existingNormDates = existing._normDates || [];
+      const isSameOrEmptyDate = !normItemDate || existingNormDates.includes(normItemDate);
+
+      // Never sum quantities/amounts for same-date or undated duplicate food rows
+      if (isFood && isSameOrEmptyDate) {
+        continue;
+      }
+
       const dates = existing._dates || (existing.usageDate ? [existing.usageDate] : []);
       if (itemDate) {
         dates.push(itemDate);
       }
+      const nextNormDates = normItemDate
+        ? Array.from(new Set([...existingNormDates, normItemDate]))
+        : existingNormDates;
 
       const mergedQty = (Number(existing.quantity) || 1) + (Number(item.quantity) || 1);
       const subtotal = mergedQty * unitPrice;
@@ -131,6 +151,7 @@ export function consolidateDocumentItems(items: QuotationItem[]): QuotationItem[
         eventDate: formattedDateRange,
         jobTitle: itemJobTitle || existing.jobTitle,
         _dates: dates,
+        _normDates: nextNormDates,
       };
     } else {
       const dates = itemDate ? [itemDate] : [];
@@ -138,10 +159,14 @@ export function consolidateDocumentItems(items: QuotationItem[]): QuotationItem[
       result.push({
         ...item,
         description: cleanDesc || item.description,
+        discountPercent,
         usageDate: formattedDate || itemDate,
         eventDate: formattedDate || itemDate,
+        usageTime: isFood ? '' : (item.usageTime || ''),
+        eventTime: isFood ? '' : (item.eventTime || ''),
         jobTitle: itemJobTitle,
         _dates: dates,
+        _normDates: normItemDate ? [normItemDate] : [],
       });
     }
   }
@@ -300,7 +325,8 @@ export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
     }
   })();
 
-  const totalAmount = quotation.items.reduce((sum, item) => sum + item.amount, 0);
+  const consolidatedItemsList = consolidateDocumentItems(quotation.items);
+  const totalAmount = computeItemsTotalAmount(consolidatedItemsList);
   const thaiBahtText = isEn ? arabicToEnglishBahtText(totalAmount) : arabicToThaiBahtText(totalAmount);
 
   // Dynamic Spacing classes
@@ -390,7 +416,6 @@ export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
   }[settings.fontSize || 'normal'];
 
   // Maintain exactly all requested empty reserve rows (default 10)
-  const consolidatedItemsList = consolidateDocumentItems(quotation.items);
   const targetFillerRows = settings.minEmptyRows !== undefined ? Math.max(0, settings.minEmptyRows) : 10;
 
   return (
@@ -700,7 +725,7 @@ export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
           </thead>
           <tbody className={settings.showRowDividerLines ? "divide-y divide-neutral-200" : ""}>
             {/* Job Title Row (Fallback when global jobTitle is specified and no items have room-specific jobTitle) */}
-            {quotation.jobTitle && !consolidateDocumentItems(quotation.items).some((it) => it.jobTitle) && (
+            {quotation.jobTitle && !consolidatedItemsList.some((it) => it.jobTitle) && (
               <tr className="divide-x divide-neutral-800">
                 <td className="py-1 px-1.5 text-center align-top font-normal text-neutral-400 w-10"></td>
                 <td colSpan={5} className="py-1.5 px-2.5 bg-neutral-100/30">
@@ -714,7 +739,7 @@ export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
             )}
 
             {/* Line Items */}
-            {consolidateDocumentItems(quotation.items).map((item, index) => {
+            {consolidatedItemsList.map((item, index) => {
               const cleanDescription = item.description || '';
               const rawDate = item.usageDate || item.eventDate || '';
               const displayDate = isEn 

@@ -49,6 +49,11 @@ import {
   loadQuotationsLocalCache,
   saveQuotationsLocalCache,
 } from './services/quotationFirestore';
+import {
+  deduplicateFoodItems,
+  computeItemsTotalAmount,
+  sanitizeQuotationFoodItems,
+} from './utils/foodDeduplication';
 
 const DEFAULT_WORKSPACE_APPS: WorkspaceApp[] = [
   {
@@ -332,6 +337,7 @@ function AppContent() {
       const k = event.key.toLowerCase();
       if (
         k.includes('line_oa_kx') ||
+        k.includes('kx_quotation_prefill') ||
         k.includes('booking_prefill') ||
         k.includes('customer_prefill') ||
         k === 'kx_selected_customer'
@@ -352,6 +358,10 @@ function AppContent() {
     const channels: BroadcastChannel[] = [];
     if (typeof BroadcastChannel !== 'undefined') {
       const channelNames = [
+        'kx-quotation',
+        'kx-quotation-sync',
+        'kx_quotation_sync',
+        'quotation-sync',
         'line-oa-kx',
         'line-oa-kx-quotation',
         'kx-quotation-events',
@@ -411,25 +421,26 @@ function AppContent() {
 
     if (incoming.mode === 'edit' && existing) {
       const prefilledFromIncoming = buildBookingPrefillQuotation(incoming);
+      const cleanExisting = sanitizeQuotationFoodItems(existing);
       setEditingQuotation({
-        ...existing,
+        ...cleanExisting,
         customer: {
-          ...existing.customer,
+          ...cleanExisting.customer,
           customerCode:
             incoming.customerCode?.trim() ||
-            existing.customer?.customerCode ||
+            cleanExisting.customer?.customerCode ||
             prefilledFromIncoming.customer?.customerCode ||
             '',
-          name: existing.customer?.name || prefilledFromIncoming.customer?.name || '',
-          taxId: existing.customer?.taxId || prefilledFromIncoming.customer?.taxId || '',
-          address: existing.customer?.address || prefilledFromIncoming.customer?.address || '',
+          name: cleanExisting.customer?.name || prefilledFromIncoming.customer?.name || '',
+          taxId: cleanExisting.customer?.taxId || prefilledFromIncoming.customer?.taxId || '',
+          address: cleanExisting.customer?.address || prefilledFromIncoming.customer?.address || '',
           contactPerson:
-            existing.customer?.contactPerson ||
+            cleanExisting.customer?.contactPerson ||
             prefilledFromIncoming.customer?.contactPerson ||
             '',
-          mobile: existing.customer?.mobile || prefilledFromIncoming.customer?.mobile || '',
-          phone: existing.customer?.phone || prefilledFromIncoming.customer?.phone || '',
-          email: existing.customer?.email || prefilledFromIncoming.customer?.email || '',
+          mobile: cleanExisting.customer?.mobile || prefilledFromIncoming.customer?.mobile || '',
+          phone: cleanExisting.customer?.phone || prefilledFromIncoming.customer?.phone || '',
+          email: cleanExisting.customer?.email || prefilledFromIncoming.customer?.email || '',
         },
       });
       setCurrentTab('create');
@@ -539,28 +550,29 @@ function AppContent() {
 
     if (initialBookingParams.mode === 'edit' && existing) {
       syncCustomerFromPrefillParams(initialBookingParams);
+      const cleanExisting = sanitizeQuotationFoodItems(existing);
       if (
         initialBookingParams.customerCode?.trim() &&
-        initialBookingParams.customerCode.trim() !== (existing.customer?.customerCode || '').trim()
+        initialBookingParams.customerCode.trim() !== (cleanExisting.customer?.customerCode || '').trim()
       ) {
         const prefilledCust = buildBookingPrefillQuotation(initialBookingParams).customer;
         setEditingQuotation({
-          ...existing,
+          ...cleanExisting,
           customer: {
-            ...existing.customer,
+            ...cleanExisting.customer,
             customerCode: initialBookingParams.customerCode.trim(),
-            name: existing.customer?.name || prefilledCust?.name || '',
-            taxId: existing.customer?.taxId || prefilledCust?.taxId || '',
-            address: existing.customer?.address || prefilledCust?.address || '',
+            name: cleanExisting.customer?.name || prefilledCust?.name || '',
+            taxId: cleanExisting.customer?.taxId || prefilledCust?.taxId || '',
+            address: cleanExisting.customer?.address || prefilledCust?.address || '',
             contactPerson:
-              existing.customer?.contactPerson || prefilledCust?.contactPerson || '',
-            mobile: existing.customer?.mobile || prefilledCust?.mobile || '',
-            phone: existing.customer?.phone || prefilledCust?.phone || '',
-            email: existing.customer?.email || prefilledCust?.email || '',
+              cleanExisting.customer?.contactPerson || prefilledCust?.contactPerson || '',
+            mobile: cleanExisting.customer?.mobile || prefilledCust?.mobile || '',
+            phone: cleanExisting.customer?.phone || prefilledCust?.phone || '',
+            email: cleanExisting.customer?.email || prefilledCust?.email || '',
           },
         });
       } else {
-        setEditingQuotation(existing);
+        setEditingQuotation(cleanExisting);
       }
       setCurrentTab('create');
       return;
@@ -601,17 +613,18 @@ function AppContent() {
         .then(({ quotation: remoteQuote, record: remoteRecord }) => {
           if (cancelled || (!remoteQuote && !remoteRecord)) return;
           if (initialBookingParams.mode === 'edit' && remoteQuote) {
+            const cleanRemote = sanitizeQuotationFoodItems(remoteQuote);
             const incomingCode = initialBookingParams.customerCode?.trim();
             setEditingQuotation(
-              incomingCode && incomingCode !== (remoteQuote.customer?.customerCode || '').trim()
+              incomingCode && incomingCode !== (cleanRemote.customer?.customerCode || '').trim()
                 ? {
-                    ...remoteQuote,
+                    ...cleanRemote,
                     customer: {
-                      ...remoteQuote.customer,
+                      ...cleanRemote.customer,
                       customerCode: incomingCode,
                     },
                   }
-                : remoteQuote
+                : cleanRemote
             );
             return;
           }
@@ -673,12 +686,14 @@ function AppContent() {
       normalizedQuoteNumber,
       saved.issueDate
     );
-    const totalAmount = saved.items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+    const cleanedItems = deduplicateFoodItems(saved.items || []);
+    const totalAmount = computeItemsTotalAmount(cleanedItems);
     const nowIso = new Date().toISOString();
     const issuedAt = saved.issuedAt || saved.createdAt || nowIso;
 
     const enrichedSaved: Quotation = {
       ...saved,
+      items: cleanedItems,
       quoteNumber: normalizedQuoteNumber,
       bookingId: saved.bookingId?.trim() || undefined,
       confirmationNumber: saved.confirmationNumber?.trim() || undefined,
@@ -1099,7 +1114,7 @@ function AppContent() {
     if (printQuotation) {
       return (
         <PrintView
-          quotation={printQuotation}
+          quotation={sanitizeQuotationFoodItems(printQuotation)}
           page={printPage}
           onClose={() => {
             if (window.opener) {
@@ -1246,7 +1261,7 @@ function AppContent() {
                   isLoading={isLoadingQuotations}
                   onSelectQuotation={(q) => setViewingQuotation(q)}
                   onEditQuotation={(q) => {
-                    setEditingQuotation(q);
+                    setEditingQuotation(sanitizeQuotationFoodItems(q));
                     setCurrentTab('create');
                   }}
                   onDuplicateQuotation={handleDuplicateQuotation}

@@ -68,6 +68,11 @@ import {
 } from '../utils/signatureProcessor';
 import { ManagePreparedByModal } from './ManagePreparedByModal';
 import {
+  deduplicateFoodItems,
+  isFoodOrCateringItem,
+  computeItemsTotalAmount,
+} from '../utils/foodDeduplication';
+import {
   Plus,
   Trash2,
   Eye,
@@ -706,24 +711,29 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
   const [isDiscountOverridden, setIsDiscountOverridden] = useState<boolean>(false);
 
   const normalizeIncomingItemsList = (rawList: QuotationItem[], fallbackEventDate?: string, fallbackEventTime?: string): QuotationItem[] =>
-    rawList.map((it) => {
-      const desc = stripWeekdayLabel(it.description || '');
-      const isNonRoom = isNoDiscountItem(desc);
-      const resolvedDate = it.usageDate || it.eventDate || fallbackEventDate || '';
-      const hasExplicitTime = it.usageTime !== undefined || it.eventTime !== undefined;
-      const resolvedTime = hasExplicitTime
-        ? (it.usageTime || it.eventTime || '')
-        : (isNonRoom ? '' : (fallbackEventTime || ''));
-      return {
-        ...it,
-        description: desc,
-        discountPercent: isNonRoom ? 0 : (it.discountPercent ?? 0),
-        usageDate: resolvedDate,
-        eventDate: resolvedDate,
-        usageTime: resolvedTime,
-        eventTime: resolvedTime,
-      };
-    });
+    deduplicateFoodItems(
+      rawList.map((it) => {
+        const desc = stripWeekdayLabel(it.description || '');
+        const isFood = isFoodOrCateringItem(it) || isFoodOrCateringItem(desc);
+        const isNonRoom = isNoDiscountItem(desc) || isFood;
+        const resolvedDate = it.usageDate || it.eventDate || fallbackEventDate || '';
+        const hasExplicitTime = it.usageTime !== undefined || it.eventTime !== undefined;
+        const resolvedTime = isFood
+          ? ''
+          : hasExplicitTime
+          ? (it.usageTime || it.eventTime || '')
+          : (isNonRoom ? '' : (fallbackEventTime || ''));
+        return {
+          ...it,
+          description: desc,
+          discountPercent: isNonRoom ? 0 : (it.discountPercent ?? 0),
+          usageDate: resolvedDate,
+          eventDate: resolvedDate,
+          usageTime: resolvedTime,
+          eventTime: resolvedTime,
+        };
+      })
+    );
 
   // Line items
   const hasUserEditedItemsRef = useRef<boolean>(false);
@@ -2750,7 +2760,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
   const applyQuotationSnapshot = (snapshot: Partial<Quotation>) => {
     if (snapshot.jobTitle) setJobTitle(snapshot.jobTitle);
     if (snapshot.customer) setFormData(prev => ({...prev, ...snapshot.customer}));
-    if (snapshot.items) setItems(snapshot.items);
+    if (snapshot.items) setItems(deduplicateFoodItems(snapshot.items));
     if (snapshot.customPaymentTermsText !== undefined) setCustomPaymentTermsText(snapshot.customPaymentTermsText);
     if (snapshot.customPaymentTermsTextEn !== undefined) setCustomPaymentTermsTextEn(snapshot.customPaymentTermsTextEn);
     if (snapshot.paymentLanguage) setPaymentLanguage(snapshot.paymentLanguage);
@@ -2879,8 +2889,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
   const commitSaveQuotation = () => {
     const cleanQuoteNumber = quoteNumber.trim();
+    const cleanedItems = deduplicateFoodItems(currentQuotation.items || []);
     const quotationToSave: Quotation = {
       ...currentQuotation,
+      items: cleanedItems,
+      totalAmount: computeItemsTotalAmount(cleanedItems),
       quoteNumber: cleanQuoteNumber,
     };
     setQuoteNumber(cleanQuoteNumber);
@@ -6747,6 +6760,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           type="button"
                           key={item.label}
                           onClick={() => {
+                            hasUserEditedItemsRef.current = true;
                             const disc = 0;
                             const defaultQty = Number(formData.pax) || 30;
                             const subtotal = defaultQty * item.price;
@@ -6763,7 +6777,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                               usageTime: '',
                               eventTime: '',
                             };
-                            setItems((prev) => [...prev, newItem]);
+                            setItems((prev) => deduplicateFoodItems([...prev, newItem]));
                             setSyncStatusMsg({
                               type: 'success',
                               text: `เพิ่มรายการ "${item.desc}" (${defaultQty} ${item.unit}) เรียบร้อยแล้ว`,
@@ -6800,6 +6814,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           type="button"
                           key={item.label}
                           onClick={() => {
+                            hasUserEditedItemsRef.current = true;
                             const disc = 0;
                             const defaultQty = Number(formData.pax) || 30;
                             const subtotal = defaultQty * item.price;
@@ -6816,7 +6831,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                               usageTime: '',
                               eventTime: '',
                             };
-                            setItems((prev) => [...prev, newItem]);
+                            setItems((prev) => deduplicateFoodItems([...prev, newItem]));
                             setSyncStatusMsg({
                               type: 'success',
                               text: `เพิ่มรายการ "${item.desc}" (${defaultQty} ${item.unit}) เรียบร้อยแล้ว`,
@@ -6885,6 +6900,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         type="button"
                         key={corkage.name}
                         onClick={() => {
+                          hasUserEditedItemsRef.current = true;
                           const disc = 0;
                           const subtotal = corkage.price;
                           const newItem: QuotationItem = {
@@ -6895,8 +6911,12 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             unitPrice: corkage.price,
                             discountPercent: disc,
                             amount: subtotal,
+                            usageDate: formData.eventDate || '',
+                            eventDate: formData.eventDate || '',
+                            usageTime: '',
+                            eventTime: '',
                           };
-                          setItems((prev) => [...prev, newItem]);
+                          setItems((prev) => deduplicateFoodItems([...prev, newItem]));
                           setSyncStatusMsg({
                             type: 'success',
                             text: `เพิ่มรายการ "${corkage.name}" ในราคา ฿${formatCurrency(corkage.price)} เรียบร้อยแล้ว`,
@@ -6966,7 +6986,14 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           type="button"
                           key={fi.id}
                           onClick={() => {
-                            const disc = fi.discountPercent !== undefined ? fi.discountPercent : (customerDiscountRate || 0);
+                            hasUserEditedItemsRef.current = true;
+                            const isFood = isFoodOrCateringItem(fi.description);
+                            const disc =
+                              isFood || isNoDiscountItem(fi.description)
+                                ? 0
+                                : fi.discountPercent !== undefined
+                                ? fi.discountPercent
+                                : (customerDiscountRate || 0);
                             const subtotal = fi.unitPrice;
                             const discAmt = (subtotal * disc) / 100;
                             const newItem: QuotationItem = {
@@ -6979,8 +7006,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                               amount: Math.max(0, Math.round((subtotal - discAmt) * 100) / 100),
                               usageDate: formData.eventDate || '',
                               eventDate: formData.eventDate || '',
+                              usageTime: isFood ? '' : undefined,
+                              eventTime: isFood ? '' : undefined,
                             };
-                            setItems((prev) => [...prev, newItem]);
+                            setItems((prev) => deduplicateFoodItems([...prev, newItem]));
                             setSyncStatusMsg({
                               type: 'success',
                               text: `ดึงรายการ "${fi.description}" จากความจำ (฿${formatCurrency(fi.unitPrice)}) เรียบร้อยแล้ว`,
@@ -11108,7 +11137,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
         isOpen={isFoodCateringModalOpen}
         onClose={() => setIsFoodCateringModalOpen(false)}
         onAddItems={(newItems) => {
-          setItems((prev) => [...prev, ...newItems]);
+          hasUserEditedItemsRef.current = true;
+          setItems((prev) => deduplicateFoodItems([...prev, ...newItems]));
           setSyncStatusMsg({
             type: 'success',
             text: `เพิ่มรายการอาหารและเครื่องดื่ม ${newItems.length} รายการเรียบร้อยแล้ว`,

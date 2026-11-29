@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Quotation } from '../types';
-import { QuotationDocument } from './QuotationDocument';
+import { QuotationDocument, consolidateDocumentItems } from './QuotationDocument';
 import { AnnexDocument } from './AnnexDocument';
+import { sanitizeQuotationFoodItems, computeItemsTotalAmount } from '../utils/foodDeduplication';
 import {
   X,
   Printer,
@@ -69,11 +70,13 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
   const [isPrinting, setIsPrinting] = useState<boolean>(false);
 
   // Document state that updates when edited or props change
-  const [docQuotation, setDocQuotation] = useState<Quotation | null>(quotation);
+  const [docQuotation, setDocQuotation] = useState<Quotation | null>(() =>
+    quotation ? sanitizeQuotationFoodItems(quotation) : null
+  );
 
   useEffect(() => {
     if (quotation) {
-      setDocQuotation(quotation);
+      setDocQuotation(sanitizeQuotationFoodItems(quotation));
     }
   }, [quotation]);
 
@@ -93,7 +96,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
 
   if (!isOpen || !quotation || !docQuotation) return null;
 
-  const totalAmount = docQuotation.items.reduce((sum, item) => sum + item.amount, 0);
+  const totalAmount = computeItemsTotalAmount(consolidateDocumentItems(docQuotation.items));
 
   const openQREditModal = () => {
     setEditBankName(docQuotation.bankInfo?.bankName || 'ธนาคารกรุงไทย');

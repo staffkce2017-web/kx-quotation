@@ -28,6 +28,11 @@ import {
   loadBookingQuotationFromLocalStorage,
   deleteBookingQuotationFromLocalStorage,
 } from '../utils/bookingParams';
+import {
+  deduplicateFoodItems,
+  computeItemsTotalAmount,
+  sanitizeQuotationFoodItems,
+} from '../utils/foodDeduplication';
 
 export const QUOTATIONS_COLLECTION = 'quotations';
 export const BOOKING_QUOTATIONS_COLLECTION = 'bookingQuotations';
@@ -39,13 +44,13 @@ export function loadQuotationsLocalCache(): Quotation[] {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        return parsed;
+        return parsed.map((q: Quotation) => sanitizeQuotationFoodItems(q));
       }
     }
   } catch (e) {
     console.warn('Failed reading local quotations cache:', e);
   }
-  return [...INITIAL_QUOTATIONS];
+  return INITIAL_QUOTATIONS.map((q) => sanitizeQuotationFoodItems(q));
 }
 
 export function saveQuotationsLocalCache(items: Quotation[]): void {
@@ -119,10 +124,8 @@ export function buildBookingQuotationRecord(
     quotation.bookingId?.trim() || quotation.confirmationNumber?.trim();
   if (!effectiveBookingId) return null;
 
-  const totalAmount = quotation.items.reduce(
-    (sum, item) => sum + (Number(item.amount) || 0),
-    0
-  );
+  const cleanedItems = deduplicateFoodItems(quotation.items || []);
+  const totalAmount = computeItemsTotalAmount(cleanedItems);
   const links = buildQuotationLinks(
     quotation.id,
     effectiveBookingId,
@@ -133,6 +136,7 @@ export function buildBookingQuotationRecord(
   const issuedAt = quotation.issuedAt || quotation.updatedAt || quotation.createdAt || nowIso;
   const compactSnapshot = createCompactQuotationSnapshot({
     ...quotation,
+    items: cleanedItems,
     bookingId: quotation.bookingId?.trim() || effectiveBookingId,
     documentUrl: quotation.documentUrl || links.documentUrl,
     quotationUrl: quotation.quotationUrl || links.quotationUrl,
@@ -162,8 +166,8 @@ export function buildBookingQuotationRecord(
     customerTaxId: quotation.customer?.taxId || '',
     customerEmail: quotation.customer?.email || '',
     customerPhone: quotation.customer?.mobile || quotation.customer?.phone || '',
-    roomName: quotation.bookingRoomName || quotation.items?.[0]?.roomName || '',
-    roomCode: quotation.bookingRoomCode || quotation.items?.[0]?.roomId || undefined,
+    roomName: quotation.bookingRoomName || cleanedItems[0]?.roomName || '',
+    roomCode: quotation.bookingRoomCode || cleanedItems[0]?.roomId || undefined,
     roomLabel: quotation.bookingRoomLabel || undefined,
     floor: quotation.bookingFloor || undefined,
     attendees: quotation.attendees,
@@ -180,8 +184,8 @@ export function buildBookingQuotationRecord(
     apiUrl: links.apiUrl,
     quotationData: compactSnapshot,
     summary: {
-      itemCount: quotation.items.length,
-      items: quotation.items.map((it) => ({
+      itemCount: cleanedItems.length,
+      items: cleanedItems.map((it) => ({
         description: it.description,
         quantity: it.quantity,
         unit: it.unit,
@@ -226,7 +230,7 @@ export async function fetchAllQuotationsFromServerApi(): Promise<Quotation[]> {
     if (!resp.ok) return [];
     const json = await resp.json();
     if (Array.isArray(json?.items)) {
-      return json.items as Quotation[];
+      return (json.items as Quotation[]).map((q) => sanitizeQuotationFoodItems(q));
     }
   } catch {
     // ignore API fallback error
@@ -286,7 +290,7 @@ export function subscribeToQuotations(
       snapshot.forEach((docSnap) => {
         const data = docSnap.data() as Quotation;
         if (data && data.id) {
-          items.push(data);
+          items.push(sanitizeQuotationFoodItems(data));
         }
       });
 
@@ -427,12 +431,14 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
     normalizedQuoteNumber,
     quotation.issueDate
   );
-  const totalAmount = quotation.items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+  const cleanedItems = deduplicateFoodItems(quotation.items || []);
+  const totalAmount = computeItemsTotalAmount(cleanedItems);
   const nowIso = new Date().toISOString();
   const issuedAt = quotation.issuedAt || nowIso;
 
   const updatedQuotation: Quotation = {
     ...quotation,
+    items: cleanedItems,
     quoteNumber: normalizedQuoteNumber,
     bookingId: quotation.bookingId?.trim() || undefined,
     confirmationNumber: quotation.confirmationNumber?.trim() || undefined,
@@ -558,7 +564,7 @@ export async function fetchQuotationById(id: string): Promise<Quotation | null> 
   try {
     const snap = await getDoc(doc(db, QUOTATIONS_COLLECTION, sanitizeDocId(cleanId)));
     if (snap.exists()) {
-      return snap.data() as Quotation;
+      return sanitizeQuotationFoodItems(snap.data() as Quotation);
     }
   } catch (err) {
     console.warn('Firestore fetchQuotationById notice:', err);
@@ -569,7 +575,7 @@ export async function fetchQuotationById(id: string): Promise<Quotation | null> 
       const resp = await fetch(`/api/quotations/${encodeURIComponent(cleanId)}`);
       if (resp.ok) {
         const json = await resp.json();
-        if (json?.quotation) return json.quotation as Quotation;
+        if (json?.quotation) return sanitizeQuotationFoodItems(json.quotation as Quotation);
       }
     } catch {
       // ignore API fallback error
@@ -613,7 +619,7 @@ export async function fetchQuotationByBookingId(
     );
     const snapByBooking = await getDocs(qByBooking);
     if (!snapByBooking.empty) {
-      const quote = snapByBooking.docs[0].data() as Quotation;
+      const quote = sanitizeQuotationFoodItems(snapByBooking.docs[0].data() as Quotation);
       return { quotation: quote, record: buildBookingQuotationRecord(quote) };
     }
 
@@ -625,7 +631,7 @@ export async function fetchQuotationByBookingId(
     );
     const snapByConfirm = await getDocs(qByConfirm);
     if (!snapByConfirm.empty) {
-      const quote = snapByConfirm.docs[0].data() as Quotation;
+      const quote = sanitizeQuotationFoodItems(snapByConfirm.docs[0].data() as Quotation);
       return { quotation: quote, record: buildBookingQuotationRecord(quote) };
     }
   } catch (err) {
@@ -638,8 +644,9 @@ export async function fetchQuotationByBookingId(
       const resp = await fetch(`/api/booking-quotations/${encodeURIComponent(key)}`);
       if (resp.ok) {
         const json = await resp.json();
+        const rawQuote = (json?.quotation as Quotation) || (json?.quotationData as Quotation) || null;
         return {
-          quotation: (json?.quotation as Quotation) || (json?.quotationData as Quotation) || null,
+          quotation: rawQuote ? sanitizeQuotationFoodItems(rawQuote) : null,
           record: (json?.record as BookingQuotationRecord) || null,
         };
       }
@@ -652,7 +659,7 @@ export async function fetchQuotationByBookingId(
   const localRec = loadBookingQuotationFromLocalStorage(key);
   if (localRec) {
     return {
-      quotation: localRec.quotationData || null,
+      quotation: localRec.quotationData ? sanitizeQuotationFoodItems(localRec.quotationData) : null,
       record: localRec,
     };
   }

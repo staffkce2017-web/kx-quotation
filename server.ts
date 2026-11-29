@@ -227,15 +227,6 @@ async function startServer() {
 
   app.use(express.json({ limit: '10mb' }));
 
-  const ai = new GoogleGenAI({
-    apiKey: process.env.GEMINI_API_KEY,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
-
   // Health check endpoint
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', hasGeminiKey: Boolean(process.env.GEMINI_API_KEY) });
@@ -685,6 +676,15 @@ async function startServer() {
       if (!process.env.GEMINI_API_KEY) {
         return res.status(503).json({ error: 'GEMINI_API_KEY not configured' });
       }
+
+      const ai = new GoogleGenAI({
+        apiKey: process.env.GEMINI_API_KEY,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      });
 
       const prompt = `You are an expert bilingual legal and business translator for King Mongkut's University of Technology Thonburi (KMUTT) Knowledge Xchange (KX Building).
 Translate the following Thai quotation fields into fluent, professional business English (or Thai if targetLang is 'th').
