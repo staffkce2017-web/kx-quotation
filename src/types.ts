@@ -381,7 +381,59 @@ export interface Quotation {
     en?: Partial<Quotation>;
   };
 
+  // Booking Integration (LINE OA KX / External Booking System)
+  bookingId?: string;
+  confirmationNumber?: string;
+  attendees?: number;
+  bookingNotes?: string;
+  bookingRoomName?: string;
+  documentUrl?: string;
+  viewUrl?: string;
+  printUrl?: string;
+  totalAmount?: number;
+
   // Timestamps
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BookingQuotationRecord {
+  bookingId: string;
+  confirmationNumber?: string;
+  quotationId: string;
+  quoteNumber: string;
+  status: QuotationStatus;
+  issueDate: string;
+  eventDate?: string;
+  eventTime?: string;
+  jobTitle: string;
+  customerName: string;
+  customerTaxId?: string;
+  customerEmail?: string;
+  customerPhone?: string;
+  roomName?: string;
+  attendees?: number;
+  totalAmount: number;
+  currency: 'THB';
+  preparedBy?: string;
+  documentUrl: string;
+  viewUrl: string;
+  printUrl: string;
+  apiUrl: string;
+  summary: {
+    itemCount: number;
+    items: {
+      description: string;
+      quantity: number;
+      unit: string;
+      unitPrice: number;
+      discountPercent: number;
+      amount: number;
+    }[];
+    paymentDueDate: string;
+    cancellationNoticeDate: string;
+    specialRemarks?: string;
+  };
   createdAt: string;
   updatedAt: string;
 }

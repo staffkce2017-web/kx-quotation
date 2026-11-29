@@ -31,6 +31,7 @@ import {
   Database,
   RotateCcw,
   UserCheck,
+  BookmarkCheck,
 } from 'lucide-react';
 
 interface QuotationListProps {
@@ -116,7 +117,9 @@ export const QuotationList: React.FC<QuotationListProps> = ({
       (q.quoteNumber || '').toLowerCase().includes(qSearch) ||
       (q.customer?.name || '').toLowerCase().includes(qSearch) ||
       (q.jobTitle || '').toLowerCase().includes(qSearch) ||
-      (q.customer?.contactPerson || '').toLowerCase().includes(qSearch);
+      (q.customer?.contactPerson || '').toLowerCase().includes(qSearch) ||
+      (q.bookingId || '').toLowerCase().includes(qSearch) ||
+      (q.confirmationNumber || '').toLowerCase().includes(qSearch);
 
     const qPrep = getQuotationPreparedBy(q);
     const matchesPreparedBy = isMatchingPreparedBy(qPrep, preparedByFilter);
@@ -336,6 +339,16 @@ export const QuotationList: React.FC<QuotationListProps> = ({
                       <span className="text-[10px] font-semibold text-blue-900 bg-blue-50 px-2 py-0.5 rounded border border-blue-100">
                         👤 {prepName}
                       </span>
+
+                      {(quotation.bookingId || quotation.confirmationNumber) && (
+                        <span
+                          className="text-[10px] font-mono font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 inline-flex items-center gap-1"
+                          title={`เชื่อมโยงกับรายการจอง Booking ID: ${quotation.bookingId || '-'}`}
+                        >
+                          <BookmarkCheck className="w-3 h-3 text-emerald-600" />
+                          <span>{quotation.confirmationNumber || quotation.bookingId}</span>
+                        </span>
+                      )}
 
                       {quotation.paymentSlip && (
                         <button

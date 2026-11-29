@@ -1,18 +1,105 @@
 import {
   collection,
   doc,
+  getDoc,
   setDoc,
   deleteDoc,
   onSnapshot,
   writeBatch,
   getDocs,
+  query,
+  where,
+  limit,
   Unsubscribe,
 } from 'firebase/firestore';
 import { db } from '../firebase';
-import { Quotation, QuotationStatus, PaymentSlip, StatusAttachment } from '../types';
+import {
+  Quotation,
+  QuotationStatus,
+  PaymentSlip,
+  StatusAttachment,
+  BookingQuotationRecord,
+} from '../types';
 import { INITIAL_QUOTATIONS } from '../data/initialData';
+import { buildQuotationLinks } from '../utils/bookingParams';
 
 export const QUOTATIONS_COLLECTION = 'quotations';
+export const BOOKING_QUOTATIONS_COLLECTION = 'bookingQuotations';
+
+function sanitizeDocId(rawId: string): string {
+  return rawId.trim().replace(/[/\\]/g, '_');
+}
+
+export function buildBookingQuotationRecord(
+  quotation: Quotation
+): BookingQuotationRecord | null {
+  const bookingId = quotation.bookingId?.trim();
+  if (!bookingId) return null;
+
+  const totalAmount = quotation.items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+  const links = buildQuotationLinks(quotation.id, bookingId);
+  const nowIso = new Date().toISOString();
+
+  return {
+    bookingId,
+    confirmationNumber: quotation.confirmationNumber,
+    quotationId: quotation.id,
+    quoteNumber: quotation.quoteNumber,
+    status: quotation.status,
+    issueDate: quotation.issueDate,
+    eventDate: quotation.eventDate || quotation.usageDate || '',
+    eventTime: quotation.eventTime || '',
+    jobTitle: quotation.jobTitle || '',
+    customerName: quotation.customer?.name || '',
+    customerTaxId: quotation.customer?.taxId || '',
+    customerEmail: quotation.customer?.email || '',
+    customerPhone: quotation.customer?.mobile || quotation.customer?.phone || '',
+    roomName: quotation.bookingRoomName || quotation.items?.[0]?.roomName || '',
+    attendees: quotation.attendees,
+    totalAmount,
+    currency: 'THB',
+    preparedBy: quotation.signatures?.preparedBy?.name || '',
+    documentUrl: quotation.documentUrl || links.documentUrl,
+    viewUrl: quotation.viewUrl || links.viewUrl,
+    printUrl: quotation.printUrl || links.printUrl,
+    apiUrl: links.apiUrl,
+    summary: {
+      itemCount: quotation.items.length,
+      items: quotation.items.map((it) => ({
+        description: it.description,
+        quantity: it.quantity,
+        unit: it.unit,
+        unitPrice: it.unitPrice,
+        discountPercent: it.discountPercent,
+        amount: it.amount,
+      })),
+      paymentDueDate: quotation.paymentDueDate || '',
+      cancellationNoticeDate: quotation.cancellationNoticeDate || '',
+      specialRemarks: quotation.specialRemarks || '',
+    },
+    createdAt: quotation.createdAt || nowIso,
+    updatedAt: quotation.updatedAt || nowIso,
+  };
+}
+
+export async function syncBookingQuotationToServerApi(
+  quotation: Quotation,
+  record?: BookingQuotationRecord | null
+): Promise<void> {
+  if (typeof fetch === 'undefined') return;
+  try {
+    await fetch('/api/booking-quotations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        quotation,
+        record: record || buildBookingQuotationRecord(quotation),
+      }),
+    });
+  } catch (err) {
+    console.warn('Server API sync notice (non-blocking):', err);
+  }
+}
 
 /**
  * Strips undefined values to ensure Firestore compatibility.
@@ -173,6 +260,9 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
     );
   }
 
+  const links = buildQuotationLinks(quotation.id, quotation.bookingId);
+  const totalAmount = quotation.items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+
   let updatedQuotation: Quotation = {
     ...quotation,
     logoUrl,
@@ -188,6 +278,10 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
       additionalSignatures,
     } : quotation.signatures,
     statusLogs,
+    documentUrl: links.documentUrl,
+    viewUrl: links.viewUrl,
+    printUrl: links.printUrl,
+    totalAmount,
     updatedAt: new Date().toISOString(),
   };
 
@@ -209,17 +303,150 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
     serialized = JSON.stringify(sanitized);
   }
 
+  const parsedPayload = JSON.parse(serialized) as Quotation;
   const docRef = doc(db, QUOTATIONS_COLLECTION, quotation.id);
-  await setDoc(docRef, JSON.parse(serialized), { merge: true });
+  await setDoc(docRef, parsedPayload, { merge: true });
+
+  // Sync booking-linked record to Firestore bookingQuotations/{bookingId}
+  const bookingRecord = buildBookingQuotationRecord(parsedPayload);
+  if (bookingRecord) {
+    const bookingRef = doc(
+      db,
+      BOOKING_QUOTATIONS_COLLECTION,
+      sanitizeDocId(bookingRecord.bookingId)
+    );
+    await setDoc(bookingRef, sanitizeForFirestore(bookingRecord), { merge: true });
+  }
+
+  // Also sync to local/Express server API (non-blocking)
+  syncBookingQuotationToServerApi(parsedPayload, bookingRecord).catch(() => {});
 }
 
 /**
- * Delete a quotation directly from Firebase Cloud Firestore.
+ * Fetch a single quotation by quotation ID from Firestore or server API fallback.
+ */
+export async function fetchQuotationById(id: string): Promise<Quotation | null> {
+  if (!id || !id.trim()) return null;
+  const cleanId = id.trim();
+  try {
+    const snap = await getDoc(doc(db, QUOTATIONS_COLLECTION, sanitizeDocId(cleanId)));
+    if (snap.exists()) {
+      return snap.data() as Quotation;
+    }
+  } catch (err) {
+    console.warn('Firestore fetchQuotationById notice:', err);
+  }
+
+  if (typeof fetch !== 'undefined') {
+    try {
+      const resp = await fetch(`/api/quotations/${encodeURIComponent(cleanId)}`);
+      if (resp.ok) {
+        const json = await resp.json();
+        if (json?.quotation) return json.quotation as Quotation;
+      }
+    } catch {
+      // ignore API fallback error
+    }
+  }
+  return null;
+}
+
+/**
+ * Fetch a quotation & booking record by bookingId (or confirmationNumber) from Firestore or server API fallback.
+ */
+export async function fetchQuotationByBookingId(
+  bookingIdOrConfirmNo: string
+): Promise<{ quotation: Quotation | null; record: BookingQuotationRecord | null }> {
+  const key = bookingIdOrConfirmNo.trim();
+  if (!key) return { quotation: null, record: null };
+
+  // 1. Check bookingQuotations/{bookingId}
+  try {
+    const bookingSnap = await getDoc(
+      doc(db, BOOKING_QUOTATIONS_COLLECTION, sanitizeDocId(key))
+    );
+    if (bookingSnap.exists()) {
+      const record = bookingSnap.data() as BookingQuotationRecord;
+      if (record.quotationId) {
+        const quote = await fetchQuotationById(record.quotationId);
+        if (quote) return { quotation: quote, record };
+      }
+      return { quotation: null, record };
+    }
+  } catch (err) {
+    console.warn('Firestore bookingQuotations lookup notice:', err);
+  }
+
+  // 2. Query quotations collection by bookingId
+  try {
+    const qByBooking = query(
+      collection(db, QUOTATIONS_COLLECTION),
+      where('bookingId', '==', key),
+      limit(1)
+    );
+    const snapByBooking = await getDocs(qByBooking);
+    if (!snapByBooking.empty) {
+      const quote = snapByBooking.docs[0].data() as Quotation;
+      return { quotation: quote, record: buildBookingQuotationRecord(quote) };
+    }
+
+    // 3. Query quotations collection by confirmationNumber
+    const qByConfirm = query(
+      collection(db, QUOTATIONS_COLLECTION),
+      where('confirmationNumber', '==', key),
+      limit(1)
+    );
+    const snapByConfirm = await getDocs(qByConfirm);
+    if (!snapByConfirm.empty) {
+      const quote = snapByConfirm.docs[0].data() as Quotation;
+      return { quotation: quote, record: buildBookingQuotationRecord(quote) };
+    }
+  } catch (err) {
+    console.warn('Firestore query by bookingId notice:', err);
+  }
+
+  // 4. Server API fallback
+  if (typeof fetch !== 'undefined') {
+    try {
+      const resp = await fetch(`/api/booking-quotations/${encodeURIComponent(key)}`);
+      if (resp.ok) {
+        const json = await resp.json();
+        return {
+          quotation: (json?.quotation as Quotation) || null,
+          record: (json?.record as BookingQuotationRecord) || null,
+        };
+      }
+    } catch {
+      // ignore API fallback error
+    }
+  }
+
+  return { quotation: null, record: null };
+}
+
+/**
+ * Delete a quotation directly from Firebase Cloud Firestore (and clean up booking link).
  * Automatically removes the document across all devices in real-time via onSnapshot.
  */
-export async function deleteQuotationFromFirestore(id: string): Promise<void> {
+export async function deleteQuotationFromFirestore(id: string, bookingId?: string): Promise<void> {
   const docRef = doc(db, QUOTATIONS_COLLECTION, id);
   await deleteDoc(docRef);
+
+  if (bookingId) {
+    try {
+      const bookingRef = doc(db, BOOKING_QUOTATIONS_COLLECTION, sanitizeDocId(bookingId));
+      const snap = await getDoc(bookingRef);
+      if (snap.exists() && snap.data()?.quotationId === id) {
+        await deleteDoc(bookingRef);
+      }
+    } catch (err) {
+      console.warn('Booking link cleanup notice:', err);
+    }
+  }
+
+  if (typeof fetch !== 'undefined') {
+    fetch(`/api/quotations/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
+  }
 }
 
 /**

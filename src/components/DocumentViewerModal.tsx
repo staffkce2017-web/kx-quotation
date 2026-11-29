@@ -22,11 +22,15 @@ import {
   Trash2,
   RotateCcw,
   Check,
+  Copy,
+  BookmarkCheck,
+  ExternalLink,
 } from 'lucide-react';
 import { PDFPageSelection, generateAndDownloadPDF } from '../utils/pdfExport';
 import { QRCodeCanvas } from './QRCodeCanvas';
 import { generatePromptPayPayload } from '../utils/promptpay';
 import { formatCurrency } from '../utils/thaiBahtText';
+import { buildQuotationLinks } from '../utils/bookingParams';
 
 
 interface DocumentViewerModalProps {
@@ -37,6 +41,7 @@ interface DocumentViewerModalProps {
   onOpenStatusModal: (quotation: Quotation) => void;
   onOpenSlipModal: (quotation: Quotation) => void;
   onUpdateQuotation?: (quotation: Quotation) => void;
+  callbackUrl?: string;
 }
 
 export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
@@ -47,6 +52,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
   onOpenStatusModal,
   onOpenSlipModal,
   onUpdateQuotation,
+  callbackUrl,
 }) => {
   // Screen Preview Tab
   const [activePage, setActivePage] = useState<'quotation' | 'annex' | 'both'>('quotation');
@@ -57,6 +63,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
   const [isGeneratingPdf, setIsGeneratingPdf] = useState<boolean>(false);
   const [pdfProgress, setPdfProgress] = useState<string>('');
   const [pdfError, setPdfError] = useState<string>('');
+  const [copiedLink, setCopiedLink] = useState<boolean>(false);
 
   // Standard Print State
   const [isPrinting, setIsPrinting] = useState<boolean>(false);
@@ -231,8 +238,16 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
             ย้อนกลับ
           </button>
           <div>
-            <div className="font-mono font-bold text-sm text-amber-300">
-              {quotation.quoteNumber}
+            <div className="flex items-center gap-2">
+              <span className="font-mono font-bold text-sm text-amber-300">
+                {quotation.quoteNumber}
+              </span>
+              {(docQuotation.bookingId || docQuotation.confirmationNumber) && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-mono text-[10px]">
+                  <BookmarkCheck className="w-3 h-3" />
+                  {docQuotation.confirmationNumber || docQuotation.bookingId}
+                </span>
+              )}
             </div>
             <div className="text-[11px] text-neutral-400 line-clamp-1">
               {quotation.jobTitle} • {quotation.customer.name}
@@ -333,6 +348,47 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
             <Printer className="w-4 h-4" />
             <span>สั่งพิมพ์ (Print)</span>
           </a>
+
+          {/* Copy Shareable Document Link */}
+          <button
+            type="button"
+            onClick={async () => {
+              const link =
+                docQuotation.documentUrl ||
+                buildQuotationLinks(docQuotation.id, docQuotation.bookingId).documentUrl;
+              try {
+                await navigator.clipboard.writeText(link);
+                setCopiedLink(true);
+                setTimeout(() => setCopiedLink(false), 2000);
+              } catch {
+                // ignore clipboard failure
+              }
+            }}
+            className="px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+            title="คัดลอกลิงก์เปิดดูใบเสนอราคา (สำหรับ LINE OA KX หรือส่งลูกค้า)"
+          >
+            {copiedLink ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                <span className="text-emerald-300">คัดลอกลิงก์แล้ว</span>
+              </>
+            ) : (
+              <>
+                <Copy className="w-3.5 h-3.5" />
+                <span className="hidden xl:inline">คัดลอกลิงก์เอกสาร</span>
+              </>
+            )}
+          </button>
+
+          {callbackUrl && (
+            <a
+              href={callbackUrl}
+              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors no-underline"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>กลับไป LINE OA KX</span>
+            </a>
+          )}
 
           {/* Download PDF Trigger Button */}
           <button

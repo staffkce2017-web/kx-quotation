@@ -1,0 +1,454 @@
+import React, { useState, useEffect } from 'react';
+import { Quotation } from '../types';
+import { QuotationDocument } from './QuotationDocument';
+import { AnnexDocument } from './AnnexDocument';
+import {
+  fetchQuotationByBookingId,
+  fetchQuotationById,
+} from '../services/quotationFirestore';
+import { buildQuotationLinks } from '../utils/bookingParams';
+import { generateAndDownloadPDF, PDFPageSelection } from '../utils/pdfExport';
+import {
+  Printer,
+  Download,
+  Copy,
+  Check,
+  Edit2,
+  ArrowLeft,
+  Loader2,
+  FileText,
+  BookmarkCheck,
+  ExternalLink,
+  Plus,
+} from 'lucide-react';
+
+interface PublicQuotationViewerProps {
+  quotations: Quotation[];
+  bookingId?: string;
+  confirmationNumber?: string;
+  quoteId?: string;
+  callbackUrl?: string;
+  onOpenInApp: (quotation: Quotation) => void;
+  onCreateFromBooking?: () => void;
+  onBackHome: () => void;
+}
+
+export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
+  quotations,
+  bookingId,
+  confirmationNumber,
+  quoteId,
+  callbackUrl,
+  onOpenInApp,
+  onCreateFromBooking,
+  onBackHome,
+}) => {
+  const [resolvedQuotation, setResolvedQuotation] = useState<Quotation | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [activePage, setActivePage] = useState<'quotation' | 'annex' | 'both'>('both');
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState<boolean>(false);
+  const [copiedLink, setCopiedLink] = useState<boolean>(false);
+
+  // Resolve quotation from live state, Firestore, or Server API
+  useEffect(() => {
+    let cancelled = false;
+
+    const findInMemory = (): Quotation | undefined => {
+      if (quoteId) {
+        const byId = quotations.find((q) => q.id === quoteId || q.quoteNumber === quoteId);
+        if (byId) return byId;
+      }
+      if (bookingId) {
+        const byBooking = quotations.find((q) => q.bookingId === bookingId);
+        if (byBooking) return byBooking;
+      }
+      if (confirmationNumber) {
+        const byConfirm = quotations.find(
+          (q) => q.confirmationNumber === confirmationNumber
+        );
+        if (byConfirm) return byConfirm;
+      }
+      return undefined;
+    };
+
+    const mem = findInMemory();
+    if (mem) {
+      setResolvedQuotation(mem);
+      setIsLoading(false);
+      return;
+    }
+
+    const resolveRemote = async () => {
+      setIsLoading(true);
+      try {
+        let found: Quotation | null = null;
+        if (quoteId) {
+          found = await fetchQuotationById(quoteId);
+        }
+        if (!found && (bookingId || confirmationNumber)) {
+          const res = await fetchQuotationByBookingId(bookingId || confirmationNumber || '');
+          found = res.quotation;
+        }
+        if (!cancelled) {
+          setResolvedQuotation(found);
+        }
+      } catch (err) {
+        console.warn('Error resolving public quotation view:', err);
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    resolveRemote();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [quotations, bookingId, confirmationNumber, quoteId]);
+
+  const handleCopyDocumentLink = async () => {
+    if (!resolvedQuotation) return;
+    const links = buildQuotationLinks(
+      resolvedQuotation.id,
+      resolvedQuotation.bookingId || bookingId
+    );
+    try {
+      await navigator.clipboard.writeText(links.documentUrl);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const handleDownloadPDF = async () => {
+    if (!resolvedQuotation) return;
+    setIsGeneratingPdf(true);
+    try {
+      const selection: PDFPageSelection = activePage;
+      await generateAndDownloadPDF({
+        selection,
+        quoteNumber: resolvedQuotation.quoteNumber,
+        customerName: resolvedQuotation.customer.name,
+      });
+    } catch (err) {
+      console.error('Public PDF generation error:', err);
+    } finally {
+      setIsGeneratingPdf(false);
+    }
+  };
+
+  const isInIframe = () => {
+    try {
+      return window.self !== window.top;
+    } catch {
+      return true;
+    }
+  };
+
+  const getPrintUrl = () => {
+    if (!resolvedQuotation) return '#';
+    return `${window.location.origin}${window.location.pathname}?print=${encodeURIComponent(
+      resolvedQuotation.id
+    )}&page=${activePage}`;
+  };
+
+  const handlePrintClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!resolvedQuotation) return;
+    try {
+      localStorage.setItem('print_quotation_data', JSON.stringify(resolvedQuotation));
+      sessionStorage.setItem('print_quotation_data', JSON.stringify(resolvedQuotation));
+    } catch {
+      // ignore storage errors
+    }
+    if (!isInIframe()) {
+      e.preventDefault();
+      try {
+        window.focus();
+        window.print();
+      } catch {
+        // fallback to href target="_blank"
+      }
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-neutral-900 flex items-center justify-center text-white p-4">
+        <div className="text-center space-y-3">
+          <div className="w-10 h-10 border-3 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-xs text-neutral-300 font-medium">
+            กำลังเปิดเอกสารใบเสนอราคา...
+          </p>
+          {(bookingId || confirmationNumber) && (
+            <p className="text-[11px] font-mono text-amber-400">
+              Booking: {bookingId || confirmationNumber}
+            </p>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (!resolvedQuotation) {
+    return (
+      <div className="min-h-screen bg-neutral-100 flex items-center justify-center p-4">
+        <div className="bg-white rounded-2xl shadow-lg border border-neutral-200 max-w-md w-full p-6 text-center space-y-4">
+          <div className="w-12 h-12 rounded-full bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto">
+            <FileText className="w-6 h-6" />
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="text-base font-bold text-neutral-900">
+              ยังไม่พบใบเสนอราคาสำหรับรายการนี้
+            </h2>
+            {(bookingId || confirmationNumber || quoteId) && (
+              <p className="text-xs font-mono text-neutral-500 bg-neutral-100 px-3 py-1 rounded-md inline-block">
+                {bookingId ? `Booking ID: ${bookingId}` : confirmationNumber ? `Confirm No: ${confirmationNumber}` : `Quote ID: ${quoteId}`}
+              </p>
+            )}
+            <p className="text-xs text-neutral-500">
+              อาจยังไม่ได้ออกใบเสนอราคาหรือยังไม่ได้บันทึกเชื่อมโยงกับรหัสการจองนี้
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-2 pt-2">
+            {onCreateFromBooking && (bookingId || confirmationNumber) && (
+              <button
+                type="button"
+                onClick={onCreateFromBooking}
+                className="w-full px-4 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>ออกใบเสนอราคาสำหรับรายการจองนี้</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onBackHome}
+              className="w-full px-4 py-2 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>เข้าสู่ระบบ KX Quotation</span>
+            </button>
+            {callbackUrl && (
+              <a
+                href={callbackUrl}
+                className="w-full px-4 py-2 border border-neutral-200 hover:bg-neutral-50 text-neutral-700 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 no-underline"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>กลับไปหน้าเดิม</span>
+              </a>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-neutral-800 flex flex-col items-center print:bg-white print:m-0 print:p-0">
+      {/* Top Floating Bar */}
+      <div className="fixed top-0 left-0 right-0 z-50 bg-neutral-900/95 backdrop-blur-md text-white px-4 py-2.5 shadow-md flex flex-wrap items-center justify-between gap-3 no-print">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={onBackHome}
+            className="flex items-center gap-1 px-2.5 py-1.5 bg-neutral-800 hover:bg-neutral-700 rounded-md text-xs font-medium transition-colors cursor-pointer shrink-0"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>หน้าหลัก</span>
+          </button>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="font-mono font-bold text-sm text-amber-300">
+                {resolvedQuotation.quoteNumber}
+              </span>
+              {(resolvedQuotation.bookingId || resolvedQuotation.confirmationNumber) && (
+                <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-mono text-[10px]">
+                  <BookmarkCheck className="w-3 h-3" />
+                  {resolvedQuotation.confirmationNumber || resolvedQuotation.bookingId}
+                </span>
+              )}
+            </div>
+            <div className="text-[11px] text-neutral-400 truncate max-w-xs sm:max-w-md">
+              {resolvedQuotation.jobTitle} • {resolvedQuotation.customer.name}
+            </div>
+          </div>
+        </div>
+
+        {/* Page Switcher */}
+        <div className="bg-neutral-800 p-1 rounded-lg flex items-center text-xs">
+          <button
+            type="button"
+            onClick={() => setActivePage('quotation')}
+            className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+              activePage === 'quotation'
+                ? 'bg-neutral-700 text-white font-semibold'
+                : 'text-neutral-400 hover:text-white'
+            }`}
+          >
+            หน้า 1
+          </button>
+          <button
+            type="button"
+            onClick={() => setActivePage('annex')}
+            className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+              activePage === 'annex'
+                ? 'bg-neutral-700 text-white font-semibold'
+                : 'text-neutral-400 hover:text-white'
+            }`}
+          >
+            หน้า 2
+          </button>
+          <button
+            type="button"
+            onClick={() => setActivePage('both')}
+            className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+              activePage === 'both'
+                ? 'bg-neutral-700 text-white font-semibold'
+                : 'text-neutral-400 hover:text-white'
+            }`}
+          >
+            ทั้ง 2 หน้า
+          </button>
+        </div>
+
+        {/* Actions */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={handleCopyDocumentLink}
+            className="px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+          >
+            {copiedLink ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                <span className="text-emerald-300">คัดลอกแล้ว</span>
+              </>
+            ) : (
+              <>
+                <Copy className="w-3.5 h-3.5" />
+                <span className="hidden md:inline">คัดลอกลิงก์</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenInApp(resolvedQuotation)}
+            className="px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+          >
+            <Edit2 className="w-3.5 h-3.5" />
+            <span>แก้ไขเอกสาร</span>
+          </button>
+
+          <a
+            href={getPrintUrl()}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={handlePrintClick}
+            className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold rounded-lg text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer no-underline"
+          >
+            <Printer className="w-4 h-4" />
+            <span>พิมพ์</span>
+          </a>
+
+          <button
+            type="button"
+            onClick={handleDownloadPDF}
+            disabled={isGeneratingPdf}
+            className="px-3 py-1.5 bg-neutral-700 hover:bg-neutral-600 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+          >
+            {isGeneratingPdf ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-400" />
+            ) : (
+              <Download className="w-3.5 h-3.5" />
+            )}
+            <span>ดาวน์โหลด PDF</span>
+          </button>
+
+          {callbackUrl && (
+            <a
+              href={callbackUrl}
+              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold flex items-center gap-1 transition-colors no-underline"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>กลับไป LINE OA KX</span>
+            </a>
+          )}
+        </div>
+      </div>
+
+      {/* Document Pages */}
+      <div className="w-full max-w-4xl pt-20 pb-16 px-2 sm:px-4 flex flex-col items-center space-y-8 print:p-0 print:m-0 print:max-w-none print:space-y-0">
+        {(activePage === 'quotation' || activePage === 'both') && (
+          <div className="w-full bg-white shadow-2xl rounded-xs border border-neutral-300 print:shadow-none print:border-none print:m-0 quotation-page">
+            <QuotationDocument quotation={resolvedQuotation} />
+          </div>
+        )}
+
+        {(activePage === 'annex' || activePage === 'both') && (
+          <div className="w-full bg-white shadow-2xl rounded-xs border border-neutral-300 print:shadow-none print:border-none print:m-0 annex-page">
+            <AnnexDocument
+              customerName={
+                resolvedQuotation.customer.contactPerson || resolvedQuotation.customer.name
+              }
+              config={{
+                ...resolvedQuotation.annexConfig,
+                fontFamily:
+                  resolvedQuotation.annexConfig?.fontFamily ||
+                  resolvedQuotation.layoutSettings?.headerFontFamily ||
+                  'Trirong',
+                fontSize: resolvedQuotation.annexConfig?.fontSize || 11,
+                logoUrl:
+                  resolvedQuotation.annexConfig?.logoUrl || resolvedQuotation.logoUrl,
+                companyName: resolvedQuotation.annexConfig?.companyName,
+              }}
+              language={resolvedQuotation.language}
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Off-Screen Container for PDF Generation */}
+      <div
+        style={{
+          position: 'fixed',
+          left: '-10000px',
+          top: 0,
+          width: '820px',
+          backgroundColor: '#ffffff',
+          zIndex: -999,
+          pointerEvents: 'none',
+        }}
+        aria-hidden="true"
+        className="no-print"
+      >
+        <div id="export-page-quotation" className="bg-white">
+          <QuotationDocument quotation={resolvedQuotation} />
+        </div>
+        <div id="export-page-annex" className="bg-white">
+          <AnnexDocument
+            customerName={
+              resolvedQuotation.customer.contactPerson || resolvedQuotation.customer.name
+            }
+            config={{
+              ...resolvedQuotation.annexConfig,
+              fontFamily:
+                resolvedQuotation.annexConfig?.fontFamily ||
+                resolvedQuotation.layoutSettings?.headerFontFamily ||
+                'Trirong',
+              fontSize: resolvedQuotation.annexConfig?.fontSize || 11,
+              logoUrl:
+                resolvedQuotation.annexConfig?.logoUrl || resolvedQuotation.logoUrl,
+              companyName: resolvedQuotation.annexConfig?.companyName,
+            }}
+            language={resolvedQuotation.language}
+          />
+        </div>
+      </div>
+    </div>
+  );
+};

@@ -131,6 +131,7 @@ import {
   Globe,
   QrCode,
   CreditCard,
+  BookmarkCheck,
 } from 'lucide-react';
 
 const HEADER_BRANDING_STORAGE_KEY = 'kx_quotation_header_branding_v1';
@@ -435,10 +436,11 @@ const getSavedSignatures = () => {
 };
 
 interface QuotationEditorProps {
-  initialQuotation?: Quotation;
+  initialQuotation?: Partial<Quotation> | null;
   quotations: Quotation[];
   onSave: (savedQuotation: Quotation) => void;
   onCancel: () => void;
+  onOpenExistingQuotation?: (quotation: Quotation) => void;
 }
 
 export function stripWeekdayLabel(text: string): string {
@@ -523,35 +525,46 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
   quotations = [],
   onSave,
   onCancel,
+  onOpenExistingQuotation,
 }) => {
   const { userProfile } = useAuth();
-  const isEditing = !!initialQuotation;
+  const isEditing = Boolean(initialQuotation?.id);
 
   const defaultDate = new Date().toISOString().split('T')[0];
 
   // Auto-run number states
   const [autoRunOnDateChange, setAutoRunOnDateChange] = useState(!isEditing);
   const [isNumberSettingsOpen, setIsNumberSettingsOpen] = useState(false);
+  const [hasManuallyEditedQuoteNumber, setHasManuallyEditedQuoteNumber] = useState(false);
+  const [formValidationError, setFormValidationError] = useState<string | null>(null);
+  const [pendingDuplicateConfirm, setPendingDuplicateConfirm] = useState<boolean>(false);
 
   // Form State
   const [quoteNumber, setQuoteNumber] = useState(() => {
     if (initialQuotation?.quoteNumber) return initialQuotation.quoteNumber;
     return getNextQuotationNumber(quotations, defaultDate);
   });
-  const [issueDate, setIssueDate] = useState(defaultDate);
+  const [issueDate, setIssueDate] = useState(initialQuotation?.issueDate || defaultDate);
   const [jobTitle, setJobTitle] = useState(initialQuotation?.jobTitle || '');
   const [eventTime, setEventTime] = useState(initialQuotation?.eventTime || '');
 
+  // Keep running number updated as Firestore quotations finish loading (only for new quotations)
+  useEffect(() => {
+    if (!isEditing && !hasManuallyEditedQuoteNumber && !initialQuotation?.quoteNumber) {
+      setQuoteNumber(getNextQuotationNumber(quotations, issueDate || defaultDate));
+    }
+  }, [quotations, isEditing, hasManuallyEditedQuoteNumber, initialQuotation?.quoteNumber, issueDate, defaultDate]);
+
   // Customer & Event Form State (Unified formData state for direct two-way binding)
   const [formData, setFormData] = useState({
-    customerCode: initialQuotation?.customer.customerCode || '',
-    customerName: initialQuotation?.customer.name || '',
-    taxId: initialQuotation?.customer.taxId || '',
-    address: initialQuotation?.customer.address || '',
-    contactPerson: initialQuotation?.customer.contactPerson || '',
-    mobile: initialQuotation?.customer.mobile || '',
-    phone: initialQuotation?.customer.phone || '',
-    email: initialQuotation?.customer.email || '',
+    customerCode: initialQuotation?.customer?.customerCode || '',
+    customerName: initialQuotation?.customer?.name || '',
+    taxId: initialQuotation?.customer?.taxId || '',
+    address: initialQuotation?.customer?.address || '',
+    contactPerson: initialQuotation?.customer?.contactPerson || '',
+    mobile: initialQuotation?.customer?.mobile || '',
+    phone: initialQuotation?.customer?.phone || '',
+    email: initialQuotation?.customer?.email || '',
     eventDate: initialQuotation?.eventDate || initialQuotation?.usageDate || defaultDate || '',
   });
 
@@ -580,7 +593,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
   const [customers, setCustomers] = useState<CustomerRecord[]>(loadCustomers);
   const [isCustomerSyncOpen, setIsCustomerSyncOpen] = useState(false);
   const [matchedCustomer, setMatchedCustomer] = useState<CustomerRecord | null>(() => {
-    if (initialQuotation?.customer.customerCode) {
+    if (initialQuotation?.customer?.customerCode) {
       return findCustomerByCode(initialQuotation.customer.customerCode, loadCustomers()) || null;
     }
     return null;
@@ -595,7 +608,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
   const [showSheetLinkBar, setShowSheetLinkBar] = useState<boolean>(true);
 
   // Customer discount rate state (sourced from initial quotation, matched customer from Column J, or default 0)
-  const initialDiscountRate = initialQuotation?.customer.discountRate !== undefined
+  const initialDiscountRate = initialQuotation?.customer?.discountRate !== undefined
     ? initialQuotation.customer.discountRate
     : (matchedCustomer?.discountRate ?? 0);
   const [customerDiscountRate, setCustomerDiscountRate] = useState<number>(initialDiscountRate);
@@ -2508,6 +2521,15 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
         customPaymentTermsText: customPaymentTermsTextEn || (docLanguage === 'en' ? customPaymentTermsText : '') || (englishBackupStore?.customPaymentTermsText || initialQuotation?.translations?.en?.customPaymentTermsText || ''),
       },
     },
+    bookingId: initialQuotation?.bookingId,
+    confirmationNumber: initialQuotation?.confirmationNumber,
+    attendees: initialQuotation?.attendees,
+    bookingNotes: initialQuotation?.bookingNotes,
+    bookingRoomName: initialQuotation?.bookingRoomName,
+    documentUrl: initialQuotation?.documentUrl,
+    viewUrl: initialQuotation?.viewUrl,
+    printUrl: initialQuotation?.printUrl,
+    totalAmount,
     createdAt: initialQuotation?.createdAt || new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
@@ -2652,18 +2674,13 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
   const availability = checkQuoteNumberAvailability(quoteNumber, quotations, initialQuotation?.id);
 
-  const handleFormSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!customerName.trim()) {
-      alert('กรุณากรอกชื่อลูกค้าหรือชื่อบริษัท');
-      return;
-    }
-    if (availability.isDuplicate) {
-      const confirmSave = window.confirm(
-        `เลขที่ใบเสนอราคา "${quoteNumber}" ซ้ำกับเอกสาร "${availability.duplicateWith?.jobTitle || ''}" (${availability.duplicateWith?.customer.name || ''})\n\nต้องการใช้เลขนี้จริงหรือไม่? (แนะนำให้กด "รันเลขอัตโนมัติ" เพื่อไม่ให้เลขซ้ำ)`
-      );
-      if (!confirmSave) return;
-    }
+  const existingBookingQuotation = !isEditing && initialQuotation?.bookingId
+    ? quotations.find((q) => q.bookingId === initialQuotation.bookingId)
+    : undefined;
+
+  const commitSaveQuotation = () => {
+    setFormValidationError(null);
+    setPendingDuplicateConfirm(false);
     // Save to customer preference & item pricing memory
     try {
       saveCustomerQuotationMemory(currentQuotation);
@@ -2671,6 +2688,23 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
       console.warn('Memory save error:', err);
     }
     onSave(currentQuotation);
+  };
+
+  const handleFormSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!customerName.trim()) {
+      setFormValidationError('กรุณากรอกชื่อลูกค้าหรือชื่อบริษัทก่อนบันทึกใบเสนอราคา');
+      setCollapsedSections((prev) => ({ ...prev, customerInfo: false }));
+      return;
+    }
+    if (availability.isDuplicate && !pendingDuplicateConfirm) {
+      setPendingDuplicateConfirm(true);
+      setFormValidationError(
+        `เลขที่ใบเสนอราคา "${quoteNumber}" ซ้ำกับเอกสาร "${availability.duplicateWith?.jobTitle || ''}" (${availability.duplicateWith?.customer.name || ''}) แนะนำให้กด "รันเลขอัตโนมัติ" หรือกดยืนยันบันทึกซ้ำ`
+      );
+      return;
+    }
+    commitSaveQuotation();
   };
 
   return (
@@ -2775,6 +2809,113 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Booking Prefill Integration Banner */}
+      {(initialQuotation?.bookingId || initialQuotation?.confirmationNumber) && (
+        <div className="bg-emerald-50 border border-emerald-200 text-emerald-950 px-4 py-3 rounded-xl text-xs flex flex-col gap-2 shadow-2xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                <BookmarkCheck className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="font-bold text-emerald-950 flex flex-wrap items-center gap-2">
+                  <span>เติมข้อมูลอัตโนมัติจากรายการจอง (LINE OA KX)</span>
+                  {initialQuotation.bookingId && (
+                    <span className="font-mono text-[11px] bg-white px-2 py-0.5 rounded border border-emerald-200 text-emerald-800">
+                      Booking ID: {initialQuotation.bookingId}
+                    </span>
+                  )}
+                  {initialQuotation.confirmationNumber && (
+                    <span className="font-mono text-[11px] bg-white px-2 py-0.5 rounded border border-emerald-200 text-emerald-800">
+                      Confirm: {initialQuotation.confirmationNumber}
+                    </span>
+                  )}
+                </div>
+                <div className="text-[11px] text-emerald-800 flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5">
+                  {initialQuotation.bookingRoomName && (
+                    <span>ห้อง: <strong>{initialQuotation.bookingRoomName}</strong></span>
+                  )}
+                  {initialQuotation.attendees && (
+                    <span>ผู้เข้าร่วม: <strong>{initialQuotation.attendees} ท่าน</strong></span>
+                  )}
+                  {initialQuotation.bookingNotes && (
+                    <span>หมายเหตุ: <strong>{initialQuotation.bookingNotes}</strong></span>
+                  )}
+                </div>
+              </div>
+            </div>
+            <span className="text-[10.5px] font-semibold text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-lg border border-emerald-200">
+              บันทึกแล้วจะเชื่อมโยงกลับไปที่ LINE OA KX อัตโนมัติ
+            </span>
+          </div>
+
+          {existingBookingQuotation && (
+            <div className="bg-amber-50 border border-amber-300 text-amber-950 px-3 py-2 rounded-lg flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>
+                  พบใบเสนอราคาที่เคยออกไว้แล้วสำหรับ Booking นี้: <strong className="font-mono">{existingBookingQuotation.quoteNumber}</strong> ({existingBookingQuotation.customer.name})
+                </span>
+              </div>
+              {onOpenExistingQuotation && (
+                <button
+                  type="button"
+                  onClick={() => onOpenExistingQuotation(existingBookingQuotation)}
+                  className="px-3 py-1 bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold rounded-md text-[11px] cursor-pointer"
+                >
+                  เปิดดู / แก้ไขใบเสนอราคาเดิม
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Inline Validation / Duplicate Number Banner */}
+      {formValidationError && (
+        <div className="bg-rose-50 border border-rose-300 text-rose-900 px-4 py-3 rounded-xl text-xs flex flex-wrap items-center justify-between gap-2 shadow-2xs">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span className="font-semibold">{formValidationError}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            {pendingDuplicateConfirm && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleAutoGenerateNumber();
+                    setHasManuallyEditedQuoteNumber(false);
+                    setPendingDuplicateConfirm(false);
+                    setFormValidationError(null);
+                  }}
+                  className="px-3 py-1 bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold rounded-md text-[11px] cursor-pointer"
+                >
+                  รันเลขอัตโนมัติใหม่
+                </button>
+                <button
+                  type="button"
+                  onClick={commitSaveQuotation}
+                  className="px-3 py-1 bg-rose-700 hover:bg-rose-800 text-white font-bold rounded-md text-[11px] cursor-pointer"
+                >
+                  ยืนยันใช้เลขนี้และบันทึก
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setFormValidationError(null);
+                setPendingDuplicateConfirm(false);
+              }}
+              className="p-1 text-rose-500 hover:text-rose-800 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Translation Status Notification / Feedback Banner */}
       {translationStatusMsg && (
@@ -5196,7 +5337,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     <input
                       type="text"
                       value={quoteNumber}
-                      onChange={(e) => setQuoteNumber(e.target.value)}
+                      onChange={(e) => {
+                        setHasManuallyEditedQuoteNumber(true);
+                        setQuoteNumber(e.target.value);
+                      }}
                       className={`w-full px-3 py-2 border rounded-md font-mono font-bold focus:outline-none focus:ring-1 ${
                         availability.isDuplicate
                           ? 'border-rose-400 bg-rose-50 text-rose-900 focus:ring-rose-500'

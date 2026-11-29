@@ -23,10 +23,35 @@
         "jobTitle": { "type": "string", "description": "Title or event name." },
         "status": { "type": "string", "description": "Status of the quotation." },
         "userId": { "type": "string", "description": "UID of the creator." },
+        "bookingId": { "type": "string", "description": "External booking ID from line-oa-kx." },
+        "confirmationNumber": { "type": "string", "description": "Booking confirmation number." },
+        "documentUrl": { "type": "string", "description": "Direct URL to view the quotation document." },
+        "printUrl": { "type": "string", "description": "Direct URL to print or download PDF." },
+        "totalAmount": { "type": "number", "description": "Total net quotation amount in THB." },
         "createdAt": { "type": "string", "description": "ISO timestamp of creation." },
         "updatedAt": { "type": "string", "description": "ISO timestamp of last update." }
       },
       "required": ["id", "quoteNumber", "status"]
+    },
+    "BookingQuotation": {
+      "title": "BookingQuotation",
+      "description": "Booking-indexed quotation lookup summary for line-oa-kx integration.",
+      "type": "object",
+      "properties": {
+        "bookingId": { "type": "string", "description": "Booking ID linking to external reservation." },
+        "confirmationNumber": { "type": "string", "description": "Booking confirmation number." },
+        "quotationId": { "type": "string", "description": "Linked Quotation document ID." },
+        "quoteNumber": { "type": "string", "description": "Quotation running number." },
+        "status": { "type": "string", "description": "Current status of the quotation." },
+        "customerName": { "type": "string", "description": "Customer or organization name." },
+        "totalAmount": { "type": "number", "description": "Total net amount in THB." },
+        "documentUrl": { "type": "string", "description": "Direct link to open the quotation document." },
+        "viewUrl": { "type": "string", "description": "Direct link to view by quotationId." },
+        "printUrl": { "type": "string", "description": "Direct link for print / PDF." },
+        "apiUrl": { "type": "string", "description": "API endpoint URL for JSON lookup." },
+        "updatedAt": { "type": "string", "description": "ISO timestamp of last update." }
+      },
+      "required": ["bookingId", "quotationId", "quoteNumber", "status", "documentUrl"]
     }
   },
   "firestore": {
@@ -37,6 +62,10 @@
     "/quotations/{quotationId}": {
       "schema": { "$ref": "#/entities/Quotation" },
       "description": "Quotation documents indexed by quotationId."
+    },
+    "/bookingQuotations/{bookingId}": {
+      "schema": { "$ref": "#/entities/BookingQuotation" },
+      "description": "Quotation summaries and document links indexed by bookingId."
     }
   }
 }
