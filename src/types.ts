@@ -387,6 +387,9 @@ export interface Quotation {
   attendees?: number;
   bookingNotes?: string;
   bookingRoomName?: string;
+  bookingRoomCode?: string;
+  bookingRoomLabel?: string;
+  bookingFloor?: string;
   documentUrl?: string;
   viewUrl?: string;
   printUrl?: string;
@@ -419,6 +422,9 @@ export interface BookingQuotationRecord {
   customerEmail?: string;
   customerPhone?: string;
   roomName?: string;
+  roomCode?: string;
+  roomLabel?: string;
+  floor?: string;
   attendees?: number;
   totalAmount: number;
   currency: 'THB';

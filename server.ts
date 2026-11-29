@@ -13,7 +13,19 @@ const __dirname = path.dirname(__filename);
 
 const DATA_DIR = path.resolve(__dirname, '.kx-runtime-data');
 const STORE_FILE = path.resolve(DATA_DIR, 'booking-quotations.json');
-const FIREBASE_PROJECT_ID = process.env.VITE_FIREBASE_PROJECT_ID || 'kx-quotation-app';
+
+let appletFirebaseConfig: { projectId?: string; firestoreDatabaseId?: string } = {};
+try {
+  const cfgPath = path.resolve(__dirname, 'firebase-applet-config.json');
+  if (fs.existsSync(cfgPath)) {
+    appletFirebaseConfig = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
+  }
+} catch {
+  // ignore config read error
+}
+const FIREBASE_PROJECT_ID =
+  appletFirebaseConfig.projectId || process.env.VITE_FIREBASE_PROJECT_ID || 'kx-quotation-app';
+const FIREBASE_DATABASE_ID = appletFirebaseConfig.firestoreDatabaseId || '(default)';
 
 interface StoredData {
   byBookingId: Record<string, any>;
@@ -119,7 +131,7 @@ function parseFirestoreDoc(docJson: any): any | null {
 async function fetchFirestoreDocument(collectionName: string, docId: string): Promise<any | null> {
   if (!isSafeId(docId)) return null;
   try {
-    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/(default)/documents/${encodeURIComponent(collectionName)}/${encodeURIComponent(docId)}`;
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/${encodeURIComponent(FIREBASE_DATABASE_ID)}/documents/${encodeURIComponent(collectionName)}/${encodeURIComponent(docId)}`;
     const resp = await fetch(url, { method: 'GET' });
     if (!resp.ok) return null;
     const json = await resp.json();

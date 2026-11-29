@@ -31,6 +31,30 @@ import {
 
 export const QUOTATIONS_COLLECTION = 'quotations';
 export const BOOKING_QUOTATIONS_COLLECTION = 'bookingQuotations';
+const LOCAL_CACHE_KEY = 'kx_quotations_fallback_cache_v1';
+
+export function loadQuotationsLocalCache(): Quotation[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed;
+      }
+    }
+  } catch (e) {
+    console.warn('Failed reading local quotations cache:', e);
+  }
+  return [...INITIAL_QUOTATIONS];
+}
+
+export function saveQuotationsLocalCache(items: Quotation[]): void {
+  try {
+    localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(items));
+  } catch (e) {
+    console.warn('Failed writing local quotations cache:', e);
+  }
+}
 
 export enum OperationType {
   CREATE = 'create',
@@ -138,6 +162,9 @@ export function buildBookingQuotationRecord(
     customerEmail: quotation.customer?.email || '',
     customerPhone: quotation.customer?.mobile || quotation.customer?.phone || '',
     roomName: quotation.bookingRoomName || quotation.items?.[0]?.roomName || '',
+    roomCode: quotation.bookingRoomCode || quotation.items?.[0]?.roomId || undefined,
+    roomLabel: quotation.bookingRoomLabel || undefined,
+    floor: quotation.bookingFloor || undefined,
     attendees: quotation.attendees,
     totalAmount,
     currency: 'THB',
@@ -231,7 +258,7 @@ export function subscribeToQuotations(
       onUpdate(items);
     },
     (error) => {
-      console.error('Firestore onSnapshot error:', error);
+      console.warn('Firestore onSnapshot notice:', error?.message || error);
       if (onError) {
         onError(error);
       }
@@ -406,11 +433,22 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
   }
 
   const parsedPayload = JSON.parse(serialized) as Quotation;
+
+  // Always update local fallback cache so changes persist even in local/preset mode
+  const cached = loadQuotationsLocalCache();
+  const existsInCache = cached.some((q) => q.id === parsedPayload.id);
+  const nextCache = existsInCache
+    ? cached.map((q) => (q.id === parsedPayload.id ? parsedPayload : q))
+    : [parsedPayload, ...cached];
+  saveQuotationsLocalCache(nextCache);
+
   const docPath = `${QUOTATIONS_COLLECTION}/${quotation.id}`;
-  try {
-    await setDoc(doc(db, QUOTATIONS_COLLECTION, quotation.id), parsedPayload, { merge: true });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, docPath);
+  if (auth.currentUser) {
+    try {
+      await setDoc(doc(db, QUOTATIONS_COLLECTION, quotation.id), parsedPayload, { merge: true });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, docPath);
+    }
   }
 
   // Build booking-linked record & sync to localStorage, Firestore bookingQuotations, and server API
@@ -418,30 +456,32 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
   if (bookingRecord) {
     saveBookingQuotationToLocalStorage(bookingRecord);
 
-    let sanitizedRecord = sanitizeForFirestore(bookingRecord);
-    if (JSON.stringify(sanitizedRecord).length > 850 * 1024) {
-      sanitizedRecord = sanitizeForFirestore({
-        ...bookingRecord,
-        quotationData: undefined,
-      });
-    }
-
-    const keysToWrite = Array.from(
-      new Set(
-        [bookingRecord.bookingId, bookingRecord.confirmationNumber]
-          .filter((v): v is string => Boolean(v && v.trim()))
-          .map((v) => sanitizeDocId(v))
-      )
-    );
-
-    for (const keyId of keysToWrite) {
-      const bookingPath = `${BOOKING_QUOTATIONS_COLLECTION}/${keyId}`;
-      try {
-        await setDoc(doc(db, BOOKING_QUOTATIONS_COLLECTION, keyId), sanitizedRecord, {
-          merge: true,
+    if (auth.currentUser) {
+      let sanitizedRecord = sanitizeForFirestore(bookingRecord);
+      if (JSON.stringify(sanitizedRecord).length > 850 * 1024) {
+        sanitizedRecord = sanitizeForFirestore({
+          ...bookingRecord,
+          quotationData: undefined,
         });
-      } catch (error) {
-        handleFirestoreError(error, OperationType.WRITE, bookingPath);
+      }
+
+      const keysToWrite = Array.from(
+        new Set(
+          [bookingRecord.bookingId, bookingRecord.confirmationNumber]
+            .filter((v): v is string => Boolean(v && v.trim()))
+            .map((v) => sanitizeDocId(v))
+        )
+      );
+
+      for (const keyId of keysToWrite) {
+        const bookingPath = `${BOOKING_QUOTATIONS_COLLECTION}/${keyId}`;
+        try {
+          await setDoc(doc(db, BOOKING_QUOTATIONS_COLLECTION, keyId), sanitizedRecord, {
+            merge: true,
+          });
+        } catch (error) {
+          handleFirestoreError(error, OperationType.WRITE, bookingPath);
+        }
       }
     }
   }
@@ -570,30 +610,35 @@ export async function deleteQuotationFromFirestore(
   bookingId?: string,
   confirmationNumber?: string
 ): Promise<void> {
+  const cached = loadQuotationsLocalCache();
+  saveQuotationsLocalCache(cached.filter((q) => q.id !== id));
+
   const docPath = `${QUOTATIONS_COLLECTION}/${id}`;
-  try {
-    await deleteDoc(doc(db, QUOTATIONS_COLLECTION, id));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, docPath);
-  }
-
-  const keysToClean = Array.from(
-    new Set(
-      [bookingId, confirmationNumber]
-        .filter((v): v is string => Boolean(v && v.trim()))
-        .map((v) => sanitizeDocId(v))
-    )
-  );
-
-  for (const keyId of keysToClean) {
+  if (auth.currentUser) {
     try {
-      const bookingRef = doc(db, BOOKING_QUOTATIONS_COLLECTION, keyId);
-      const snap = await getDoc(bookingRef);
-      if (snap.exists() && snap.data()?.quotationId === id) {
-        await deleteDoc(bookingRef);
+      await deleteDoc(doc(db, QUOTATIONS_COLLECTION, id));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, docPath);
+    }
+
+    const keysToClean = Array.from(
+      new Set(
+        [bookingId, confirmationNumber]
+          .filter((v): v is string => Boolean(v && v.trim()))
+          .map((v) => sanitizeDocId(v))
+      )
+    );
+
+    for (const keyId of keysToClean) {
+      try {
+        const bookingRef = doc(db, BOOKING_QUOTATIONS_COLLECTION, keyId);
+        const snap = await getDoc(bookingRef);
+        if (snap.exists() && snap.data()?.quotationId === id) {
+          await deleteDoc(bookingRef);
+        }
+      } catch (err) {
+        console.warn('Booking link cleanup notice:', err);
       }
-    } catch (err) {
-      console.warn('Booking link cleanup notice:', err);
     }
   }
 
@@ -668,6 +713,9 @@ export async function savePaymentSlipInFirestore(
  * Clears all quotation documents directly from Firebase Cloud Firestore.
  */
 export async function clearAllQuotationsFromFirestore(): Promise<void> {
+  saveQuotationsLocalCache([]);
+  if (!auth.currentUser) return;
+
   const snapshot = await getDocs(collection(db, QUOTATIONS_COLLECTION));
   if (snapshot.empty) return;
 
@@ -682,6 +730,9 @@ export async function clearAllQuotationsFromFirestore(): Promise<void> {
  * Restores initial demo quotations directly to Firebase Cloud Firestore.
  */
 export async function restoreDemoQuotationsToFirestore(): Promise<void> {
+  saveQuotationsLocalCache([...INITIAL_QUOTATIONS]);
+  if (!auth.currentUser) return;
+
   const batch = writeBatch(db);
   for (const q of INITIAL_QUOTATIONS) {
     const docRef = doc(db, QUOTATIONS_COLLECTION, q.id);
@@ -776,6 +827,7 @@ export async function batchUploadQuotationsToFirestore(items: Quotation[]): Prom
  * Ensures hands-free 100% real-time cloud data without requiring users to click any button.
  */
 export async function autoSyncLocalStorageToFirestore(): Promise<void> {
+  if (!auth.currentUser) return;
   try {
     const localItems = scanLocalStorageQuotations();
     if (localItems.length > 0) {

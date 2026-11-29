@@ -9,6 +9,11 @@ import {
   getDayType,
   UsageCalculationResult,
 } from '../utils/roomCatalog';
+import {
+  findMatchingCatalogRoom,
+  normalizeFloorLabel,
+  normalizeTimeString,
+} from '../utils/bookingParams';
 import { formatCurrency, formatThaiDate } from '../utils/thaiBahtText';
 import {
   Building2,
@@ -39,6 +44,36 @@ interface DynamicRoomCalculatorProps {
   onOpenCatalogAdmin: () => void;
   defaultEventTime?: string;
   onUpdateTimeRange?: (timeStr: string) => void;
+  initialRoomId?: string;
+  initialRoomName?: string;
+  initialFloor?: string;
+  initialJobTitle?: string;
+  preserveInitialItemsOnMount?: boolean;
+}
+
+function parseInitialTimeState(rawTime?: string) {
+  const cleaned = (rawTime || '').trim().replace(/\./g, ':');
+  const match = cleaned.match(/(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})/);
+  if (match) {
+    const start = normalizeTimeString(match[1]);
+    const end = normalizeTimeString(match[2]);
+    const parsedHours = parseHoursBetween(start, end) || 4;
+    const isStandardSlot =
+      (start === '08:00' && end === '12:00') ||
+      (start === '08:00' && end === '17:00');
+    return {
+      startTime: start,
+      endTime: end,
+      durationHours: parsedHours,
+      timeMode: isStandardSlot ? ('hours' as const) : ('timerange' as const),
+    };
+  }
+  return {
+    startTime: '08:00',
+    endTime: '12:00',
+    durationHours: 4,
+    timeMode: 'hours' as const,
+  };
 }
 
 export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
@@ -51,24 +86,60 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
   onOpenCatalogAdmin,
   defaultEventTime = '08:00-12:00',
   onUpdateTimeRange,
+  initialRoomId,
+  initialRoomName,
+  initialFloor,
+  initialJobTitle,
+  preserveInitialItemsOnMount = false,
 }) => {
   const [catalog, setCatalog] = useState<RoomCatalogItem[]>(loadRoomCatalog);
   const [mode, setMode] = useState<'single' | 'multi'>('single');
 
-  // Single Room mode state
-  const [selectedFloor, setSelectedFloor] = useState<string>('FL.11');
-  const [selectedRoomId, setSelectedRoomId] = useState<string>('');
-  const [roomJobTitle, setRoomJobTitle] = useState<string>('');
-  
-  // Duration state (default 4 hours = half day)
-  const [durationHours, setDurationHours] = useState<number>(4);
-  const [timeMode, setTimeMode] = useState<'hours' | 'timerange'>('hours');
-  const [startTime, setStartTime] = useState<string>('08:00');
-  const [endTime, setEndTime] = useState<string>('12:00');
+  const initialMatchRef = useRef<{
+    floor: string;
+    roomId: string;
+    time: ReturnType<typeof parseInitialTimeState>;
+  } | null>(null);
+  if (!initialMatchRef.current) {
+    const initCatalog = catalog;
+    const normalizedFloor = normalizeFloorLabel(initialFloor);
+    const primaryQuery = initialRoomId || initialRoomName || '';
+    const extraQueries = [initialRoomName, initialRoomId].filter(
+      (v): v is string => Boolean(v && v !== primaryQuery)
+    );
+    const matchedRoom = primaryQuery
+      ? findMatchingCatalogRoom(primaryQuery, initCatalog, normalizedFloor, extraQueries)
+      : undefined;
+    const availFloors = getAvailableFloors(initCatalog);
+    const candidateFloor = matchedRoom?.floor || normalizedFloor || 'FL.11';
+    const resolvedFloor = availFloors.includes(candidateFloor)
+      ? candidateFloor
+      : availFloors.includes('FL.11')
+      ? 'FL.11'
+      : availFloors[0] || 'FL.11';
 
-  // Real-time auto-sync enabled by default
+    initialMatchRef.current = {
+      floor: resolvedFloor,
+      roomId: matchedRoom?.id || '',
+      time: parseInitialTimeState(defaultEventTime),
+    };
+  }
+
+  // Single Room mode state
+  const [selectedFloor, setSelectedFloor] = useState<string>(initialMatchRef.current.floor);
+  const [selectedRoomId, setSelectedRoomId] = useState<string>(initialMatchRef.current.roomId);
+  const [roomJobTitle, setRoomJobTitle] = useState<string>(initialJobTitle || '');
+
+  // Duration state (seeded from defaultEventTime if provided, else 4 hours = half day)
+  const [durationHours, setDurationHours] = useState<number>(initialMatchRef.current.time.durationHours);
+  const [timeMode, setTimeMode] = useState<'hours' | 'timerange'>(initialMatchRef.current.time.timeMode);
+  const [startTime, setStartTime] = useState<string>(initialMatchRef.current.time.startTime);
+  const [endTime, setEndTime] = useState<string>(initialMatchRef.current.time.endTime);
+
+  // Real-time auto-sync enabled by default, but never clobber preloaded/booking items on initial mount
   const [autoSyncEnabled, setAutoSyncEnabled] = useState<boolean>(true);
   const lastSyncHash = useRef<string>('');
+  const skipInitialAutoSyncRef = useRef<boolean>(Boolean(preserveInitialItemsOnMount));
 
   // Multi-day & Multi-room mode state
   const [multiDates, setMultiDates] = useState<string[]>([
@@ -196,7 +267,12 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
     if (mode !== 'single' || !autoSyncEnabled || !calculation || !selectedRoom) return;
 
     // Prevent infinite loop by checking hash
-    const syncHash = `${selectedRoom.id}_${eventDate}_${durationHours}_${effectiveTimeStr}_${calculation.category}_${unitPrice}_${discountRate}`;
+    const syncHash = `${selectedRoom.id}_${eventDate}_${durationHours}_${effectiveTimeStr}_${calculation.category}_${unitPrice}_${discountRate}_${roomJobTitle.trim()}`;
+    if (skipInitialAutoSyncRef.current) {
+      skipInitialAutoSyncRef.current = false;
+      lastSyncHash.current = syncHash;
+      return;
+    }
     if (lastSyncHash.current === syncHash) return;
     lastSyncHash.current = syncHash;
 
@@ -213,6 +289,7 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
       usageTime: effectiveTimeStr,
       eventTime: effectiveTimeStr,
       roomName: selectedRoom.name,
+      roomId: selectedRoom.id,
       jobTitle: roomJobTitle.trim() || undefined,
     };
 
@@ -246,6 +323,7 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
       usageTime: effectiveTimeStr,
       eventTime: effectiveTimeStr,
       roomName: selectedRoom.name,
+      roomId: selectedRoom.id,
       jobTitle: roomJobTitle.trim() || undefined,
     };
 

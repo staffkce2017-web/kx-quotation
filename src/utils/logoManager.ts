@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
-import { db } from '../firebase';
+import { auth, db } from '../firebase';
 
 const LOGO_STORAGE_KEY = 'kx_app_custom_logo';
 const LOGO_STYLE_KEY = 'kx_app_logo_style';
@@ -94,21 +95,23 @@ export function setStoredLogo(url: string | null, style: KXLogoStyle = 'custom_i
     console.warn('LocalStorage save warning:', e);
   }
 
-  // Also sync to Cloud Firestore so all devices see the company logo
-  try {
-    const docRef = doc(db, 'settings', 'brand');
-    setDoc(
-      docRef,
-      {
-        logoUrl: url,
-        logoStyle: url ? 'custom_image' : style,
-        updatedAt: new Date().toISOString(),
-      },
-      { merge: true }
-    ).catch((err) => {
-      console.warn('Firestore logo sync notice:', err);
-    });
-  } catch (e) {}
+  // Sync to Cloud Firestore when authenticated with Firebase Auth
+  if (auth.currentUser) {
+    try {
+      const docRef = doc(db, 'settings', 'brand');
+      setDoc(
+        docRef,
+        {
+          logoUrl: url,
+          logoStyle: url ? 'custom_image' : style,
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      ).catch((err) => {
+        console.warn('Firestore logo sync notice:', err);
+      });
+    } catch (e) {}
+  }
 }
 
 export function useAppLogo() {
@@ -125,42 +128,49 @@ export function useAppLogo() {
     window.addEventListener('kx_logo_changed', handleUpdate);
     window.addEventListener('storage', handleUpdate);
 
-    // 2. Real-time Cloud Firestore sync listener for brand logo
+    // 2. Real-time Cloud Firestore sync listener (only when Firebase Auth user is signed in)
     let unsubscribeFirestore = () => {};
-    try {
-      const docRef = doc(db, 'settings', 'brand');
-      unsubscribeFirestore = onSnapshot(
-        docRef,
-        (snap) => {
-          if (snap.exists()) {
-            const data = snap.data();
-            if (data.logoUrl !== undefined) {
-              setLogoUrl(data.logoUrl || null);
-              try {
-                if (data.logoUrl) {
-                  localStorage.setItem(LOGO_STORAGE_KEY, data.logoUrl);
-                } else {
-                  localStorage.removeItem(LOGO_STORAGE_KEY);
-                }
-              } catch (e) {}
+    const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
+      unsubscribeFirestore();
+      unsubscribeFirestore = () => {};
+      if (!firebaseUser) return;
+
+      try {
+        const docRef = doc(db, 'settings', 'brand');
+        unsubscribeFirestore = onSnapshot(
+          docRef,
+          (snap) => {
+            if (snap.exists()) {
+              const data = snap.data();
+              if (data.logoUrl !== undefined) {
+                setLogoUrl(data.logoUrl || null);
+                try {
+                  if (data.logoUrl) {
+                    localStorage.setItem(LOGO_STORAGE_KEY, data.logoUrl);
+                  } else {
+                    localStorage.removeItem(LOGO_STORAGE_KEY);
+                  }
+                } catch (e) {}
+              }
+              if (data.logoStyle) {
+                setLogoStyle(data.logoStyle);
+                try {
+                  localStorage.setItem(LOGO_STYLE_KEY, data.logoStyle);
+                } catch (e) {}
+              }
             }
-            if (data.logoStyle) {
-              setLogoStyle(data.logoStyle);
-              try {
-                localStorage.setItem(LOGO_STYLE_KEY, data.logoStyle);
-              } catch (e) {}
-            }
+          },
+          (err) => {
+            console.warn('Firestore brand listener notice:', err);
           }
-        },
-        (err) => {
-          console.warn('Firestore brand listener notice:', err);
-        }
-      );
-    } catch (e) {}
+        );
+      } catch (e) {}
+    });
 
     return () => {
       window.removeEventListener('kx_logo_changed', handleUpdate);
       window.removeEventListener('storage', handleUpdate);
+      unsubscribeAuth();
       unsubscribeFirestore();
     };
   }, []);

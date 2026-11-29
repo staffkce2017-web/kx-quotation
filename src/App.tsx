@@ -18,6 +18,8 @@ import {
   parseBookingParamsFromSearch,
   hasBookingPrefillParams,
   buildBookingPrefillQuotation,
+  mergeBookingRecordIntoPrefill,
+  loadBookingQuotationFromLocalStorage,
   buildQuotationLinks,
   saveBookingQuotationToLocalStorage,
   notifyBookingQuotationSaved,
@@ -35,7 +37,10 @@ import {
   restoreDemoQuotationsToFirestore,
   autoSyncLocalStorageToFirestore,
   fetchQuotationById,
+  fetchQuotationByBookingId,
   buildBookingQuotationRecord,
+  loadQuotationsLocalCache,
+  saveQuotationsLocalCache,
 } from './services/quotationFirestore';
 
 const DEFAULT_WORKSPACE_APPS: WorkspaceApp[] = [
@@ -90,7 +95,7 @@ const ACTIVE_APP_STORAGE_KEY = 'kx_workspace_active_app_v2';
 const SIDEBAR_COLLAPSED_KEY = 'kx_workspace_sidebar_collapsed_v2';
 
 function AppContent() {
-  const { userProfile, loading } = useAuth();
+  const { user, userProfile, loading } = useAuth();
 
   // Multi-App Workspace Navigation State
   const [apps, setApps] = useState<WorkspaceApp[]>(() => {
@@ -166,40 +171,66 @@ function AppContent() {
   const [deletingQuotation, setDeletingQuotation] = useState<Quotation | null>(null);
   const [isGlobalSyncModalOpen, setIsGlobalSyncModalOpen] = useState<boolean>(false);
 
+  const viewingQuotationRef = useRef<Quotation | null>(null);
+  const statusModalQuotationRef = useRef<Quotation | null>(null);
+
+  useEffect(() => {
+    viewingQuotationRef.current = viewingQuotation;
+  }, [viewingQuotation]);
+
+  useEffect(() => {
+    statusModalQuotationRef.current = statusModalQuotation;
+  }, [statusModalQuotation]);
+
   // -------------------------------------------------------------
   // Real-time Firestore onSnapshot Subscription
-  // Listens directly to Cloud Firestore collection 'quotations'
-  // Any create, update, or delete on any device triggers this listener
+  // Only attaches Firestore listener when Firebase Auth user is signed in.
+  // Falls back cleanly to local cache when using preset staff login or if
+  // Firestore permissions are restricted.
   // -------------------------------------------------------------
   useEffect(() => {
-    // Automatically and silently sync any lingering local browser quotations to Firestore
-    autoSyncLocalStorageToFirestore().catch(() => {});
+    if (loading) return;
 
+    // Wait for sign-in before subscribing when not in public/print mode
+    if (!user) {
+      if (userProfile || isPublicViewActive || initialBookingParams.mode === 'print') {
+        setQuotations(loadQuotationsLocalCache());
+      }
+      setIsLoadingQuotations(false);
+      setIsCloudConnected(false);
+      setIsSyncing(false);
+      return;
+    }
+
+    autoSyncLocalStorageToFirestore().catch(() => {});
     setIsSyncing(true);
 
     const unsubscribe = subscribeToQuotations(
       (realtimeQuotes) => {
         setQuotations(realtimeQuotes);
+        saveQuotationsLocalCache(realtimeQuotes);
         setIsLoadingQuotations(false);
         setIsCloudConnected(true);
         setIsSyncing(false);
 
-        // Keep active viewing modal in sync with real-time updates from other users
-        if (viewingQuotation) {
-          const fresh = realtimeQuotes.find((q) => q.id === viewingQuotation.id);
-          if (fresh && fresh.updatedAt !== viewingQuotation.updatedAt) {
+        const activeView = viewingQuotationRef.current;
+        if (activeView) {
+          const fresh = realtimeQuotes.find((q) => q.id === activeView.id);
+          if (fresh && fresh.updatedAt !== activeView.updatedAt) {
             setViewingQuotation(fresh);
           }
         }
-        if (statusModalQuotation) {
-          const fresh = realtimeQuotes.find((q) => q.id === statusModalQuotation.id);
-          if (fresh && fresh.updatedAt !== statusModalQuotation.updatedAt) {
+        const activeStatus = statusModalQuotationRef.current;
+        if (activeStatus) {
+          const fresh = realtimeQuotes.find((q) => q.id === activeStatus.id);
+          if (fresh && fresh.updatedAt !== activeStatus.updatedAt) {
             setStatusModalQuotation(fresh);
           }
         }
       },
       (error) => {
         console.warn('Real-time onSnapshot sync notice:', error.message);
+        setQuotations((prev) => (prev.length > 0 ? prev : loadQuotationsLocalCache()));
         setIsLoadingQuotations(false);
         setIsCloudConnected(false);
         setIsSyncing(false);
@@ -207,7 +238,7 @@ function AppContent() {
     );
 
     return () => unsubscribe();
-  }, [viewingQuotation?.id, statusModalQuotation?.id]);
+  }, [loading, user?.uid, Boolean(userProfile), isPublicViewActive, initialBookingParams.mode]);
 
   // Apply booking query prefill automatically after authentication
   useEffect(() => {
@@ -228,29 +259,74 @@ function AppContent() {
     hasAppliedBookingPrefillRef.current = true;
     setActiveAppId('quotation');
 
-    if (
-      initialBookingParams.mode === 'edit' &&
-      (initialBookingParams.bookingId || initialBookingParams.confirmationNumber)
-    ) {
-      const existing = quotations.find(
-        (q) =>
-          (initialBookingParams.bookingId &&
-            (q.bookingId === initialBookingParams.bookingId ||
-              q.confirmationNumber === initialBookingParams.bookingId)) ||
-          (initialBookingParams.confirmationNumber &&
-            (q.confirmationNumber === initialBookingParams.confirmationNumber ||
-              q.bookingId === initialBookingParams.confirmationNumber))
-      );
-      if (existing) {
-        setEditingQuotation(existing);
-        setCurrentTab('create');
-        return;
-      }
+    const bookingLookupKey =
+      initialBookingParams.bookingId || initialBookingParams.confirmationNumber || '';
+
+    const existing = bookingLookupKey
+      ? quotations.find(
+          (q) =>
+            (initialBookingParams.bookingId &&
+              (q.bookingId === initialBookingParams.bookingId ||
+                q.confirmationNumber === initialBookingParams.bookingId)) ||
+            (initialBookingParams.confirmationNumber &&
+              (q.confirmationNumber === initialBookingParams.confirmationNumber ||
+                q.bookingId === initialBookingParams.confirmationNumber))
+        )
+      : undefined;
+
+    if (initialBookingParams.mode === 'edit' && existing) {
+      setEditingQuotation(existing);
+      setCurrentTab('create');
+      return;
     }
 
-    const prefilled = buildBookingPrefillQuotation(initialBookingParams);
-    setEditingQuotation(prefilled);
+    const localRecord =
+      (initialBookingParams.bookingId
+        ? loadBookingQuotationFromLocalStorage(initialBookingParams.bookingId)
+        : null) ||
+      (initialBookingParams.confirmationNumber
+        ? loadBookingQuotationFromLocalStorage(initialBookingParams.confirmationNumber)
+        : null);
+
+    const locallyMergedParams = mergeBookingRecordIntoPrefill(
+      initialBookingParams,
+      localRecord,
+      existing
+    );
+    const initialPrefilled = buildBookingPrefillQuotation(locallyMergedParams);
+    setEditingQuotation(initialPrefilled);
     setCurrentTab('create');
+
+    // If bookingId/confirmationNumber is supplied and any core booking details are still missing
+    // (or edit mode didn't match locally), check remote Firestore / Server API to enrich prefill
+    const needsRemoteEnrichment =
+      Boolean(bookingLookupKey) &&
+      (initialBookingParams.mode === 'edit' ||
+        !locallyMergedParams.eventTitle ||
+        !locallyMergedParams.roomName ||
+        !locallyMergedParams.customerName);
+
+    if (needsRemoteEnrichment) {
+      let cancelled = false;
+      fetchQuotationByBookingId(bookingLookupKey)
+        .then(({ quotation: remoteQuote, record: remoteRecord }) => {
+          if (cancelled || (!remoteQuote && !remoteRecord)) return;
+          if (initialBookingParams.mode === 'edit' && remoteQuote) {
+            setEditingQuotation(remoteQuote);
+            return;
+          }
+          const remoteMergedParams = mergeBookingRecordIntoPrefill(
+            locallyMergedParams,
+            remoteRecord,
+            remoteQuote
+          );
+          setEditingQuotation(buildBookingPrefillQuotation(remoteMergedParams));
+        })
+        .catch(() => {});
+      return () => {
+        cancelled = true;
+      };
+    }
   }, [userProfile, isPublicViewActive, initialBookingParams, isLoadingQuotations, quotations]);
 
   // Remote fallback fetch when opened directly with ?print=QUOTE_ID
@@ -334,9 +410,9 @@ function AppContent() {
     // 2. Persist to Cloud Firestore & Server API
     try {
       await saveQuotationToFirestore(enrichedSaved);
-      setIsCloudConnected(true);
+      setIsCloudConnected(Boolean(user));
     } catch (error) {
-      console.error('Failed to save quotation to Firestore:', error);
+      console.warn('Failed to save quotation to Firestore:', error);
       setIsCloudConnected(false);
     } finally {
       setIsSyncing(false);
@@ -391,10 +467,12 @@ function AppContent() {
 
     try {
       await saveQuotationToFirestore(duplicated);
-      setIsCloudConnected(true);
+      setIsCloudConnected(Boolean(user));
     } catch (error) {
-      console.error('Failed to save duplicate quotation to Firestore:', error);
+      console.warn('Failed to save duplicate quotation to Firestore:', error);
+      setIsCloudConnected(false);
     } finally {
+      setQuotations((prev) => [duplicated, ...prev]);
       setIsSyncing(false);
       setEditingQuotation(duplicated);
       setCurrentTab('create');
@@ -414,11 +492,13 @@ function AppContent() {
     setIsSyncing(true);
     const targetBookingId = deletingQuotation?.bookingId;
     const targetConfirmNo = deletingQuotation?.confirmationNumber;
+    setQuotations((prev) => prev.filter((q) => q.id !== id));
     try {
       await deleteQuotationFromFirestore(id, targetBookingId, targetConfirmNo);
-      setIsCloudConnected(true);
+      setIsCloudConnected(Boolean(user));
     } catch (error) {
-      console.error('Failed to delete quotation from Firestore:', error);
+      console.warn('Failed to delete quotation from Firestore:', error);
+      setIsCloudConnected(false);
     } finally {
       setIsSyncing(false);
       if (viewingQuotation?.id === id) setViewingQuotation(null);
@@ -429,10 +509,11 @@ function AppContent() {
   // Clear all quotations directly from Firestore
   const handleClearAllQuotations = async () => {
     setIsSyncing(true);
+    setQuotations([]);
     try {
       await clearAllQuotationsFromFirestore();
     } catch (error) {
-      console.error('Failed to clear Firestore collection:', error);
+      console.warn('Failed to clear Firestore collection:', error);
     } finally {
       setIsSyncing(false);
     }
@@ -443,8 +524,9 @@ function AppContent() {
     setIsSyncing(true);
     try {
       await restoreDemoQuotationsToFirestore();
+      setQuotations(loadQuotationsLocalCache());
     } catch (error) {
-      console.error('Failed to restore demo quotations to Firestore:', error);
+      console.warn('Failed to restore demo quotations to Firestore:', error);
     } finally {
       setIsSyncing(false);
     }
@@ -468,6 +550,7 @@ function AppContent() {
         updatedBy || userProfile?.displayName || 'เจ้าหน้าที่ KX',
         attachments
       );
+      setQuotations((prev) => prev.map((q) => (q.id === updated.id ? updated : q)));
       setStatusModalQuotation(updated);
       const updatedBookingRecord = buildBookingQuotationRecord(updated);
       if (updatedBookingRecord) {
@@ -477,7 +560,7 @@ function AppContent() {
         setViewingQuotation(updated);
       }
     } catch (error) {
-      console.error('Failed to update quotation status in Firestore:', error);
+      console.warn('Failed to update quotation status in Firestore:', error);
     } finally {
       setIsSyncing(false);
     }
@@ -503,6 +586,7 @@ function AppContent() {
       updatedAt: new Date().toISOString(),
     };
 
+    setQuotations((prev) => prev.map((q) => (q.id === updatedQuote.id ? updatedQuote : q)));
     setStatusModalQuotation(updatedQuote);
     if (viewingQuotation?.id === updatedQuote.id) {
       setViewingQuotation(updatedQuote);
@@ -511,7 +595,7 @@ function AppContent() {
     try {
       await saveQuotationToFirestore(updatedQuote);
     } catch (error) {
-      console.error('Failed to save log attachment in Firestore:', error);
+      console.warn('Failed to save log attachment in Firestore:', error);
     } finally {
       setIsSyncing(false);
     }
@@ -528,6 +612,7 @@ function AppContent() {
         slip,
         userProfile?.displayName || 'ฝ่ายบัญชีและการเงิน'
       );
+      setQuotations((prev) => prev.map((q) => (q.id === updated.id ? updated : q)));
       setSlipModalQuotation(null);
       if (statusModalQuotation?.id === updated.id) {
         setStatusModalQuotation(updated);
@@ -536,7 +621,7 @@ function AppContent() {
         setViewingQuotation(updated);
       }
     } catch (error) {
-      console.error('Failed to save payment slip in Firestore:', error);
+      console.warn('Failed to save payment slip in Firestore:', error);
     } finally {
       setIsSyncing(false);
     }
@@ -793,6 +878,12 @@ function AppContent() {
 
               {currentTab === 'create' && (
                 <QuotationEditor
+                  key={
+                    editingQuotation
+                      ? editingQuotation.id ||
+                        `prefill-${editingQuotation.bookingId || editingQuotation.confirmationNumber || 'draft'}-${editingQuotation.updatedAt || ''}`
+                      : 'new-quotation'
+                  }
                   quotations={quotations}
                   initialQuotation={editingQuotation}
                   onSave={handleSaveQuotation}

@@ -546,6 +546,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
   });
   const [issueDate, setIssueDate] = useState(initialQuotation?.issueDate || defaultDate);
   const [jobTitle, setJobTitle] = useState(initialQuotation?.jobTitle || '');
+  const prevJobTitleRef = useRef(initialQuotation?.jobTitle || '');
   const [eventTime, setEventTime] = useState(initialQuotation?.eventTime || '');
 
   // Keep running number updated as Firestore quotations finish loading (only for new quotations)
@@ -566,6 +567,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     phone: initialQuotation?.customer?.phone || '',
     email: initialQuotation?.customer?.email || '',
     eventDate: initialQuotation?.eventDate || initialQuotation?.usageDate || defaultDate || '',
+    pax: initialQuotation?.attendees ? String(initialQuotation.attendees) : '',
   });
 
   // Backward-compatible individual field aliases
@@ -2235,6 +2237,27 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     });
   };
 
+  const handleMainJobTitleChange = (nextTitle: string) => {
+    const previousTitle = prevJobTitleRef.current;
+    prevJobTitleRef.current = nextTitle;
+    setJobTitle(nextTitle);
+    setItems((prev) =>
+      prev.map((it) => {
+        const isRoomRow = Boolean(
+          it.roomId ||
+            it.roomName ||
+            it.description?.includes('ค่าเช่าห้อง') ||
+            it.description?.includes('ค่าห้อง')
+        );
+        if (!isRoomRow) return it;
+        if (!it.jobTitle || it.jobTitle === previousTitle) {
+          return { ...it, jobTitle: nextTitle || undefined };
+        }
+        return it;
+      })
+    );
+  };
+
   const handleInstantUpdateRoomItem = (autoItem: QuotationItem) => {
     setItems((prev) => {
       // Find existing room item (auto item or first item if it's a room)
@@ -2250,6 +2273,12 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
         next[existingIdx] = {
           ...cleanAuto,
           id: next[existingIdx].id,
+          roomId: cleanAuto.roomId || next[existingIdx].roomId,
+          roomName: cleanAuto.roomName || next[existingIdx].roomName,
+          jobTitle:
+            cleanAuto.jobTitle !== undefined
+              ? cleanAuto.jobTitle
+              : next[existingIdx].jobTitle || (jobTitle.trim() || undefined),
           usageDate: cleanAuto.usageDate || next[existingIdx].usageDate || formData.eventDate || '',
           eventDate: cleanAuto.eventDate || next[existingIdx].eventDate || formData.eventDate || '',
           usageTime: cleanAuto.usageTime || next[existingIdx].usageTime || eventTime || '',
@@ -2260,6 +2289,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
       return [
         {
           ...cleanAuto,
+          jobTitle: cleanAuto.jobTitle || (jobTitle.trim() || undefined),
           usageDate: cleanAuto.usageDate || formData.eventDate || '',
           eventDate: cleanAuto.eventDate || formData.eventDate || '',
           usageTime: cleanAuto.usageTime || eventTime || '',
@@ -2523,9 +2553,12 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     },
     bookingId: initialQuotation?.bookingId,
     confirmationNumber: initialQuotation?.confirmationNumber,
-    attendees: initialQuotation?.attendees,
+    attendees: formData.pax ? Number(formData.pax) || initialQuotation?.attendees : initialQuotation?.attendees,
     bookingNotes: initialQuotation?.bookingNotes,
     bookingRoomName: initialQuotation?.bookingRoomName,
+    bookingRoomCode: initialQuotation?.bookingRoomCode,
+    bookingRoomLabel: initialQuotation?.bookingRoomLabel,
+    bookingFloor: initialQuotation?.bookingFloor,
     documentUrl: initialQuotation?.documentUrl,
     quotationUrl: initialQuotation?.quotationUrl,
     fileUrl: initialQuotation?.fileUrl,
@@ -5488,6 +5521,71 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   </div>
                 </div>
               </div>
+
+              {/* Job Title / Event Subject, Event Time & Attendees */}
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 text-xs pt-3 border-t border-neutral-100">
+                <div className="sm:col-span-6">
+                  <label className="block font-semibold text-neutral-700 mb-1">
+                    ชื่องาน / หัวข้อโครงการ / รายละเอียดงาน (Job Title)
+                  </label>
+                  <input
+                    type="text"
+                    value={jobTitle}
+                    onChange={(e) => handleMainJobTitleChange(e.target.value)}
+                    className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-1 focus:ring-neutral-800 font-medium text-neutral-900 bg-white"
+                    placeholder="เช่น สัมมนาประจำปี 2569, ประชุมเชิงปฏิบัติการ..."
+                  />
+                </div>
+
+                <div className="sm:col-span-3">
+                  <label className="block font-semibold text-neutral-700 mb-1">
+                    เวลาใช้งานหลัก (Event Time)
+                  </label>
+                  <input
+                    type="text"
+                    value={eventTime}
+                    onChange={(e) => setEventTime(e.target.value)}
+                    className="w-full px-3 py-2 border border-neutral-300 rounded-md font-mono focus:outline-none focus:ring-1 focus:ring-neutral-800 text-neutral-900 bg-white"
+                    placeholder="08:30 - 17:00"
+                  />
+                </div>
+
+                <div className="sm:col-span-3">
+                  <label className="block font-semibold text-neutral-700 mb-1">
+                    จำนวนผู้เข้าร่วม (ท่าน)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={formData.pax}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, pax: e.target.value }))}
+                    className="w-full px-3 py-2 border border-neutral-300 rounded-md font-mono focus:outline-none focus:ring-1 focus:ring-neutral-800 text-neutral-900 bg-white"
+                    placeholder="เช่น 50"
+                  />
+                </div>
+              </div>
+
+              {(initialQuotation?.bookingId || initialQuotation?.confirmationNumber) && (
+                <div className="flex flex-wrap items-center gap-2 text-[11px] bg-blue-50/80 border border-blue-200 text-blue-900 px-3 py-2 rounded-lg">
+                  <span className="font-bold">🔗 เชื่อมต่อจากระบบจอง:</span>
+                  {initialQuotation?.confirmationNumber && (
+                    <span className="font-mono bg-white px-2 py-0.5 rounded border border-blue-200">
+                      Confirm No: {initialQuotation.confirmationNumber}
+                    </span>
+                  )}
+                  {initialQuotation?.bookingId && (
+                    <span className="font-mono bg-white px-2 py-0.5 rounded border border-blue-200">
+                      Booking ID: {initialQuotation.bookingId}
+                    </span>
+                  )}
+                  {initialQuotation?.bookingRoomName && (
+                    <span className="bg-white px-2 py-0.5 rounded border border-blue-200 font-medium">
+                      ห้องที่จอง: {initialQuotation.bookingRoomName}
+                      {initialQuotation?.bookingFloor ? ` (${initialQuotation.bookingFloor})` : ''}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -6195,24 +6293,44 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
             </div>
           )}
 
-          {!collapsedSections.roomCalculator && (
-            <div className="p-5 pt-4">
-              <DynamicRoomCalculator
-                eventDate={eventDate}
-                onEventDateChange={(newDate) => {
-                  setEventDate(newDate);
-                  calculateTermsDates(newDate, paymentTermType);
-                }}
-                customerDiscountRate={customerDiscountRate}
-                onInstantUpdateRoomItem={handleInstantUpdateRoomItem}
-                onAddRoomItem={handleAddRoomItem}
-                onAddMultipleRoomItems={handleAddMultipleRoomItems}
-                onOpenCatalogAdmin={() => setIsRoomCatalogModalOpen(true)}
-                defaultEventTime={eventTime}
-                onUpdateTimeRange={(timeStr) => setEventTime(timeStr)}
-              />
-            </div>
-          )}
+          {!collapsedSections.roomCalculator && (() => {
+            const initialRoomItem = initialQuotation?.items?.find(
+              (it) =>
+                Boolean(it.roomId || it.roomName) ||
+                it.description?.includes('ค่าเช่าห้อง') ||
+                it.description?.includes('ค่าห้อง')
+            );
+            return (
+              <div className="p-5 pt-4">
+                <DynamicRoomCalculator
+                  eventDate={eventDate}
+                  onEventDateChange={(newDate) => {
+                    setEventDate(newDate);
+                    calculateTermsDates(newDate, paymentTermType);
+                  }}
+                  customerDiscountRate={customerDiscountRate}
+                  onInstantUpdateRoomItem={handleInstantUpdateRoomItem}
+                  onAddRoomItem={handleAddRoomItem}
+                  onAddMultipleRoomItems={handleAddMultipleRoomItems}
+                  onOpenCatalogAdmin={() => setIsRoomCatalogModalOpen(true)}
+                  defaultEventTime={eventTime || initialRoomItem?.usageTime || initialRoomItem?.eventTime}
+                  onUpdateTimeRange={(timeStr) => setEventTime(timeStr)}
+                  initialRoomId={initialRoomItem?.roomId || initialQuotation?.bookingRoomCode}
+                  initialRoomName={
+                    initialRoomItem?.roomName ||
+                    initialQuotation?.bookingRoomName ||
+                    initialQuotation?.bookingRoomLabel ||
+                    initialRoomItem?.description
+                  }
+                  initialFloor={initialQuotation?.bookingFloor}
+                  initialJobTitle={initialRoomItem?.jobTitle || initialQuotation?.jobTitle || ''}
+                  preserveInitialItemsOnMount={Boolean(
+                    initialQuotation?.items && initialQuotation.items.length > 0
+                  )}
+                />
+              </div>
+            );
+          })()}
         </div>
 
         {/* 6. ตารางรายการใบเสนอราคา (Quotation Items Table) */}
@@ -6754,6 +6872,22 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           </button>
                         </div>
                       </div>
+
+                      {/* ชื่องานเฉพาะรายการ (Item Job Title) */}
+                      {(isRoomItem || Boolean(item.jobTitle)) && (
+                        <div className="flex items-center gap-2 pl-8">
+                          <label className="text-[11px] font-semibold text-neutral-600 shrink-0">
+                            ชื่องาน:
+                          </label>
+                          <input
+                            type="text"
+                            value={item.jobTitle || ''}
+                            onChange={(e) => updateItem(item.id, 'jobTitle', e.target.value)}
+                            className="flex-1 px-2.5 py-1 border border-neutral-300 rounded bg-white text-xs text-neutral-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                            placeholder="ระบุชื่องานสำหรับรายการนี้ (เช่น สัมมนาประจำปี 2569)"
+                          />
+                        </div>
+                      )}
 
                       {/* ช่องใส่เมนูคำนวณอัตโนมัติ (ครึ่งวัน / เต็มวัน) - แสดงเฉพาะรายการค่าห้องสัมมนา */}
                       {isRoomItem && (

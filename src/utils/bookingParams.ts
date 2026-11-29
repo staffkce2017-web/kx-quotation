@@ -12,7 +12,6 @@ import {
   parseHoursBetween,
 } from './roomCatalog';
 import { loadCustomers } from './customerSync';
-import { formatThaiDateSmart } from './thaiBahtText';
 import { buildQuotationPdfFileName } from './pdfExport';
 
 export interface BookingPrefillParams {
@@ -25,12 +24,18 @@ export interface BookingPrefillParams {
   email?: string;
   phone?: string;
   roomName?: string;
+  roomCode?: string;
+  roomLabel?: string;
+  floor?: string;
   date?: string; // normalized YYYY-MM-DD when possible
   startTime?: string; // normalized HH:mm
   endTime?: string; // normalized HH:mm
+  timeRange?: string;
   attendees?: number;
   notes?: string;
   jobTitle?: string;
+  eventTitle?: string;
+  purpose?: string;
   customerCode?: string;
   department?: string;
   mode?: 'create' | 'view' | 'edit' | 'print';
@@ -108,6 +113,34 @@ export function normalizeTimeString(raw?: string): string {
 }
 
 /**
+ * Normalize floor strings like "7", "ชั้น 7", "fl 7", "FL.7+8" -> "FL.7" or "FL.7+8"
+ */
+export function normalizeFloorLabel(raw?: string): string {
+  if (!raw) return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  const match = trimmed.match(/(?:fl\.?|floor|ชั้น|f)?\s*(\d+(?:\s*\+\s*\d+)?)/i);
+  if (match) {
+    const numPart = match[1].replace(/\s+/g, '');
+    return `FL.${numPart}`;
+  }
+  return trimmed.toUpperCase();
+}
+
+function parseTimeRangeString(raw?: string): { startTime?: string; endTime?: string } {
+  if (!raw) return {};
+  const cleaned = raw.trim().replace(/\./g, ':');
+  const match = cleaned.match(/(\d{1,2}:\d{2})\s*[-–—toถึง]+\s*(\d{1,2}:\d{2})/i);
+  if (match) {
+    return {
+      startTime: normalizeTimeString(match[1]),
+      endTime: normalizeTimeString(match[2]),
+    };
+  }
+  return {};
+}
+
+/**
  * Parse URL query parameters from window.location.search (or a search string).
  */
 export function parseBookingParamsFromSearch(search: string): BookingPrefillParams {
@@ -133,10 +166,15 @@ export function parseBookingParamsFromSearch(search: string): BookingPrefillPara
     mode = 'create';
   }
 
-  const rawDate = getFirst(['date', 'eventDate', 'usageDate', 'bookingDate', 'startDate'], 64);
-  const rawStartTime = getFirst(['startTime', 'start_time', 'timeStart', 'fromTime'], 32);
-  const rawEndTime = getFirst(['endTime', 'end_time', 'timeEnd', 'toTime'], 32);
-  const rawAttendees = getFirst(['attendees', 'pax', 'guests', 'guestCount', 'participants'], 32);
+  const rawDate = getFirst(
+    ['bookingDate', 'booking_date', 'date', 'eventDate', 'event_date', 'usageDate', 'usage_date', 'startDate', 'start_date'],
+    64
+  );
+  const rawTimeRange = getFirst(['timeRange', 'time_range', 'usageTime', 'usage_time', 'eventTime', 'event_time', 'time'], 64);
+  const parsedFromRange = parseTimeRangeString(rawTimeRange);
+  const rawStartTime = getFirst(['startTime', 'start_time', 'timeStart', 'fromTime', 'start'], 32);
+  const rawEndTime = getFirst(['endTime', 'end_time', 'timeEnd', 'toTime', 'end'], 32);
+  const rawAttendees = getFirst(['attendees', 'pax', 'guests', 'guestCount', 'participants', 'people'], 32);
 
   let attendeesNum: number | undefined;
   if (rawAttendees) {
@@ -147,6 +185,25 @@ export function parseBookingParamsFromSearch(search: string): BookingPrefillPara
   }
 
   const rawCallback = getFirst(['callbackUrl', 'callback_url', 'returnUrl', 'return_url'], 1000);
+  const explicitEventTitle = getFirst(
+    [
+      'eventTitle',
+      'event_title',
+      'jobTitle',
+      'job_title',
+      'eventName',
+      'event_name',
+      'title',
+      'subject',
+      'topic',
+      'meetingTitle',
+      'activityName',
+      'bookingTitle',
+      'eventSubject',
+    ],
+    300
+  );
+  const explicitPurpose = getFirst(['purpose', 'eventPurpose', 'bookingPurpose', 'objective'], 300);
 
   return {
     bookingId: getFirst(['bookingId', 'booking_id'], 128),
@@ -160,13 +217,19 @@ export function parseBookingParamsFromSearch(search: string): BookingPrefillPara
     address: getFirst(['address', 'customerAddress'], 600),
     email: getFirst(['email', 'customerEmail'], 200),
     phone: getFirst(['phone', 'mobile', 'tel', 'phoneNumber', 'customerPhone'], 64),
-    roomName: getFirst(['roomName', 'room_name', 'room', 'venue'], 200),
+    roomName: getFirst(['roomName', 'room_name', 'room', 'venue', 'spaceName', 'space_name', 'hallName', 'meetingRoom'], 200),
+    roomCode: getFirst(['roomCode', 'room_code', 'roomId', 'room_id'], 128),
+    roomLabel: getFirst(['roomLabel', 'room_label', 'spaceLabel', 'space_label', 'roomDisplay'], 200),
+    floor: getFirst(['floor', 'roomFloor', 'room_floor', 'level', 'fl'], 64),
     date: rawDate ? normalizeBookingDate(rawDate) : undefined,
-    startTime: rawStartTime ? normalizeTimeString(rawStartTime) : undefined,
-    endTime: rawEndTime ? normalizeTimeString(rawEndTime) : undefined,
+    startTime: rawStartTime ? normalizeTimeString(rawStartTime) : parsedFromRange.startTime,
+    endTime: rawEndTime ? normalizeTimeString(rawEndTime) : parsedFromRange.endTime,
+    timeRange: rawTimeRange,
     attendees: attendeesNum,
-    notes: getFirst(['notes', 'note', 'remark', 'remarks', 'specialRemarks', 'detail', 'details'], 1000),
-    jobTitle: getFirst(['jobTitle', 'job_title', 'eventName', 'event_name', 'title', 'subject'], 300),
+    notes: getFirst(['notes', 'note', 'remark', 'remarks', 'specialRemarks', 'detail', 'details', 'description'], 1000),
+    eventTitle: explicitEventTitle,
+    purpose: explicitPurpose,
+    jobTitle: explicitEventTitle || explicitPurpose,
     customerCode: getFirst(['customerCode', 'customer_code'], 64),
     department: getFirst(['department'], 128),
     mode,
@@ -185,12 +248,18 @@ export function hasBookingPrefillParams(params: BookingPrefillParams): boolean {
       params.email ||
       params.phone ||
       params.roomName ||
+      params.roomCode ||
+      params.roomLabel ||
+      params.floor ||
       params.date ||
       params.startTime ||
       params.endTime ||
+      params.timeRange ||
       params.attendees ||
       params.notes ||
-      params.jobTitle
+      params.jobTitle ||
+      params.eventTitle ||
+      params.purpose
   );
 }
 
@@ -200,65 +269,180 @@ export function hasBookingPrefillParams(params: BookingPrefillParams): boolean {
 function normalizeRoomToken(str: string): string {
   return str
     .toLowerCase()
-    .replace(/ห้องประชุม|ห้องสัมมนา|ห้องอบรม|ห้องจัดงาน|ห้อง|ชั้น\s*\d+|fl\.?\s*\d+|\(.*?\)/gi, '')
+    .replace(/ค่าเช่าห้อง|ค่าห้อง|ห้องประชุม|ห้องสัมมนา|ห้องอบรม|ห้องจัดงาน|ห้อง|ชั้น\s*\d+(?:\+\d+)?|fl\.?\s*\d+(?:\+\d+)?|\(.*?\)/gi, '')
     .replace(/[\s\-_.+]/g, '')
     .trim();
 }
 
 /**
- * Find the best matching room from KX room catalog based on roomName string.
+ * Find the best matching room from KX room catalog based on roomName / roomCode / roomLabel / floor.
  */
 export function findMatchingCatalogRoom(
   roomName: string,
-  catalog: RoomCatalogItem[]
+  catalog: RoomCatalogItem[],
+  floorHint?: string,
+  extraCandidates: string[] = []
 ): RoomCatalogItem | undefined {
-  if (!roomName || !roomName.trim()) return undefined;
-  const rawLower = roomName.trim().toLowerCase();
-  const token = normalizeRoomToken(roomName);
   const rooms = catalog.filter((item) => item.category === 'room');
+  const candidates = [roomName, ...extraCandidates]
+    .map((s) => (s || '').trim())
+    .filter(Boolean);
 
-  // 1. Exact ID or exact name match (case-insensitive)
-  const exact = rooms.find(
-    (r) =>
-      r.id.toLowerCase() === rawLower ||
-      r.name.toLowerCase() === rawLower ||
-      `${r.name} ${r.floor || ''}`.trim().toLowerCase() === rawLower
-  );
-  if (exact) return exact;
+  if (candidates.length === 0) return undefined;
 
-  // 2. Normalized token exact match (handles "ห้องสัมมนา X11.2 ชั้น 11" -> "x112")
-  if (token) {
-    const tokenExact = rooms.find((r) => normalizeRoomToken(r.name) === token);
-    if (tokenExact) return tokenExact;
+  // Detect floor hint from explicit floorHint or embedded in candidate strings
+  let targetFloor = floorHint ? normalizeFloorLabel(floorHint).toLowerCase() : '';
+  if (!targetFloor) {
+    for (const c of candidates) {
+      const m = c.toLowerCase().match(/(?:fl\.?|floor|ชั้น)\s*(\d+(?:\+\d+)?)/i);
+      if (m) {
+        targetFloor = `fl.${m[1]}`;
+        break;
+      }
+    }
   }
 
-  // 3. Floor + name combo (e.g. "HALL FL.8" vs "HALL FL.11")
-  const floorMatch = rawLower.match(/(?:fl\.?|ชั้น)\s*(\d+(?:\+\d+)?)/i);
-  if (floorMatch) {
-    const targetFloor = `fl.${floorMatch[1]}`;
-    const floorFiltered = rooms.filter((r) => (r.floor || '').toLowerCase() === targetFloor);
-    const inFloor = floorFiltered.find(
-      (r) =>
-        rawLower.includes(r.name.toLowerCase()) ||
-        (token && token.includes(normalizeRoomToken(r.name)))
-    );
-    if (inFloor) return inFloor;
-  }
+  const floorRooms = targetFloor
+    ? rooms.filter((r) => (r.floor || '').toLowerCase() === targetFloor)
+    : [];
 
-  // 4. Substring match sorted by longest room name first (so X01AB matches before X01A, X11.2 before X11)
-  const sortedRooms = [...rooms].sort((a, b) => b.name.length - a.name.length);
-  for (const r of sortedRooms) {
-    const rNameLower = r.name.toLowerCase();
-    const rToken = normalizeRoomToken(r.name);
-    if (
-      rawLower.includes(rNameLower) ||
-      (rToken.length >= 3 && token.includes(rToken))
-    ) {
-      return r;
+  for (const candidate of candidates) {
+    const rawLower = candidate.toLowerCase();
+    const token = normalizeRoomToken(candidate);
+
+    // 1. Exact ID or exact name match (prefer matching floor if provided)
+    const checkExact = (list: RoomCatalogItem[]) =>
+      list.find(
+        (r) =>
+          r.id.toLowerCase() === rawLower ||
+          r.name.toLowerCase() === rawLower ||
+          `${r.name} ${r.floor || ''}`.trim().toLowerCase() === rawLower ||
+          `${r.floor || ''} ${r.name}`.trim().toLowerCase() === rawLower
+      );
+
+    if (floorRooms.length > 0) {
+      const exactInFloor = checkExact(floorRooms);
+      if (exactInFloor) return exactInFloor;
+    }
+    const exactGlobal = checkExact(rooms);
+    if (exactGlobal) return exactGlobal;
+
+    // 2. Normalized token exact match (prefer matching floor first)
+    if (token) {
+      if (floorRooms.length > 0) {
+        const tokenInFloor = floorRooms.find((r) => normalizeRoomToken(r.name) === token);
+        if (tokenInFloor) return tokenInFloor;
+      }
+      const tokenExact = rooms.find((r) => normalizeRoomToken(r.name) === token);
+      if (tokenExact) return tokenExact;
+    }
+
+    // 3. Floor + substring match (e.g. "HALL FL.8" vs "HALL FL.11")
+    if (floorRooms.length > 0) {
+      const sortedFloorRooms = [...floorRooms].sort((a, b) => b.name.length - a.name.length);
+      const inFloor = sortedFloorRooms.find(
+        (r) =>
+          rawLower.includes(r.name.toLowerCase()) ||
+          (token && normalizeRoomToken(r.name).length >= 2 && token.includes(normalizeRoomToken(r.name)))
+      );
+      if (inFloor) return inFloor;
+    }
+
+    // 4. Global substring match sorted by longest room name first (so X01AB matches before X01A, X11.2 before X11)
+    const sortedRooms = [...rooms].sort((a, b) => b.name.length - a.name.length);
+    for (const r of sortedRooms) {
+      const rNameLower = r.name.toLowerCase();
+      const rToken = normalizeRoomToken(r.name);
+      if (
+        rawLower.includes(rNameLower) ||
+        (rToken.length >= 3 && token.includes(rToken))
+      ) {
+        return r;
+      }
     }
   }
 
   return undefined;
+}
+
+/**
+ * Merge stored booking record / quotation metadata into URL query params so opening with ?bookingId=...
+ * or ?confirmationNumber=... automatically supplies job title, room, date, time, and customer info
+ * even when not all fields were repeated in the URL query string.
+ */
+export function mergeBookingRecordIntoPrefill(
+  params: BookingPrefillParams,
+  record?: BookingQuotationRecord | null,
+  existingQuote?: Quotation | null
+): BookingPrefillParams {
+  if (!record && !existingQuote) return params;
+
+  const q = existingQuote || record?.quotationData;
+  const firstRoomItem = q?.items?.find(
+    (it) =>
+      Boolean(it.roomId || it.roomName) ||
+      (it.description || '').includes('ค่าเช่าห้อง') ||
+      (it.description || '').includes('ค่าห้อง')
+  );
+
+  const storedTime =
+    q?.eventTime ||
+    record?.eventTime ||
+    firstRoomItem?.usageTime ||
+    firstRoomItem?.eventTime ||
+    '';
+  const parsedStoredRange = parseTimeRangeString(storedTime);
+
+  const storedDate =
+    q?.eventDate ||
+    q?.usageDate ||
+    record?.eventDate ||
+    firstRoomItem?.usageDate ||
+    firstRoomItem?.eventDate ||
+    '';
+
+  const storedJobTitle =
+    q?.jobTitle ||
+    firstRoomItem?.jobTitle ||
+    record?.jobTitle ||
+    undefined;
+
+  const storedRoomName =
+    q?.bookingRoomName ||
+    firstRoomItem?.roomName ||
+    record?.roomName ||
+    firstRoomItem?.description ||
+    undefined;
+
+  return {
+    ...params,
+    bookingId: params.bookingId || q?.bookingId || record?.bookingId,
+    confirmationNumber:
+      params.confirmationNumber || q?.confirmationNumber || record?.confirmationNumber,
+    customerName: params.customerName || q?.customer?.name || record?.customerName,
+    contactPerson: params.contactPerson || q?.customer?.contactPerson,
+    taxId: params.taxId || q?.customer?.taxId || record?.customerTaxId,
+    address: params.address || q?.customer?.address,
+    email: params.email || q?.customer?.email || record?.customerEmail,
+    phone:
+      params.phone ||
+      q?.customer?.mobile ||
+      q?.customer?.phone ||
+      record?.customerPhone,
+    customerCode: params.customerCode || q?.customer?.customerCode,
+    department: params.department || q?.customer?.department,
+    roomName: params.roomName || storedRoomName,
+    roomCode: params.roomCode || q?.bookingRoomCode || record?.roomCode || firstRoomItem?.roomId,
+    roomLabel: params.roomLabel || q?.bookingRoomLabel || record?.roomLabel,
+    floor: params.floor || q?.bookingFloor || record?.floor,
+    date: params.date || (storedDate ? normalizeBookingDate(storedDate) : undefined),
+    startTime: params.startTime || parsedStoredRange.startTime,
+    endTime: params.endTime || parsedStoredRange.endTime,
+    attendees: params.attendees || q?.attendees || record?.attendees,
+    notes: params.notes || q?.bookingNotes,
+    jobTitle: params.jobTitle || storedJobTitle,
+    eventTitle: params.eventTitle || storedJobTitle,
+  };
 }
 
 /**
@@ -320,6 +504,16 @@ function matchCustomerFromDb(params: BookingPrefillParams): CustomerRecord | und
   return undefined;
 }
 
+function extractConciseTitleFromNotes(notes?: string): string {
+  if (!notes) return '';
+  const firstLine = notes
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .find(Boolean) || '';
+  if (!firstLine) return '';
+  return firstLine.length > 150 ? `${firstLine.slice(0, 147)}...` : firstLine;
+}
+
 /**
  * Build a pre-filled Partial<Quotation> object (with id: '' so QuotationEditor treats it as a NEW quotation
  * while preserving saved default signatures, logos, and bank info).
@@ -352,9 +546,33 @@ export function buildBookingPrefillQuotation(
   const paymentTermType: PaymentTermType = isGov ? 'GOVERNMENT_30_DAYS' : 'PRIVATE_7_DAYS';
   const { paymentDueDate, cancellationNoticeDate } = computeBookingTermDates(eventDate, paymentTermType);
 
-  // Build line item from roomName / catalog
+  // Build line item from roomCode / roomName / roomLabel / floor / catalog
   const catalog = loadRoomCatalog();
-  const matchedRoom = params.roomName ? findMatchingCatalogRoom(params.roomName, catalog) : undefined;
+  const normalizedFloor = normalizeFloorLabel(params.floor);
+  const primaryRoomQuery = params.roomCode || params.roomName || params.roomLabel || '';
+  const extraQueries = [params.roomName, params.roomLabel, params.roomCode].filter(
+    (v): v is string => Boolean(v && v !== primaryRoomQuery)
+  );
+  const matchedRoom = primaryRoomQuery
+    ? findMatchingCatalogRoom(primaryRoomQuery, catalog, normalizedFloor, extraQueries)
+    : undefined;
+
+  const resolvedFloor = matchedRoom?.floor || normalizedFloor || '';
+  const rawRoomLabel = params.roomLabel || params.roomName || params.roomCode || '';
+  const resolvedRoomDisplay = matchedRoom?.name || rawRoomLabel;
+
+  // Construct helpful jobTitle from explicit event/title/subject/purpose -> notes -> room fallback
+  const notesTitleFallback = extractConciseTitleFromNotes(params.notes);
+  const resolvedJobTitle =
+    params.eventTitle ||
+    params.jobTitle ||
+    params.purpose ||
+    notesTitleFallback ||
+    (resolvedRoomDisplay
+      ? `จองห้อง ${resolvedRoomDisplay}${resolvedFloor && !resolvedRoomDisplay.toUpperCase().includes(resolvedFloor.toUpperCase()) ? ` ${resolvedFloor}` : ''}${params.confirmationNumber ? ` (${params.confirmationNumber})` : ''}`
+      : params.confirmationNumber
+      ? `รายการจอง ${params.confirmationNumber}`
+      : '');
 
   let hours = 8;
   if (params.startTime && params.endTime) {
@@ -365,7 +583,6 @@ export function buildBookingPrefillQuotation(
   }
 
   const items: QuotationItem[] = [];
-  const formattedThaiDate = eventDate ? formatThaiDateSmart(eventDate) : '';
 
   if (matchedRoom) {
     const calc = calculateRoomRate(matchedRoom, hours, eventDate, eventTime);
@@ -375,7 +592,7 @@ export function buildBookingPrefillQuotation(
 
     items.push({
       id: `item-${Date.now()}`,
-      description: `${calc.formattedDescription}${formattedThaiDate ? ` วันที่ ${formattedThaiDate}` : ''}`,
+      description: calc.formattedDescription,
       quantity: calc.quantity,
       unit: calc.unit,
       unitPrice: calc.ratePerUnit,
@@ -387,17 +604,24 @@ export function buildBookingPrefillQuotation(
       eventTime: eventTime,
       roomName: matchedRoom.name,
       roomId: matchedRoom.id,
+      jobTitle: resolvedJobTitle || undefined,
       rateType:
         calc.category === 'HALF_DAY'
-          ? 'half_day'
+          ? eventTime.startsWith('13:')
+            ? 'half_day_afternoon'
+            : 'half_day'
           : calc.category === 'FULL_DAY'
           ? 'full_day'
           : 'custom',
     });
-  } else if (params.roomName) {
+  } else if (resolvedRoomDisplay) {
+    const floorSuffix =
+      resolvedFloor && !resolvedRoomDisplay.toUpperCase().includes(resolvedFloor.toUpperCase())
+        ? ` ${resolvedFloor}`
+        : '';
     items.push({
       id: `item-${Date.now()}`,
-      description: `ค่าเช่าห้อง ${params.roomName}${formattedThaiDate ? ` วันที่ ${formattedThaiDate}` : ''}`,
+      description: `ค่าเช่าห้อง ${resolvedRoomDisplay}${floorSuffix}`,
       quantity: 1,
       unit: 'วัน',
       unitPrice: 0,
@@ -407,12 +631,15 @@ export function buildBookingPrefillQuotation(
       eventDate: eventDate,
       usageTime: eventTime,
       eventTime: eventTime,
-      roomName: params.roomName,
+      roomName: resolvedRoomDisplay,
+      roomId: params.roomCode,
+      jobTitle: resolvedJobTitle || undefined,
+      rateType: 'custom',
     });
   } else {
     items.push({
       id: `item-${Date.now()}`,
-      description: `ค่าเช่าห้องประชุม${formattedThaiDate ? ` วันที่ ${formattedThaiDate}` : ''}`,
+      description: 'ค่าเช่าห้องประชุม',
       quantity: 1,
       unit: 'วัน',
       unitPrice: 0,
@@ -422,17 +649,10 @@ export function buildBookingPrefillQuotation(
       eventDate: eventDate,
       usageTime: eventTime,
       eventTime: eventTime,
+      jobTitle: resolvedJobTitle || undefined,
+      rateType: 'custom',
     });
   }
-
-  // Construct helpful jobTitle
-  const defaultJobTitle =
-    params.jobTitle ||
-    (params.roomName
-      ? `จองห้อง ${matchedRoom?.name || params.roomName}${params.confirmationNumber ? ` (${params.confirmationNumber})` : ''}`
-      : params.confirmationNumber
-      ? `รายการจอง ${params.confirmationNumber}`
-      : '');
 
   // Combine booking metadata into specialRemarks cleanly
   const remarkParts: string[] = [];
@@ -450,7 +670,7 @@ export function buildBookingPrefillQuotation(
     id: '', // Empty id signals QuotationEditor to treat this as a NEW quotation
     quoteNumber: '', // Empty so QuotationEditor auto-runs next available number
     issueDate: today,
-    jobTitle: defaultJobTitle,
+    jobTitle: resolvedJobTitle,
     eventDate,
     usageDate: eventDate,
     eventTime,
@@ -478,7 +698,10 @@ export function buildBookingPrefillQuotation(
     confirmationNumber: params.confirmationNumber,
     attendees: params.attendees,
     bookingNotes: params.notes,
-    bookingRoomName: params.roomName,
+    bookingRoomName: resolvedRoomDisplay || undefined,
+    bookingRoomCode: params.roomCode,
+    bookingRoomLabel: params.roomLabel,
+    bookingFloor: resolvedFloor || undefined,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
