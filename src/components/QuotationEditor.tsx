@@ -705,7 +705,28 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
   const [discountRateInput, setDiscountRateInput] = useState<string>(String(initialDiscountRate));
   const [isDiscountOverridden, setIsDiscountOverridden] = useState<boolean>(false);
 
+  const normalizeIncomingItemsList = (rawList: QuotationItem[], fallbackEventDate?: string, fallbackEventTime?: string): QuotationItem[] =>
+    rawList.map((it) => {
+      const desc = stripWeekdayLabel(it.description || '');
+      const isNonRoom = isNoDiscountItem(desc);
+      const resolvedDate = it.usageDate || it.eventDate || fallbackEventDate || '';
+      const hasExplicitTime = it.usageTime !== undefined || it.eventTime !== undefined;
+      const resolvedTime = hasExplicitTime
+        ? (it.usageTime || it.eventTime || '')
+        : (isNonRoom ? '' : (fallbackEventTime || ''));
+      return {
+        ...it,
+        description: desc,
+        discountPercent: isNonRoom ? 0 : (it.discountPercent ?? 0),
+        usageDate: resolvedDate,
+        eventDate: resolvedDate,
+        usageTime: resolvedTime,
+        eventTime: resolvedTime,
+      };
+    });
+
   // Line items
+  const hasUserEditedItemsRef = useRef<boolean>(false);
   const [items, setItems] = useState<QuotationItem[]>(() => {
     const rawItems = initialQuotation?.items || [
       {
@@ -720,15 +741,12 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
         usageTime: initialQuotation?.eventTime || '08:00 - 18:00',
       },
     ];
-    return rawItems.map((it) => ({
-      ...it,
-      description: stripWeekdayLabel(it.description),
-      usageDate: it.usageDate || it.eventDate || initialQuotation?.eventDate || '',
-      eventDate: it.usageDate || it.eventDate || initialQuotation?.eventDate || '',
-      usageTime: it.usageTime || it.eventTime || initialQuotation?.eventTime || '',
-      eventTime: it.usageTime || it.eventTime || initialQuotation?.eventTime || '',
-    }));
+    return normalizeIncomingItemsList(rawItems, initialQuotation?.eventDate, initialQuotation?.eventTime);
   });
+
+  const prevInitialItemsSigRef = useRef<string>(
+    JSON.stringify(initialQuotation?.items || [])
+  );
 
   // Payment terms: Private (7 days before event) vs Government (30 days billing credit)
   const [paymentTermType, setPaymentTermType] = useState<PaymentTermType>(() => {
@@ -748,6 +766,46 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
   const [paymentDueDate, setPaymentDueDate] = useState(initialQuotation?.paymentDueDate || '2026-09-19');
   const [cancellationNoticeDate, setCancellationNoticeDate] = useState(initialQuotation?.cancellationNoticeDate || '2026-09-12');
+
+  // Sync incoming booking items, discount rate, and term dates when initialQuotation updates externally
+  useEffect(() => {
+    if (!initialQuotation) return;
+
+    const nextSig = JSON.stringify(initialQuotation.items || []);
+    if (
+      initialQuotation.items &&
+      initialQuotation.items.length > 0 &&
+      nextSig !== prevInitialItemsSigRef.current &&
+      !hasUserEditedItemsRef.current
+    ) {
+      prevInitialItemsSigRef.current = nextSig;
+      setItems(
+        normalizeIncomingItemsList(
+          initialQuotation.items,
+          initialQuotation.eventDate || initialQuotation.usageDate,
+          initialQuotation.eventTime
+        )
+      );
+    }
+
+    if (
+      initialQuotation.customer?.discountRate !== undefined &&
+      !isDiscountOverridden
+    ) {
+      setCustomerDiscountRate(initialQuotation.customer.discountRate);
+      setDiscountRateInput(String(initialQuotation.customer.discountRate));
+    }
+
+    if (initialQuotation.paymentTermType) {
+      setPaymentTermType(initialQuotation.paymentTermType);
+    }
+    if (initialQuotation.paymentDueDate) {
+      setPaymentDueDate(initialQuotation.paymentDueDate);
+    }
+    if (initialQuotation.cancellationNoticeDate) {
+      setCancellationNoticeDate(initialQuotation.cancellationNoticeDate);
+    }
+  }, [initialQuotation]);
   const [customPaymentTermsText, setCustomPaymentTermsText] = useState<string>(
     initialQuotation?.translations?.th?.customPaymentTermsText ||
     (initialQuotation?.language !== 'en' ? initialQuotation?.customPaymentTermsText : '') ||
@@ -1174,6 +1232,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     setDiscountRateInput(newVal);
     if (isManual) {
       setIsDiscountOverridden(true);
+      hasUserEditedItemsRef.current = true;
     }
 
     const trimmed = newVal.trim();
@@ -1187,14 +1246,15 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
     setCustomerDiscountRate(numericRate);
 
-    // Apply new discount to all line items in real-time
+    // Apply new discount to discountable line items in real-time (exclude food, OT, equipment & services)
     setItems((prev) =>
       prev.map((item) => {
         const subtotal = item.quantity * item.unitPrice;
-        const discAmount = (subtotal * numericRate) / 100;
+        const effectiveRate = isNoDiscountItem(item.description) ? 0 : numericRate;
+        const discAmount = (subtotal * effectiveRate) / 100;
         return {
           ...item,
-          discountPercent: numericRate,
+          discountPercent: effectiveRate,
           amount: Math.max(0, Math.round((subtotal - discAmount) * 100) / 100),
         };
       })
@@ -1358,14 +1418,15 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     setDiscountRateInput(String(sheetDiscount));
     setIsDiscountOverridden(false);
 
-    // Apply default discount from Column J to all line items immediately
+    // Apply default discount from Column J to discountable line items immediately (exclude food, OT, equipment)
     setItems((prev) =>
       prev.map((item) => {
         const subtotal = item.quantity * item.unitPrice;
-        const discAmount = (subtotal * sheetDiscount) / 100;
+        const effectiveRate = isNoDiscountItem(item.description) ? 0 : sheetDiscount;
+        const discAmount = (subtotal * effectiveRate) / 100;
         return {
           ...item,
-          discountPercent: sheetDiscount,
+          discountPercent: effectiveRate,
           amount: Math.max(0, Math.round((subtotal - discAmount) * 100) / 100),
         };
       })
@@ -2077,6 +2138,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
   };
 
   const updateItem = (id: string, field: keyof QuotationItem, value: any) => {
+    hasUserEditedItemsRef.current = true;
     setItems((prev) =>
       prev.map((item) => {
         if (item.id !== id) return item;
@@ -2124,7 +2186,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
         // Recalculate amount if quantity, unitPrice, or discount changes
         const qty = field === 'quantity' ? (value === '' ? 0 : Number(value)) : (updated.quantity || 1);
         const price = field === 'unitPrice' ? (value === '' ? 0 : Number(value)) : (updated.unitPrice || 0);
-        const disc = field === 'discountPercent' ? (value === '' ? 0 : Number(value)) : (item.discountPercent || 0);
+        const disc = isNoDiscountItem(updated.description)
+          ? 0
+          : field === 'discountPercent'
+          ? (value === '' ? 0 : Number(value))
+          : (updated.discountPercent || 0);
         
         const subtotal = (isNaN(qty) ? 0 : qty) * (isNaN(price) ? 0 : price);
         const validDisc = isNaN(disc) ? 0 : Math.max(0, Math.min(100, disc));
@@ -2423,18 +2489,20 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
   };
 
   const addItem = () => {
-    const disc = customerDiscountRate || 0;
+    hasUserEditedItemsRef.current = true;
+    const desc = 'บริการห้องประชุม / อุปกรณ์เสริม';
+    const disc = isNoDiscountItem(desc) ? 0 : (customerDiscountRate || 0);
     const unitPrice = 1000;
     const subtotal = unitPrice;
     const discAmount = (subtotal * disc) / 100;
     const newItem: QuotationItem = {
       id: `item-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-      description: 'บริการห้องประชุม / อุปกรณ์เสริม',
+      description: desc,
       quantity: 1,
       unit: 'รายการ',
       unitPrice: unitPrice,
       discountPercent: disc,
-      amount: Math.max(0, subtotal - discAmount),
+      amount: Math.max(0, Math.round((subtotal - discAmount) * 100) / 100),
       usageDate: formData.eventDate || eventDate || '',
       eventDate: formData.eventDate || eventDate || '',
       usageTime: eventTime || '08:00 - 17:00',
@@ -2444,27 +2512,30 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
   };
 
   const addPresetItem = (preset: RoomCatalogItem) => {
-    const disc = customerDiscountRate || 0;
+    hasUserEditedItemsRef.current = true;
+    const desc = stripWeekdayLabel(preset.name);
+    const disc = isNoDiscountItem(desc) ? 0 : (customerDiscountRate || 0);
     const subtotal = preset.unitPrice;
     const discAmount = (subtotal * disc) / 100;
     const newItem: QuotationItem = {
       id: `item-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-      description: stripWeekdayLabel(preset.name),
+      description: desc,
       quantity: 1,
       unit: preset.unit,
       unitPrice: preset.unitPrice,
       discountPercent: disc,
-      amount: Math.max(0, subtotal - discAmount),
+      amount: Math.max(0, Math.round((subtotal - discAmount) * 100) / 100),
       usageDate: formData.eventDate || eventDate || '',
       eventDate: formData.eventDate || eventDate || '',
-      usageTime: eventTime || '08:00 - 17:00',
-      eventTime: eventTime || '08:00 - 17:00',
+      usageTime: isNoDiscountItem(desc) ? '' : (eventTime || '08:00 - 17:00'),
+      eventTime: isNoDiscountItem(desc) ? '' : (eventTime || '08:00 - 17:00'),
       roomName: preset.name,
     };
     setItems((prev) => [...prev, newItem]);
   };
 
   const duplicateItem = (sourceItem: QuotationItem) => {
+    hasUserEditedItemsRef.current = true;
     let nextDate = sourceItem.usageDate || sourceItem.eventDate || formData.eventDate || '';
     if (/^\d{4}-\d{2}-\d{2}$/.test(nextDate)) {
       try {
@@ -2502,6 +2573,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
   };
 
   const removeItem = (id: string) => {
+    hasUserEditedItemsRef.current = true;
     if (items.length <= 1) {
       setSyncStatusMsg({
         type: 'error',
@@ -6454,6 +6526,13 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   preserveInitialItemsOnMount={Boolean(
                     initialQuotation?.items && initialQuotation.items.length > 0
                   )}
+                  preserveSyncKey={
+                    initialQuotation?.items && initialQuotation.items.length > 0
+                      ? `${initialQuotation.bookingId || initialQuotation.id || ''}_${initialQuotation.items
+                          .map((i) => `${i.description}:${i.unitPrice}:${i.discountPercent}:${i.amount}`)
+                          .join('|')}`
+                      : ''
+                  }
                 />
               </div>
             );

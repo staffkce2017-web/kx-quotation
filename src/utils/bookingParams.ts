@@ -17,6 +17,33 @@ import {
   upsertCustomerRecord,
 } from './customerSync';
 import { buildQuotationPdfFileName } from './pdfExport';
+import { isNoDiscountItem } from './thaiBahtText';
+
+export interface BookingIncomingLineItem {
+  description?: string;
+  name?: string;
+  title?: string;
+  label?: string;
+  category?: string;
+  type?: string;
+  quantity?: number;
+  qty?: number;
+  unit?: string;
+  unitPrice?: number;
+  price?: number;
+  rate?: number;
+  discountPercent?: number;
+  discountAmount?: number;
+  amount?: number;
+  total?: number;
+  usageDate?: string;
+  eventDate?: string;
+  usageTime?: string;
+  eventTime?: string;
+  roomName?: string;
+  roomId?: string;
+  jobTitle?: string;
+}
 
 export interface BookingPrefillParams {
   bookingId?: string;
@@ -48,6 +75,49 @@ export interface BookingPrefillParams {
   mode?: 'create' | 'view' | 'edit' | 'print';
   viewQuoteId?: string;
   callbackUrl?: string;
+
+  // Pricing, Fees, Discounts & Totals from line-oa-kx
+  roomFee?: number;
+  roomQuantity?: number;
+  roomUnit?: string;
+  roomUnitPrice?: number;
+  roomDescription?: string;
+
+  foodFee?: number;
+  foodDescription?: string;
+  foodDetails?: string;
+  foodQuantity?: number;
+  foodUnit?: string;
+  foodUnitPrice?: number;
+  coffeeBreakFee?: number;
+  coffeeBreakDescription?: string;
+  coffeeBreakQuantity?: number;
+  coffeeBreakUnit?: string;
+  coffeeBreakUnitPrice?: number;
+  mealFee?: number;
+  mealDescription?: string;
+  mealQuantity?: number;
+  mealUnit?: string;
+  mealUnitPrice?: number;
+  corkageFee?: number;
+  corkageDescription?: string;
+
+  overtimeFee?: number;
+  overtimeHours?: number;
+  overtimeRate?: number;
+  overtimeDescription?: string;
+  overtimeTimeRange?: string;
+
+  equipmentFee?: number;
+  equipmentDescription?: string;
+  otherFee?: number;
+  otherDescription?: string;
+
+  discountPercent?: number;
+  discountAmount?: number;
+  subtotal?: number;
+  totalAmount?: number;
+  items?: BookingIncomingLineItem[];
 }
 
 function cleanParam(val: string | null, maxLength = 500): string | undefined {
@@ -147,6 +217,88 @@ function parseTimeRangeString(raw?: string): { startTime?: string; endTime?: str
   return {};
 }
 
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+function round4(n: number): number {
+  return Math.round(n * 10000) / 10000;
+}
+
+function parseNumberValue(val: unknown): number | undefined {
+  if (val === null || val === undefined || typeof val === 'boolean') return undefined;
+  if (typeof val === 'number') {
+    return Number.isFinite(val) ? val : undefined;
+  }
+  if (typeof val === 'string') {
+    const cleaned = val
+      .replace(/[฿,\s]/g, '')
+      .replace(/(?:THB|บาท|baht)/gi, '')
+      .trim();
+    if (!cleaned || !/^-?\d+(?:\.\d+)?$/.test(cleaned)) return undefined;
+    const num = Number(cleaned);
+    return Number.isFinite(num) ? num : undefined;
+  }
+  return undefined;
+}
+
+function parseLineItemsArray(rawInput: unknown): BookingIncomingLineItem[] | undefined {
+  let arr: unknown = rawInput;
+  if (typeof rawInput === 'string') {
+    const trimmed = rawInput.trim();
+    if (!trimmed.startsWith('[')) return undefined;
+    try {
+      arr = JSON.parse(trimmed);
+    } catch {
+      return undefined;
+    }
+  }
+  if (!Array.isArray(arr) || arr.length === 0) return undefined;
+
+  const normalized: BookingIncomingLineItem[] = [];
+  for (const entry of arr) {
+    if (!entry || typeof entry !== 'object') continue;
+    const obj = entry as Record<string, any>;
+    const desc =
+      cleanObjectString(obj.description, 400) ||
+      cleanObjectString(obj.name, 400) ||
+      cleanObjectString(obj.title, 400) ||
+      cleanObjectString(obj.label, 400);
+    const qty = parseNumberValue(obj.quantity ?? obj.qty ?? obj.count ?? obj.hours);
+    const unitPrice = parseNumberValue(obj.unitPrice ?? obj.unit_price ?? obj.price ?? obj.rate);
+    const discountPercent = parseNumberValue(
+      obj.discountPercent ?? obj.discount_percent ?? obj.discountRate ?? obj.discount_rate
+    );
+    const discountAmount = parseNumberValue(obj.discountAmount ?? obj.discount_amount);
+    const amount = parseNumberValue(obj.amount ?? obj.total ?? obj.netAmount ?? obj.net_amount ?? obj.subtotal);
+
+    if (!desc && unitPrice === undefined && amount === undefined) continue;
+
+    const rawItemDate = cleanObjectString(obj.usageDate ?? obj.eventDate ?? obj.date, 64);
+    const rawItemTime = cleanObjectString(obj.usageTime ?? obj.eventTime ?? obj.time ?? obj.timeRange, 64);
+
+    normalized.push({
+      description: desc || 'รายการบริการ',
+      category: cleanObjectString(obj.category ?? obj.type ?? obj.itemType, 64)?.toLowerCase(),
+      quantity: qty,
+      unit: cleanObjectString(obj.unit, 64),
+      unitPrice,
+      discountPercent,
+      discountAmount,
+      amount,
+      usageDate: rawItemDate ? normalizeBookingDate(rawItemDate) : undefined,
+      eventDate: rawItemDate ? normalizeBookingDate(rawItemDate) : undefined,
+      usageTime: rawItemTime,
+      eventTime: rawItemTime,
+      roomName: cleanObjectString(obj.roomName ?? obj.room_name, 200),
+      roomId: cleanObjectString(obj.roomId ?? obj.room_id ?? obj.roomCode, 128),
+      jobTitle: cleanObjectString(obj.jobTitle ?? obj.job_title ?? obj.eventTitle, 300),
+    });
+  }
+
+  return normalized.length > 0 ? normalized : undefined;
+}
+
 /**
  * Parse URL query parameters from window.location.search (or a search string).
  */
@@ -157,6 +309,27 @@ export function parseBookingParamsFromSearch(search: string): BookingPrefillPara
     for (const k of keys) {
       const val = cleanParam(sp.get(k), maxLen);
       if (val !== undefined) return val;
+    }
+    return undefined;
+  };
+
+  const getFirstNumber = (keys: string[]): number | undefined => {
+    for (const k of keys) {
+      const raw = sp.get(k);
+      if (raw !== null) {
+        const parsed = parseNumberValue(raw);
+        if (parsed !== undefined) return parsed;
+      }
+    }
+    return undefined;
+  };
+
+  const getFirstNonNumericString = (keys: string[], maxLen = 400): string | undefined => {
+    for (const k of keys) {
+      const raw = cleanParam(sp.get(k), maxLen);
+      if (raw !== undefined && parseNumberValue(raw) === undefined) {
+        return raw;
+      }
     }
     return undefined;
   };
@@ -211,6 +384,72 @@ export function parseBookingParamsFromSearch(search: string): BookingPrefillPara
     300
   );
   const explicitPurpose = getFirst(['purpose', 'eventPurpose', 'bookingPurpose', 'objective'], 300);
+
+  // Discount parsing (percent vs fixed Baht)
+  let discountPercent = getFirstNumber([
+    'discountPercent',
+    'discount_percent',
+    'discountRate',
+    'discount_rate',
+    'discountPct',
+    'discount_pct',
+  ]);
+  let discountAmount = getFirstNumber([
+    'discountAmount',
+    'discount_amount',
+    'discountBaht',
+    'discount_baht',
+    'discountValue',
+    'discount_value',
+    'totalDiscount',
+    'total_discount',
+  ]);
+  const rawDiscount = getFirst(['discount'], 64);
+  const rawDiscountType = getFirst(['discountType', 'discount_type'], 32)?.toLowerCase();
+  if (rawDiscount !== undefined) {
+    if (rawDiscount.includes('%') || rawDiscountType === 'percent' || rawDiscountType === 'percentage' || rawDiscountType === 'pct') {
+      const pct = parseNumberValue(rawDiscount.replace(/%/g, ''));
+      if (pct !== undefined && discountPercent === undefined) {
+        discountPercent = pct;
+      }
+    } else {
+      const amt = parseNumberValue(rawDiscount);
+      if (amt !== undefined && discountAmount === undefined) {
+        discountAmount = amt;
+      }
+    }
+  }
+
+  // Overtime time range if provided
+  const otStart = getFirst(['overtimeStartTime', 'overtime_start_time', 'otStartTime', 'ot_start_time'], 32);
+  const otEnd = getFirst(['overtimeEndTime', 'overtime_end_time', 'otEndTime', 'ot_end_time'], 32);
+  const otRange = getFirst(['overtimeTime', 'overtime_time', 'overtimeTimeRange', 'otTime', 'ot_time', 'otTimeRange'], 64);
+  const overtimeTimeRange =
+    otRange ||
+    (otStart && otEnd ? `${normalizeTimeString(otStart)} - ${normalizeTimeString(otEnd)}` : undefined);
+
+  // Line items JSON array param
+  let parsedItems: BookingIncomingLineItem[] | undefined;
+  for (const key of ['items', 'lineItems', 'line_items', 'charges', 'expenses', 'fees', 'breakdown']) {
+    const rawArr = sp.get(key);
+    if (rawArr) {
+      parsedItems = parseLineItemsArray(rawArr);
+      if (parsedItems) break;
+    }
+  }
+  const foodItemsArr = (() => {
+    for (const key of ['foodItems', 'food_items', 'cateringItems', 'catering_items', 'meals']) {
+      const rawArr = sp.get(key);
+      if (rawArr) {
+        const arr = parseLineItemsArray(rawArr);
+        if (arr) return arr.map((it) => ({ ...it, category: it.category || 'food' }));
+      }
+    }
+    return undefined;
+  })();
+  if (foodItemsArr && foodItemsArr.length > 0) {
+    parsedItems = parsedItems ? [...parsedItems, ...foodItemsArr] : foodItemsArr;
+  }
 
   return {
     bookingId: getFirst(['bookingId', 'booking_id'], 128),
@@ -344,7 +583,228 @@ export function parseBookingParamsFromSearch(search: string): BookingPrefillPara
     mode,
     viewQuoteId: getFirst(['viewQuote', 'quoteId', 'quotationId'], 128),
     callbackUrl: sanitizeSafeHttpUrl(rawCallback),
+
+    // Room pricing
+    roomFee: getFirstNumber([
+      'roomFee',
+      'room_fee',
+      'roomPrice',
+      'room_price',
+      'roomRate',
+      'room_rate',
+      'roomAmount',
+      'room_amount',
+      'roomTotal',
+      'room_total',
+      'roomRentalFee',
+      'room_rental_fee',
+      'roomCharge',
+      'room_charge',
+      'rentalFee',
+      'rental_fee',
+      'venueFee',
+      'venue_fee',
+    ]),
+    roomQuantity: getFirstNumber(['roomQuantity', 'room_quantity', 'roomQty', 'room_qty']),
+    roomUnit: getFirst(['roomUnit', 'room_unit'], 64),
+    roomUnitPrice: getFirstNumber(['roomUnitPrice', 'room_unit_price']),
+    roomDescription: getFirst(['roomDescription', 'room_description'], 300),
+
+    // Food / Catering / Break / Meal / Corkage
+    foodFee: getFirstNumber([
+      'foodFee',
+      'food_fee',
+      'foodPrice',
+      'food_price',
+      'foodAmount',
+      'food_amount',
+      'foodTotal',
+      'food_total',
+      'foodCost',
+      'food_cost',
+      'cateringFee',
+      'catering_fee',
+      'cateringPrice',
+      'catering_price',
+      'cateringAmount',
+      'catering_amount',
+      'cateringTotal',
+      'catering_total',
+      'fbFee',
+      'fb_fee',
+      'fnbFee',
+      'fnb_fee',
+      'foodBeverageFee',
+      'foodAndBeverageFee',
+      'refreshmentFee',
+      'refreshment_fee',
+      'food',
+    ]),
+    foodDescription:
+      getFirst(
+        [
+          'foodDescription',
+          'food_description',
+          'foodDesc',
+          'food_desc',
+          'foodName',
+          'food_name',
+          'foodDetail',
+          'food_detail',
+          'foodDetails',
+          'food_details',
+          'foodOption',
+          'food_option',
+          'foodPackage',
+          'food_package',
+          'cateringDescription',
+          'cateringOption',
+          'cateringDetails',
+          'foodBeverage',
+          'food_beverage',
+        ],
+        400
+      ) || getFirstNonNumericString(['food', 'catering'], 400),
+    foodDetails: getFirst(['foodDetails', 'food_details', 'cateringDetails', 'catering_details', 'foodMenu', 'menu'], 400),
+    foodQuantity: getFirstNumber(['foodQuantity', 'food_quantity', 'foodQty', 'food_qty', 'cateringQuantity', 'cateringQty']),
+    foodUnit: getFirst(['foodUnit', 'food_unit', 'cateringUnit'], 64),
+    foodUnitPrice: getFirstNumber(['foodUnitPrice', 'food_unit_price', 'foodPricePerPerson', 'food_price_per_person', 'cateringUnitPrice']),
+
+    coffeeBreakFee: getFirstNumber([
+      'coffeeBreakFee',
+      'coffee_break_fee',
+      'breakFee',
+      'break_fee',
+      'snackFee',
+      'snack_fee',
+      'snackBoxFee',
+      'snack_box_fee',
+      'coffeeBreakAmount',
+      'coffee_break_amount',
+      'breakAmount',
+      'break_amount',
+      'coffeeBreakPrice',
+      'breakPrice',
+    ]),
+    coffeeBreakDescription: getFirst(['coffeeBreakDescription', 'coffee_break_description', 'breakDescription', 'break_description', 'snackDescription'], 300),
+    coffeeBreakQuantity: getFirstNumber(['coffeeBreakQuantity', 'coffeeBreakQty', 'breakQuantity', 'breakQty', 'snackQuantity', 'snackQty']),
+    coffeeBreakUnit: getFirst(['coffeeBreakUnit', 'breakUnit', 'snackUnit'], 64),
+    coffeeBreakUnitPrice: getFirstNumber(['coffeeBreakUnitPrice', 'breakUnitPrice', 'snackUnitPrice']),
+
+    mealFee: getFirstNumber([
+      'mealFee',
+      'meal_fee',
+      'mealBoxFee',
+      'meal_box_fee',
+      'lunchFee',
+      'lunch_fee',
+      'dinnerFee',
+      'dinner_fee',
+      'buffetFee',
+      'buffet_fee',
+      'mealAmount',
+      'meal_amount',
+      'lunchAmount',
+      'lunch_amount',
+    ]),
+    mealDescription: getFirst(['mealDescription', 'meal_description', 'lunchDescription', 'lunch_description', 'mealPackage'], 300),
+    mealQuantity: getFirstNumber(['mealQuantity', 'mealQty', 'mealBoxQty', 'lunchQuantity', 'lunchQty']),
+    mealUnit: getFirst(['mealUnit', 'lunchUnit'], 64),
+    mealUnitPrice: getFirstNumber(['mealUnitPrice', 'mealBoxPrice', 'lunchUnitPrice']),
+
+    corkageFee: getFirstNumber(['corkageFee', 'corkage_fee', 'foodImportFee', 'food_import_fee', 'bringInFee', 'bring_in_fee']),
+    corkageDescription: getFirst(['corkageDescription', 'corkage_description', 'foodImportDescription'], 300),
+
+    // Overtime / After-hours service
+    overtimeFee: getFirstNumber([
+      'overtimeFee',
+      'overtime_fee',
+      'overtimeAmount',
+      'overtime_amount',
+      'overtimePrice',
+      'overtime_price',
+      'overtimeTotal',
+      'overtime_total',
+      'overtimeCost',
+      'overtime_cost',
+      'overtimeCharge',
+      'overtime_charge',
+      'otFee',
+      'ot_fee',
+      'otAmount',
+      'ot_amount',
+      'otPrice',
+      'ot_price',
+      'otTotal',
+      'ot_total',
+      'otCharge',
+      'ot_charge',
+      'extraHoursFee',
+      'extra_hours_fee',
+      'afterHoursFee',
+      'after_hours_fee',
+      'lateFee',
+      'late_fee',
+      'extendedHoursFee',
+      'serviceOvertimeFee',
+      'overtime',
+      'ot',
+    ]),
+    overtimeHours: getFirstNumber(['overtimeHours', 'overtime_hours', 'otHours', 'ot_hours', 'extraHours', 'extra_hours', 'overtimeQty']),
+    overtimeRate: getFirstNumber(['overtimeRate', 'overtime_rate', 'otRate', 'ot_rate', 'overtimeUnitPrice', 'otUnitPrice']),
+    overtimeDescription:
+      getFirst(['overtimeDescription', 'overtime_description', 'otDescription', 'ot_description'], 300) ||
+      getFirstNonNumericString(['overtime', 'ot'], 300),
+    overtimeTimeRange,
+
+    // Equipment / Other fees
+    equipmentFee: getFirstNumber(['equipmentFee', 'equipment_fee', 'equipmentAmount', 'equipment_amount', 'avFee', 'av_fee']),
+    equipmentDescription: getFirst(['equipmentDescription', 'equipment_description'], 300),
+    otherFee: getFirstNumber(['otherFee', 'other_fee', 'extraFee', 'extra_fee', 'additionalFee', 'additional_fee']),
+    otherDescription: getFirst(['otherDescription', 'other_description', 'extraDescription', 'extra_description'], 300),
+
+    discountPercent,
+    discountAmount,
+    subtotal: getFirstNumber(['subtotal', 'sub_total', 'beforeDiscount', 'before_discount', 'grossTotal', 'gross_total']),
+    totalAmount: getFirstNumber([
+      'totalAmount',
+      'total_amount',
+      'grandTotal',
+      'grand_total',
+      'netTotal',
+      'net_total',
+      'finalTotal',
+      'final_total',
+      'totalPrice',
+      'total_price',
+      'totalFee',
+      'total_fee',
+      'bookingTotal',
+      'booking_total',
+      'netAmount',
+      'net_amount',
+      'total',
+    ]),
+    items: parsedItems,
   };
+}
+
+export function hasBookingPricingOrItems(params: BookingPrefillParams): boolean {
+  return Boolean(
+    (params.items && params.items.length > 0) ||
+      (params.roomFee !== undefined && params.roomFee > 0) ||
+      (params.foodFee !== undefined && params.foodFee > 0) ||
+      (params.coffeeBreakFee !== undefined && params.coffeeBreakFee > 0) ||
+      (params.mealFee !== undefined && params.mealFee > 0) ||
+      (params.corkageFee !== undefined && params.corkageFee > 0) ||
+      (params.overtimeFee !== undefined && params.overtimeFee > 0) ||
+      (params.overtimeHours !== undefined && params.overtimeHours > 0) ||
+      (params.equipmentFee !== undefined && params.equipmentFee > 0) ||
+      (params.otherFee !== undefined && params.otherFee > 0) ||
+      (params.discountPercent !== undefined && params.discountPercent > 0) ||
+      (params.discountAmount !== undefined && params.discountAmount > 0) ||
+      (params.totalAmount !== undefined && params.totalAmount > 0)
+  );
 }
 
 export function hasBookingPrefillParams(params: BookingPrefillParams): boolean {
@@ -374,7 +834,8 @@ export function hasBookingPrefillParams(params: BookingPrefillParams): boolean {
       params.notes ||
       params.jobTitle ||
       params.eventTitle ||
-      params.purpose
+      params.purpose ||
+      hasBookingPricingOrItems(params)
   );
 }
 
@@ -407,6 +868,37 @@ function pickFromSources(
       if (Object.prototype.hasOwnProperty.call(src, k)) {
         const cleaned = cleanObjectString(src[k], maxLen);
         if (cleaned !== undefined) return cleaned;
+      }
+    }
+  }
+  return undefined;
+}
+
+function pickNumberFromSources(
+  sources: Record<string, any>[],
+  keys: string[]
+): number | undefined {
+  for (const src of sources) {
+    for (const k of keys) {
+      if (Object.prototype.hasOwnProperty.call(src, k)) {
+        const num = parseNumberValue(src[k]);
+        if (num !== undefined) return num;
+      }
+    }
+  }
+  return undefined;
+}
+
+function pickNonNumericStringFromSources(
+  sources: Record<string, any>[],
+  keys: string[],
+  maxLen = 400
+): string | undefined {
+  for (const src of sources) {
+    for (const k of keys) {
+      if (Object.prototype.hasOwnProperty.call(src, k)) {
+        const val = cleanObjectString(src[k], maxLen);
+        if (val !== undefined && parseNumberValue(val) === undefined) return val;
       }
     }
   }
@@ -454,12 +946,56 @@ export function parseBookingPrefillFromObject(rawInput: unknown): BookingPrefill
   pushObj(raw.record);
   pushObj(raw.quotationData);
 
+  const pricingSubObjects: Record<string, any>[] = [];
+  const roomSubObjects: Record<string, any>[] = [];
+  const foodSubObjects: Record<string, any>[] = [];
+  const coffeeBreakSubObjects: Record<string, any>[] = [];
+  const mealSubObjects: Record<string, any>[] = [];
+  const corkageSubObjects: Record<string, any>[] = [];
+  const overtimeSubObjects: Record<string, any>[] = [];
+  const equipmentSubObjects: Record<string, any>[] = [];
+  const discountSubObjects: Record<string, any>[] = [];
   const customerSubObjects: Record<string, any>[] = [];
+
   for (const base of [...candidateObjects]) {
     if (base.customer && typeof base.customer === 'object') customerSubObjects.push(base.customer);
     if (base.client && typeof base.client === 'object') customerSubObjects.push(base.client);
     if (base.member && typeof base.member === 'object') customerSubObjects.push(base.member);
     if (base.contact && typeof base.contact === 'object') customerSubObjects.push(base.contact);
+
+    for (const pk of ['pricing', 'priceSummary', 'summary', 'charges', 'costs', 'fees', 'breakdown', 'payment', 'totals']) {
+      if (base[pk] && typeof base[pk] === 'object' && !Array.isArray(base[pk])) {
+        pricingSubObjects.push(base[pk]);
+      }
+    }
+  }
+
+  const feeSearchContainers = [...candidateObjects, ...pricingSubObjects];
+  for (const base of feeSearchContainers) {
+    for (const rk of ['room', 'roomDetail', 'roomCharge', 'roomRental']) {
+      if (base[rk] && typeof base[rk] === 'object' && !Array.isArray(base[rk])) roomSubObjects.push(base[rk]);
+    }
+    for (const fk of ['food', 'catering', 'fb', 'fnb', 'refreshments', 'foodAndBeverage']) {
+      if (base[fk] && typeof base[fk] === 'object' && !Array.isArray(base[fk])) foodSubObjects.push(base[fk]);
+    }
+    for (const bk of ['coffeeBreak', 'coffee_break', 'break', 'snack', 'snackBox', 'snack_box']) {
+      if (base[bk] && typeof base[bk] === 'object' && !Array.isArray(base[bk])) coffeeBreakSubObjects.push(base[bk]);
+    }
+    for (const mk of ['meal', 'mealBox', 'meal_box', 'lunch', 'dinner']) {
+      if (base[mk] && typeof base[mk] === 'object' && !Array.isArray(base[mk])) mealSubObjects.push(base[mk]);
+    }
+    for (const ck of ['corkage', 'bringIn', 'foodImport']) {
+      if (base[ck] && typeof base[ck] === 'object' && !Array.isArray(base[ck])) corkageSubObjects.push(base[ck]);
+    }
+    for (const ok of ['overtime', 'ot', 'afterHours', 'extraHours']) {
+      if (base[ok] && typeof base[ok] === 'object' && !Array.isArray(base[ok])) overtimeSubObjects.push(base[ok]);
+    }
+    for (const eqk of ['equipment', 'av', 'extraEquipment']) {
+      if (base[eqk] && typeof base[eqk] === 'object' && !Array.isArray(base[eqk])) equipmentSubObjects.push(base[eqk]);
+    }
+    if (base.discount && typeof base.discount === 'object' && !Array.isArray(base.discount)) {
+      discountSubObjects.push(base.discount);
+    }
   }
 
   const allSources = [...candidateObjects, ...customerSubObjects];
@@ -568,6 +1104,81 @@ export function parseBookingPrefillFromObject(rawInput: unknown): BookingPrefill
     300
   );
 
+  // Discount parsing
+  let discountPercent =
+    pickNumberFromSources(feeSearchContainers, [
+      'discountPercent',
+      'discount_percent',
+      'discountRate',
+      'discount_rate',
+      'discountPct',
+      'discount_pct',
+    ]) ??
+    pickNumberFromSources(customerFirstSources, ['discountRate', 'discountPercent']) ??
+    pickNumberFromSources(discountSubObjects, ['percent', 'rate', 'pct']);
+
+  let discountAmount =
+    pickNumberFromSources(feeSearchContainers, [
+      'discountAmount',
+      'discount_amount',
+      'discountBaht',
+      'discount_baht',
+      'discountValue',
+      'discount_value',
+      'totalDiscount',
+      'total_discount',
+    ]) ?? pickNumberFromSources(discountSubObjects, ['amount', 'value', 'baht']);
+
+  const rawDiscountVal = pickFromSources(feeSearchContainers, ['discount'], 64);
+  const rawDiscountType =
+    pickFromSources([...feeSearchContainers, ...discountSubObjects], ['discountType', 'discount_type', 'type'], 32)?.toLowerCase();
+  if (rawDiscountVal !== undefined) {
+    if (rawDiscountVal.includes('%') || rawDiscountType === 'percent' || rawDiscountType === 'percentage' || rawDiscountType === 'pct') {
+      const pct = parseNumberValue(rawDiscountVal.replace(/%/g, ''));
+      if (pct !== undefined && discountPercent === undefined) discountPercent = pct;
+    } else {
+      const amt = parseNumberValue(rawDiscountVal);
+      if (amt !== undefined && discountAmount === undefined) discountAmount = amt;
+    }
+  }
+
+  // Overtime time range
+  const otStart = pickFromSources([...feeSearchContainers, ...overtimeSubObjects], ['overtimeStartTime', 'overtime_start_time', 'otStartTime', 'startTime'], 32);
+  const otEnd = pickFromSources([...feeSearchContainers, ...overtimeSubObjects], ['overtimeEndTime', 'overtime_end_time', 'otEndTime', 'endTime'], 32);
+  const otRange =
+    pickFromSources(feeSearchContainers, ['overtimeTime', 'overtime_time', 'overtimeTimeRange', 'otTime', 'ot_time', 'otTimeRange'], 64) ||
+    pickFromSources(overtimeSubObjects, ['timeRange', 'time'], 64);
+  const overtimeTimeRange =
+    otRange ||
+    (otStart && otEnd ? `${normalizeTimeString(otStart)} - ${normalizeTimeString(otEnd)}` : undefined);
+
+  // Extract explicit line item arrays (if present)
+  let parsedItems: BookingIncomingLineItem[] | undefined;
+  for (const src of feeSearchContainers) {
+    for (const key of ['items', 'lineItems', 'line_items', 'charges', 'expenses', 'fees', 'breakdown']) {
+      if (Array.isArray(src[key]) || typeof src[key] === 'string') {
+        const arr = parseLineItemsArray(src[key]);
+        if (arr && arr.length > 0) {
+          parsedItems = arr;
+          break;
+        }
+      }
+    }
+    if (parsedItems) break;
+  }
+  for (const src of feeSearchContainers) {
+    for (const key of ['foodItems', 'food_items', 'cateringItems', 'catering_items', 'meals']) {
+      if (Array.isArray(src[key]) || typeof src[key] === 'string') {
+        const arr = parseLineItemsArray(src[key]);
+        if (arr && arr.length > 0) {
+          const tagged = arr.map((it) => ({ ...it, category: it.category || 'food' }));
+          parsedItems = parsedItems ? [...parsedItems, ...tagged] : tagged;
+          break;
+        }
+      }
+    }
+  }
+
   const parsed: BookingPrefillParams = {
     bookingId: pickFromSources(candidateObjects, ['bookingId', 'booking_id'], 128),
     confirmationNumber: pickFromSources(
@@ -633,14 +1244,19 @@ export function parseBookingPrefillFromObject(rawInput: unknown): BookingPrefill
       ['phone', 'phoneNumber', 'phone_number', 'customerPhone', 'customer_phone', 'tel', 'telephone', 'contactPhone', 'contact_phone', 'mobile'],
       64
     ),
-    roomName: pickFromSources(
-      candidateObjects,
-      ['roomName', 'room_name', 'bookingRoomName', 'room', 'venue', 'spaceName', 'space_name', 'hallName', 'meetingRoom'],
-      200
-    ),
-    roomCode: pickFromSources(candidateObjects, ['roomCode', 'room_code', 'bookingRoomCode', 'roomId', 'room_id'], 128),
+    roomName:
+      pickFromSources(
+        candidateObjects,
+        ['roomName', 'room_name', 'bookingRoomName', 'room', 'venue', 'spaceName', 'space_name', 'hallName', 'meetingRoom'],
+        200
+      ) || pickFromSources(roomSubObjects, ['name', 'roomName', 'title', 'label'], 200),
+    roomCode:
+      pickFromSources(candidateObjects, ['roomCode', 'room_code', 'bookingRoomCode', 'roomId', 'room_id'], 128) ||
+      pickFromSources(roomSubObjects, ['code', 'roomCode', 'id'], 128),
     roomLabel: pickFromSources(candidateObjects, ['roomLabel', 'room_label', 'bookingRoomLabel', 'spaceLabel', 'space_label', 'roomDisplay'], 200),
-    floor: pickFromSources(candidateObjects, ['floor', 'bookingFloor', 'roomFloor', 'room_floor', 'level', 'fl'], 64),
+    floor:
+      pickFromSources(candidateObjects, ['floor', 'bookingFloor', 'roomFloor', 'room_floor', 'level', 'fl'], 64) ||
+      pickFromSources(roomSubObjects, ['floor', 'level'], 64),
     date: rawDate ? normalizeBookingDate(rawDate) : undefined,
     startTime: rawStartTime ? normalizeTimeString(rawStartTime) : parsedRange.startTime,
     endTime: rawEndTime ? normalizeTimeString(rawEndTime) : parsedRange.endTime,
@@ -653,6 +1269,258 @@ export function parseBookingPrefillFromObject(rawInput: unknown): BookingPrefill
     mode,
     viewQuoteId: pickFromSources(candidateObjects, ['viewQuote', 'quoteId', 'quotationId'], 128),
     callbackUrl: sanitizeSafeHttpUrl(pickFromSources(candidateObjects, ['callbackUrl', 'callback_url', 'returnUrl', 'return_url'], 1000)),
+
+    // Room pricing
+    roomFee:
+      pickNumberFromSources(feeSearchContainers, [
+        'roomFee',
+        'room_fee',
+        'roomPrice',
+        'room_price',
+        'roomRate',
+        'room_rate',
+        'roomAmount',
+        'room_amount',
+        'roomTotal',
+        'room_total',
+        'roomRentalFee',
+        'room_rental_fee',
+        'roomCharge',
+        'room_charge',
+        'rentalFee',
+        'rental_fee',
+        'venueFee',
+        'venue_fee',
+      ]) ?? pickNumberFromSources(roomSubObjects, ['fee', 'price', 'amount', 'total', 'rate']),
+    roomQuantity:
+      pickNumberFromSources(feeSearchContainers, ['roomQuantity', 'room_quantity', 'roomQty']) ??
+      pickNumberFromSources(roomSubObjects, ['quantity', 'qty']),
+    roomUnit:
+      pickFromSources(feeSearchContainers, ['roomUnit', 'room_unit'], 64) ||
+      pickFromSources(roomSubObjects, ['unit'], 64),
+    roomUnitPrice:
+      pickNumberFromSources(feeSearchContainers, ['roomUnitPrice', 'room_unit_price']) ??
+      pickNumberFromSources(roomSubObjects, ['unitPrice', 'unit_price']),
+    roomDescription:
+      pickFromSources(feeSearchContainers, ['roomDescription', 'room_description'], 300) ||
+      pickFromSources(roomSubObjects, ['description'], 300),
+
+    // Food / Catering
+    foodFee:
+      pickNumberFromSources(feeSearchContainers, [
+        'foodFee',
+        'food_fee',
+        'foodPrice',
+        'food_price',
+        'foodAmount',
+        'food_amount',
+        'foodTotal',
+        'food_total',
+        'foodCost',
+        'food_cost',
+        'cateringFee',
+        'catering_fee',
+        'cateringPrice',
+        'catering_price',
+        'cateringAmount',
+        'catering_amount',
+        'cateringTotal',
+        'catering_total',
+        'fbFee',
+        'fb_fee',
+        'fnbFee',
+        'fnb_fee',
+        'foodBeverageFee',
+        'foodAndBeverageFee',
+        'refreshmentFee',
+        'refreshment_fee',
+        'food',
+      ]) ?? pickNumberFromSources(foodSubObjects, ['fee', 'price', 'amount', 'total']),
+    foodDescription:
+      pickFromSources(
+        feeSearchContainers,
+        [
+          'foodDescription',
+          'food_description',
+          'foodDesc',
+          'food_desc',
+          'foodName',
+          'food_name',
+          'foodDetail',
+          'food_detail',
+          'foodDetails',
+          'food_details',
+          'foodOption',
+          'food_option',
+          'foodPackage',
+          'food_package',
+          'cateringDescription',
+          'cateringOption',
+          'cateringDetails',
+          'foodBeverage',
+          'food_beverage',
+        ],
+        400
+      ) ||
+      pickFromSources(foodSubObjects, ['description', 'name', 'title', 'label', 'package', 'menu', 'details'], 400) ||
+      pickNonNumericStringFromSources(feeSearchContainers, ['food', 'catering'], 400),
+    foodDetails:
+      pickFromSources(feeSearchContainers, ['foodDetails', 'food_details', 'cateringDetails', 'catering_details', 'foodMenu', 'menu'], 400) ||
+      pickFromSources(foodSubObjects, ['details', 'menu', 'note'], 400),
+    foodQuantity:
+      pickNumberFromSources(feeSearchContainers, ['foodQuantity', 'food_quantity', 'foodQty', 'food_qty', 'cateringQuantity', 'cateringQty']) ??
+      pickNumberFromSources(foodSubObjects, ['quantity', 'qty', 'count', 'pax']),
+    foodUnit:
+      pickFromSources(feeSearchContainers, ['foodUnit', 'food_unit', 'cateringUnit'], 64) ||
+      pickFromSources(foodSubObjects, ['unit'], 64),
+    foodUnitPrice:
+      pickNumberFromSources(feeSearchContainers, ['foodUnitPrice', 'food_unit_price', 'foodPricePerPerson', 'cateringUnitPrice']) ??
+      pickNumberFromSources(foodSubObjects, ['unitPrice', 'unit_price', 'pricePerPerson']),
+
+    coffeeBreakFee:
+      pickNumberFromSources(feeSearchContainers, [
+        'coffeeBreakFee',
+        'coffee_break_fee',
+        'breakFee',
+        'break_fee',
+        'snackFee',
+        'snack_fee',
+        'snackBoxFee',
+        'snack_box_fee',
+        'coffeeBreakAmount',
+        'breakAmount',
+        'coffeeBreakPrice',
+        'breakPrice',
+      ]) ?? pickNumberFromSources(coffeeBreakSubObjects, ['fee', 'price', 'amount', 'total']),
+    coffeeBreakDescription:
+      pickFromSources(feeSearchContainers, ['coffeeBreakDescription', 'coffee_break_description', 'breakDescription', 'snackDescription'], 300) ||
+      pickFromSources(coffeeBreakSubObjects, ['description', 'name', 'label'], 300),
+    coffeeBreakQuantity:
+      pickNumberFromSources(feeSearchContainers, ['coffeeBreakQuantity', 'coffeeBreakQty', 'breakQuantity', 'breakQty', 'snackQuantity', 'snackQty']) ??
+      pickNumberFromSources(coffeeBreakSubObjects, ['quantity', 'qty']),
+    coffeeBreakUnit:
+      pickFromSources(feeSearchContainers, ['coffeeBreakUnit', 'breakUnit', 'snackUnit'], 64) ||
+      pickFromSources(coffeeBreakSubObjects, ['unit'], 64),
+    coffeeBreakUnitPrice:
+      pickNumberFromSources(feeSearchContainers, ['coffeeBreakUnitPrice', 'breakUnitPrice', 'snackUnitPrice']) ??
+      pickNumberFromSources(coffeeBreakSubObjects, ['unitPrice', 'pricePerPerson']),
+
+    mealFee:
+      pickNumberFromSources(feeSearchContainers, [
+        'mealFee',
+        'meal_fee',
+        'mealBoxFee',
+        'meal_box_fee',
+        'lunchFee',
+        'lunch_fee',
+        'dinnerFee',
+        'dinner_fee',
+        'buffetFee',
+        'buffet_fee',
+        'mealAmount',
+        'lunchAmount',
+      ]) ?? pickNumberFromSources(mealSubObjects, ['fee', 'price', 'amount', 'total']),
+    mealDescription:
+      pickFromSources(feeSearchContainers, ['mealDescription', 'meal_description', 'lunchDescription', 'mealPackage'], 300) ||
+      pickFromSources(mealSubObjects, ['description', 'name', 'label', 'package'], 300),
+    mealQuantity:
+      pickNumberFromSources(feeSearchContainers, ['mealQuantity', 'mealQty', 'mealBoxQty', 'lunchQuantity', 'lunchQty']) ??
+      pickNumberFromSources(mealSubObjects, ['quantity', 'qty']),
+    mealUnit:
+      pickFromSources(feeSearchContainers, ['mealUnit', 'lunchUnit'], 64) ||
+      pickFromSources(mealSubObjects, ['unit'], 64),
+    mealUnitPrice:
+      pickNumberFromSources(feeSearchContainers, ['mealUnitPrice', 'mealBoxPrice', 'lunchUnitPrice']) ??
+      pickNumberFromSources(mealSubObjects, ['unitPrice', 'pricePerPerson']),
+
+    corkageFee:
+      pickNumberFromSources(feeSearchContainers, ['corkageFee', 'corkage_fee', 'foodImportFee', 'food_import_fee', 'bringInFee']) ??
+      pickNumberFromSources(corkageSubObjects, ['fee', 'price', 'amount', 'total']),
+    corkageDescription:
+      pickFromSources(feeSearchContainers, ['corkageDescription', 'corkage_description', 'foodImportDescription'], 300) ||
+      pickFromSources(corkageSubObjects, ['description', 'name'], 300),
+
+    // Overtime / After-hours service
+    overtimeFee:
+      pickNumberFromSources(feeSearchContainers, [
+        'overtimeFee',
+        'overtime_fee',
+        'overtimeAmount',
+        'overtime_amount',
+        'overtimePrice',
+        'overtime_price',
+        'overtimeTotal',
+        'overtime_total',
+        'overtimeCost',
+        'overtime_cost',
+        'overtimeCharge',
+        'overtime_charge',
+        'otFee',
+        'ot_fee',
+        'otAmount',
+        'ot_amount',
+        'otPrice',
+        'ot_price',
+        'otTotal',
+        'ot_total',
+        'otCharge',
+        'ot_charge',
+        'extraHoursFee',
+        'extra_hours_fee',
+        'afterHoursFee',
+        'after_hours_fee',
+        'lateFee',
+        'late_fee',
+        'extendedHoursFee',
+        'serviceOvertimeFee',
+        'overtime',
+        'ot',
+      ]) ?? pickNumberFromSources(overtimeSubObjects, ['fee', 'price', 'amount', 'total']),
+    overtimeHours:
+      pickNumberFromSources(feeSearchContainers, ['overtimeHours', 'overtime_hours', 'otHours', 'ot_hours', 'extraHours', 'extra_hours', 'overtimeQty']) ??
+      pickNumberFromSources(overtimeSubObjects, ['hours', 'qty', 'quantity']),
+    overtimeRate:
+      pickNumberFromSources(feeSearchContainers, ['overtimeRate', 'overtime_rate', 'otRate', 'ot_rate', 'overtimeUnitPrice', 'otUnitPrice']) ??
+      pickNumberFromSources(overtimeSubObjects, ['rate', 'unitPrice', 'pricePerHour']),
+    overtimeDescription:
+      pickFromSources(feeSearchContainers, ['overtimeDescription', 'overtime_description', 'otDescription', 'ot_description'], 300) ||
+      pickFromSources(overtimeSubObjects, ['description', 'name', 'label'], 300) ||
+      pickNonNumericStringFromSources(feeSearchContainers, ['overtime', 'ot'], 300),
+    overtimeTimeRange,
+
+    // Equipment / Other fees
+    equipmentFee:
+      pickNumberFromSources(feeSearchContainers, ['equipmentFee', 'equipment_fee', 'equipmentAmount', 'avFee']) ??
+      pickNumberFromSources(equipmentSubObjects, ['fee', 'price', 'amount', 'total']),
+    equipmentDescription:
+      pickFromSources(feeSearchContainers, ['equipmentDescription', 'equipment_description'], 300) ||
+      pickFromSources(equipmentSubObjects, ['description', 'name'], 300),
+    otherFee: pickNumberFromSources(feeSearchContainers, ['otherFee', 'other_fee', 'extraFee', 'extra_fee', 'additionalFee']),
+    otherDescription: pickFromSources(feeSearchContainers, ['otherDescription', 'other_description', 'extraDescription'], 300),
+
+    discountPercent,
+    discountAmount,
+    subtotal: pickNumberFromSources(feeSearchContainers, ['subtotal', 'sub_total', 'beforeDiscount', 'before_discount', 'grossTotal', 'gross_total']),
+    totalAmount: pickNumberFromSources(feeSearchContainers, [
+      'totalAmount',
+      'total_amount',
+      'grandTotal',
+      'grand_total',
+      'netTotal',
+      'net_total',
+      'finalTotal',
+      'final_total',
+      'totalPrice',
+      'total_price',
+      'totalFee',
+      'total_fee',
+      'bookingTotal',
+      'booking_total',
+      'netAmount',
+      'net_amount',
+      'total',
+    ]),
+    items: parsedItems,
   };
 
   return hasBookingPrefillParams(parsed) ? parsed : null;
@@ -696,6 +1564,51 @@ export function mergeBookingPrefillParams(
     mode: primary.mode || secondary.mode,
     viewQuoteId: primary.viewQuoteId || secondary.viewQuoteId,
     callbackUrl: primary.callbackUrl || secondary.callbackUrl,
+
+    roomFee: primary.roomFee ?? secondary.roomFee,
+    roomQuantity: primary.roomQuantity ?? secondary.roomQuantity,
+    roomUnit: primary.roomUnit || secondary.roomUnit,
+    roomUnitPrice: primary.roomUnitPrice ?? secondary.roomUnitPrice,
+    roomDescription: primary.roomDescription || secondary.roomDescription,
+
+    foodFee: primary.foodFee ?? secondary.foodFee,
+    foodDescription: primary.foodDescription || secondary.foodDescription,
+    foodDetails: primary.foodDetails || secondary.foodDetails,
+    foodQuantity: primary.foodQuantity ?? secondary.foodQuantity,
+    foodUnit: primary.foodUnit || secondary.foodUnit,
+    foodUnitPrice: primary.foodUnitPrice ?? secondary.foodUnitPrice,
+
+    coffeeBreakFee: primary.coffeeBreakFee ?? secondary.coffeeBreakFee,
+    coffeeBreakDescription: primary.coffeeBreakDescription || secondary.coffeeBreakDescription,
+    coffeeBreakQuantity: primary.coffeeBreakQuantity ?? secondary.coffeeBreakQuantity,
+    coffeeBreakUnit: primary.coffeeBreakUnit || secondary.coffeeBreakUnit,
+    coffeeBreakUnitPrice: primary.coffeeBreakUnitPrice ?? secondary.coffeeBreakUnitPrice,
+
+    mealFee: primary.mealFee ?? secondary.mealFee,
+    mealDescription: primary.mealDescription || secondary.mealDescription,
+    mealQuantity: primary.mealQuantity ?? secondary.mealQuantity,
+    mealUnit: primary.mealUnit || secondary.mealUnit,
+    mealUnitPrice: primary.mealUnitPrice ?? secondary.mealUnitPrice,
+
+    corkageFee: primary.corkageFee ?? secondary.corkageFee,
+    corkageDescription: primary.corkageDescription || secondary.corkageDescription,
+
+    overtimeFee: primary.overtimeFee ?? secondary.overtimeFee,
+    overtimeHours: primary.overtimeHours ?? secondary.overtimeHours,
+    overtimeRate: primary.overtimeRate ?? secondary.overtimeRate,
+    overtimeDescription: primary.overtimeDescription || secondary.overtimeDescription,
+    overtimeTimeRange: primary.overtimeTimeRange || secondary.overtimeTimeRange,
+
+    equipmentFee: primary.equipmentFee ?? secondary.equipmentFee,
+    equipmentDescription: primary.equipmentDescription || secondary.equipmentDescription,
+    otherFee: primary.otherFee ?? secondary.otherFee,
+    otherDescription: primary.otherDescription || secondary.otherDescription,
+
+    discountPercent: primary.discountPercent ?? secondary.discountPercent,
+    discountAmount: primary.discountAmount ?? secondary.discountAmount,
+    subtotal: primary.subtotal ?? secondary.subtotal,
+    totalAmount: primary.totalAmount ?? secondary.totalAmount,
+    items: primary.items && primary.items.length > 0 ? primary.items : secondary.items,
   };
 }
 
@@ -901,6 +1814,35 @@ export function mergeBookingRecordIntoPrefill(
     firstRoomItem?.description ||
     undefined;
 
+  const storedRawItems =
+    q?.items && q.items.length > 0
+      ? q.items
+      : record?.summary?.items && record.summary.items.length > 0
+      ? record.summary.items
+      : undefined;
+
+  const storedIncomingItems: BookingIncomingLineItem[] | undefined =
+    !hasBookingPricingOrItems(params) && storedRawItems
+      ? storedRawItems.map((rawIt) => {
+          const it = rawIt as Partial<QuotationItem>;
+          return {
+            description: rawIt.description,
+            quantity: rawIt.quantity,
+            unit: rawIt.unit,
+            unitPrice: rawIt.unitPrice,
+            discountPercent: rawIt.discountPercent,
+            amount: rawIt.amount,
+            usageDate: typeof it.usageDate === 'string' ? it.usageDate : undefined,
+            eventDate: typeof it.eventDate === 'string' ? it.eventDate : undefined,
+            usageTime: typeof it.usageTime === 'string' ? it.usageTime : undefined,
+            eventTime: typeof it.eventTime === 'string' ? it.eventTime : undefined,
+            roomName: typeof it.roomName === 'string' ? it.roomName : undefined,
+            roomId: typeof it.roomId === 'string' ? it.roomId : undefined,
+            jobTitle: typeof it.jobTitle === 'string' ? it.jobTitle : undefined,
+          };
+        })
+      : undefined;
+
   return {
     ...params,
     bookingId: params.bookingId || q?.bookingId || record?.bookingId,
@@ -940,6 +1882,9 @@ export function mergeBookingRecordIntoPrefill(
     notes: params.notes || q?.bookingNotes,
     jobTitle: params.jobTitle || storedJobTitle,
     eventTitle: params.eventTitle || storedJobTitle,
+    discountPercent: params.discountPercent ?? q?.customer?.discountRate,
+    totalAmount: params.totalAmount ?? q?.totalAmount ?? record?.totalAmount,
+    items: params.items && params.items.length > 0 ? params.items : storedIncomingItems,
   };
 }
 
@@ -1048,6 +1993,100 @@ function extractConciseTitleFromNotes(notes?: string): string {
   return firstLine.length > 150 ? `${firstLine.slice(0, 147)}...` : firstLine;
 }
 
+function isFoodDescOrCategory(desc: string, category?: string): boolean {
+  const c = (category || '').toLowerCase();
+  if (c.includes('food') || c.includes('catering') || c.includes('break') || c.includes('meal') || c.includes('snack') || c.includes('corkage')) {
+    return true;
+  }
+  const d = (desc || '').toLowerCase();
+  return (
+    d.includes('อาหาร') ||
+    d.includes('เบรค') ||
+    d.includes('เบรก') ||
+    d.includes('เครื่องดื่ม') ||
+    d.includes('ของว่าง') ||
+    d.includes('snack') ||
+    d.includes('coffee break') ||
+    d.includes('meal box') ||
+    d.includes('บุฟเฟ่ต์') ||
+    d.includes('ค็อกเทล') ||
+    d.includes('catering') ||
+    d.includes('corkage') ||
+    d.includes('นำเข้า')
+  );
+}
+
+function isOvertimeDescOrCategory(desc: string, category?: string): boolean {
+  const c = (category || '').toLowerCase();
+  if (c === 'ot' || c.includes('overtime') || c.includes('after_hours') || c.includes('extra_hours')) {
+    return true;
+  }
+  const d = (desc || '').toLowerCase();
+  return (
+    d.includes('โอที') ||
+    d.includes('ล่วงเวลา') ||
+    d.includes('เกินเวลา') ||
+    d.includes('overtime') ||
+    /(?:^|[\s(/\-:,])ot(?:$|[\s)/\-:,])/i.test(d)
+  );
+}
+
+function isRoomDescOrCategory(desc: string, category?: string): boolean {
+  const c = (category || '').toLowerCase();
+  if (c === 'room' || c === 'venue' || c === 'space') return true;
+  const d = (desc || '').toLowerCase();
+  return (
+    d.includes('ค่าเช่าห้อง') ||
+    d.includes('ค่าห้อง') ||
+    d.includes('room rental') ||
+    d.includes('ห้องประชุม') ||
+    d.includes('ห้องสัมมนา')
+  );
+}
+
+function buildLineFromFee(opts: {
+  idPrefix: string;
+  description: string;
+  fee: number;
+  quantity?: number;
+  unit?: string;
+  unitPrice?: number;
+  defaultUnit: string;
+  usageDate: string;
+  usageTime?: string;
+}): QuotationItem {
+  const totalFee = Math.max(0, round2(opts.fee));
+  let qty = opts.quantity && opts.quantity > 0 ? opts.quantity : undefined;
+  let unitPrice = opts.unitPrice !== undefined && opts.unitPrice >= 0 ? round2(opts.unitPrice) : undefined;
+  let unit = (opts.unit || '').trim() || opts.defaultUnit;
+
+  if (qty !== undefined && unitPrice !== undefined && Math.abs(qty * unitPrice - totalFee) <= 1) {
+    // Keep exact qty & unitPrice while honoring exact totalFee amount
+  } else if (qty !== undefined && totalFee > 0) {
+    unitPrice = round2(totalFee / qty);
+  } else if (unitPrice !== undefined && unitPrice > 0 && totalFee > 0) {
+    const derivedQty = round2(totalFee / unitPrice);
+    qty = derivedQty > 0 ? derivedQty : 1;
+  } else {
+    qty = 1;
+    unitPrice = totalFee;
+  }
+
+  return {
+    id: `${opts.idPrefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    description: opts.description,
+    quantity: qty,
+    unit,
+    unitPrice,
+    discountPercent: 0,
+    amount: totalFee,
+    usageDate: opts.usageDate,
+    eventDate: opts.usageDate,
+    usageTime: opts.usageTime || '',
+    eventTime: opts.usageTime || '',
+  };
+}
+
 /**
  * Build a pre-filled Partial<Quotation> object (with id: '' so QuotationEditor treats it as a NEW quotation
  * while preserving saved default signatures, logos, and bank info).
@@ -1068,7 +2107,6 @@ export function buildBookingPrefillQuotation(
   const resolvedCustomerName = formatCompanyNameWithBranch(rawCustomerName, params.branch);
   const resolvedCustomerCode = (params.customerCode || dbMatch?.customerCode || '').trim();
   const resolvedDepartment = params.department || dbMatch?.department || '';
-  const resolvedDiscount = dbMatch?.discountRate ?? 0;
 
   const isGov =
     resolvedDepartment.includes('ราชการ') ||
@@ -1082,7 +2120,7 @@ export function buildBookingPrefillQuotation(
   const paymentTermType: PaymentTermType = isGov ? 'GOVERNMENT_30_DAYS' : 'PRIVATE_7_DAYS';
   const { paymentDueDate, cancellationNoticeDate } = computeBookingTermDates(eventDate, paymentTermType);
 
-  // Build line item from roomCode / roomName / roomLabel / floor / catalog
+  // Build line items from incoming booking charges / catalog
   const catalog = loadRoomCatalog();
   const normalizedFloor = normalizeFloorLabel(params.floor);
   const primaryRoomQuery = params.roomCode || params.roomName || params.roomLabel || '';
@@ -1118,77 +2156,452 @@ export function buildBookingPrefillQuotation(
     }
   }
 
+  const baseTs = Date.now();
   const items: QuotationItem[] = [];
 
-  if (matchedRoom) {
-    const calc = calculateRoomRate(matchedRoom, hours, eventDate, eventTime);
-    const subtotal = calc.quantity * calc.ratePerUnit;
-    const discAmount = (subtotal * resolvedDiscount) / 100;
-    const finalAmount = Math.max(0, Math.round((subtotal - discAmount) * 100) / 100);
+  // 1. Determine discount rate without overriding explicit full-price booking totals from line-oa-kx
+  const explicitPercentDiscount =
+    params.discountPercent !== undefined && params.discountPercent >= 0
+      ? Math.min(100, round4(params.discountPercent))
+      : undefined;
+  const explicitFixedDiscount =
+    params.discountAmount !== undefined && params.discountAmount > 0
+      ? round2(params.discountAmount)
+      : 0;
 
-    items.push({
-      id: `item-${Date.now()}`,
-      description: calc.formattedDescription,
-      quantity: calc.quantity,
-      unit: calc.unit,
-      unitPrice: calc.ratePerUnit,
-      discountPercent: resolvedDiscount,
-      amount: finalAmount,
-      usageDate: eventDate,
-      eventDate: eventDate,
-      usageTime: eventTime,
-      eventTime: eventTime,
-      roomName: matchedRoom.name,
-      roomId: matchedRoom.id,
-      jobTitle: resolvedJobTitle || undefined,
-      rateType:
+  let resolvedDiscountRate =
+    explicitPercentDiscount !== undefined
+      ? explicitPercentDiscount
+      : params.totalAmount === undefined && params.roomFee === undefined
+      ? (dbMatch?.discountRate ?? 0)
+      : 0;
+
+  // 2. Collect explicit incoming items (if sent from line-oa-kx)
+  const hasIncomingItems = Boolean(params.items && params.items.length > 0);
+  if (hasIncomingItems && params.items) {
+    params.items.forEach((inc, idx) => {
+      const desc = (inc.description || inc.name || inc.title || inc.label || 'รายการบริการ').trim();
+      const isFood = isFoodDescOrCategory(desc, inc.category);
+      const isOt = isOvertimeDescOrCategory(desc, inc.category);
+      const isRoom = !isFood && !isOt && isRoomDescOrCategory(desc, inc.category);
+      const noDiscount = isNoDiscountItem(desc) || isFood || isOt;
+
+      const qty = inc.quantity && inc.quantity > 0 ? inc.quantity : inc.qty && inc.qty > 0 ? inc.qty : 1;
+      let discPct = noDiscount
+        ? 0
+        : inc.discountPercent !== undefined
+        ? Math.max(0, Math.min(100, inc.discountPercent))
+        : isRoom
+        ? resolvedDiscountRate
+        : 0;
+
+      let unitPrice =
+        inc.unitPrice !== undefined
+          ? inc.unitPrice
+          : inc.price !== undefined
+          ? inc.price
+          : inc.rate !== undefined
+          ? inc.rate
+          : 0;
+
+      let amount = inc.amount !== undefined ? round2(inc.amount) : inc.total !== undefined ? round2(inc.total) : undefined;
+      if (amount !== undefined && unitPrice === 0 && qty > 0) {
+        unitPrice = discPct > 0 && discPct < 100
+          ? round2(amount / (qty * (1 - discPct / 100)))
+          : round2(amount / qty);
+      }
+      if (amount === undefined) {
+        const sub = qty * unitPrice;
+        const discAmt = inc.discountAmount !== undefined ? inc.discountAmount : (sub * discPct) / 100;
+        amount = Math.max(0, round2(sub - discAmt));
+        if (inc.discountAmount !== undefined && sub > 0 && !noDiscount && inc.discountPercent === undefined) {
+          discPct = Math.min(100, round2((discAmt / sub) * 100));
+        }
+      }
+
+      const itemDate = inc.usageDate || inc.eventDate || eventDate;
+      const itemTime = isFood
+        ? ''
+        : isOt
+        ? inc.usageTime || inc.eventTime || params.overtimeTimeRange || ''
+        : inc.usageTime || inc.eventTime || eventTime;
+
+      const itemMatchedRoom =
+        isRoom && !inc.roomId
+          ? findMatchingCatalogRoom(inc.roomName || desc, catalog, resolvedFloor)
+          : undefined;
+
+      items.push({
+        id: `item-${baseTs}-${idx}`,
+        description: desc,
+        quantity: qty,
+        unit: (inc.unit || (isFood ? 'รายการ' : isOt ? 'ชั่วโมง' : isRoom ? 'ห้อง' : 'รายการ')).trim(),
+        unitPrice: round2(unitPrice),
+        discountPercent: discPct,
+        amount,
+        usageDate: itemDate,
+        eventDate: itemDate,
+        usageTime: itemTime,
+        eventTime: itemTime,
+        roomName: inc.roomName || itemMatchedRoom?.name || (isRoom ? resolvedRoomDisplay || undefined : undefined),
+        roomId: inc.roomId || itemMatchedRoom?.id || (isRoom ? matchedRoom?.id || params.roomCode : undefined),
+        jobTitle: inc.jobTitle || (isRoom ? resolvedJobTitle || undefined : undefined),
+        rateType: isRoom ? 'custom' : undefined,
+      });
+    });
+  }
+
+  // 3. Build Food / Catering / Break / Meal / Corkage items (when not already included in params.items)
+  const extraFoodItems: QuotationItem[] = [];
+  const hasFoodInItems = items.some((it) => isFoodDescOrCategory(it.description));
+
+  if (!hasFoodInItems) {
+    const coffeeBreakAmt =
+      params.coffeeBreakFee !== undefined
+        ? Math.max(0, round2(params.coffeeBreakFee))
+        : params.coffeeBreakQuantity && params.coffeeBreakUnitPrice
+        ? round2(params.coffeeBreakQuantity * params.coffeeBreakUnitPrice)
+        : 0;
+    const mealAmt =
+      params.mealFee !== undefined
+        ? Math.max(0, round2(params.mealFee))
+        : params.mealQuantity && params.mealUnitPrice
+        ? round2(params.mealQuantity * params.mealUnitPrice)
+        : 0;
+    const corkageAmt = params.corkageFee !== undefined ? Math.max(0, round2(params.corkageFee)) : 0;
+    const generalFoodAmt =
+      params.foodFee !== undefined
+        ? Math.max(0, round2(params.foodFee))
+        : params.foodQuantity && params.foodUnitPrice
+        ? round2(params.foodQuantity * params.foodUnitPrice)
+        : 0;
+
+    if (coffeeBreakAmt > 0) {
+      extraFoodItems.push(
+        buildLineFromFee({
+          idPrefix: 'food-break',
+          description: params.coffeeBreakDescription || 'ค่าอาหารว่างและเครื่องดื่ม (Coffee Break)',
+          fee: coffeeBreakAmt,
+          quantity: params.coffeeBreakQuantity,
+          unit: params.coffeeBreakUnit,
+          unitPrice: params.coffeeBreakUnitPrice,
+          defaultUnit: params.coffeeBreakQuantity || params.coffeeBreakUnitPrice ? 'ท่าน' : 'รายการ',
+          usageDate: eventDate,
+        })
+      );
+    }
+
+    if (mealAmt > 0) {
+      extraFoodItems.push(
+        buildLineFromFee({
+          idPrefix: 'food-meal',
+          description: params.mealDescription || 'ค่าอาหารกลางวัน / อาหารกล่อง',
+          fee: mealAmt,
+          quantity: params.mealQuantity,
+          unit: params.mealUnit,
+          unitPrice: params.mealUnitPrice,
+          defaultUnit: params.mealQuantity || params.mealUnitPrice ? 'ท่าน' : 'รายการ',
+          usageDate: eventDate,
+        })
+      );
+    }
+
+    if (corkageAmt > 0) {
+      extraFoodItems.push(
+        buildLineFromFee({
+          idPrefix: 'food-corkage',
+          description: params.corkageDescription || 'ค่านำเข้าอาหารและเครื่องดื่ม',
+          fee: corkageAmt,
+          defaultUnit: 'วัน',
+          usageDate: eventDate,
+        })
+      );
+    }
+
+    // Add combined foodFee if no split coffee/meal fees were emitted, or if generalFoodAmt covers an additional unsplit food balance
+    const splitFoodSum = round2(coffeeBreakAmt + mealAmt);
+    if (generalFoodAmt > 0) {
+      if (splitFoodSum === 0) {
+        const descBase = (params.foodDescription || 'ค่าอาหารและเครื่องดื่ม').trim();
+        const detailSuffix =
+          params.foodDetails && !descBase.includes(params.foodDetails)
+            ? ` (${params.foodDetails})`
+            : '';
+        extraFoodItems.push(
+          buildLineFromFee({
+            idPrefix: 'food-item',
+            description: `${descBase}${detailSuffix}`,
+            fee: generalFoodAmt,
+            quantity: params.foodQuantity,
+            unit: params.foodUnit,
+            unitPrice: params.foodUnitPrice,
+            defaultUnit: params.foodQuantity || params.foodUnitPrice ? 'ท่าน' : 'รายการ',
+            usageDate: eventDate,
+          })
+        );
+      } else if (generalFoodAmt - splitFoodSum > 1) {
+        const remainingFoodAmt = round2(generalFoodAmt - splitFoodSum);
+        extraFoodItems.push(
+          buildLineFromFee({
+            idPrefix: 'food-extra',
+            description: params.foodDescription || 'ค่าอาหารและเครื่องดื่มเพิ่มเติม',
+            fee: remainingFoodAmt,
+            defaultUnit: 'รายการ',
+            usageDate: eventDate,
+          })
+        );
+      }
+    }
+  }
+
+  // 4. Build Overtime (OT) item (when not already included in params.items)
+  const extraOtItems: QuotationItem[] = [];
+  const hasOtInItems = items.some((it) => isOvertimeDescOrCategory(it.description));
+  if (!hasOtInItems) {
+    const otFee =
+      params.overtimeFee !== undefined
+        ? Math.max(0, round2(params.overtimeFee))
+        : params.overtimeHours && params.overtimeRate
+        ? round2(params.overtimeHours * params.overtimeRate)
+        : 0;
+    if (otFee > 0) {
+      const baseOtDesc = (params.overtimeDescription || 'ค่าบริการล่วงเวลา (OT / ค่าบริการเกินเวลา)').trim();
+      extraOtItems.push(
+        buildLineFromFee({
+          idPrefix: 'ot-item',
+          description: baseOtDesc,
+          fee: otFee,
+          quantity: params.overtimeHours,
+          unit: params.overtimeHours ? 'ชั่วโมง' : 'รายการ',
+          unitPrice: params.overtimeRate,
+          defaultUnit: 'รายการ',
+          usageDate: eventDate,
+          usageTime: params.overtimeTimeRange || '',
+        })
+      );
+    }
+  }
+
+  // 5. Build Equipment / Other items (if explicitly sent and not already in params.items)
+  const extraMiscItems: QuotationItem[] = [];
+  if (params.equipmentFee !== undefined && params.equipmentFee > 0) {
+    const hasEquip = items.some((it) => (it.description || '').includes('อุปกรณ์'));
+    if (!hasEquip) {
+      extraMiscItems.push(
+        buildLineFromFee({
+          idPrefix: 'equip-item',
+          description: params.equipmentDescription || 'ค่าอุปกรณ์เสริมเพิ่มเติม',
+          fee: params.equipmentFee,
+          defaultUnit: 'รายการ',
+          usageDate: eventDate,
+        })
+      );
+    }
+  }
+  if (params.otherFee !== undefined && params.otherFee > 0) {
+    extraMiscItems.push(
+      buildLineFromFee({
+        idPrefix: 'other-item',
+        description: params.otherDescription || 'ค่าบริการเพิ่มเติม',
+        fee: params.otherFee,
+        defaultUnit: 'รายการ',
+        usageDate: eventDate,
+      })
+    );
+  }
+
+  const nonRoomExtraSum = [...extraFoodItems, ...extraOtItems, ...extraMiscItems].reduce(
+    (s, it) => s + it.amount,
+    0
+  );
+
+  // 6. If no explicit items array was passed, create Room item accurately from booked fees / totalAmount / catalog
+  if (!hasIncomingItems) {
+    let roomBaseDesc = 'ค่าเช่าห้องประชุม';
+    let roomQty = params.roomQuantity && params.roomQuantity > 0 ? params.roomQuantity : 1;
+    let roomUnit = (params.roomUnit || '').trim() || 'วัน';
+    let catalogGross = 0;
+    let roomRateType: QuotationItem['rateType'] = 'custom';
+    let resolvedRoomName: string | undefined = resolvedRoomDisplay || undefined;
+    let resolvedRoomId: string | undefined = params.roomCode;
+
+    if (matchedRoom) {
+      const calc = calculateRoomRate(matchedRoom, hours, eventDate, eventTime);
+      roomBaseDesc = params.roomDescription || calc.formattedDescription;
+      if (!params.roomQuantity) roomQty = calc.quantity;
+      if (!params.roomUnit) roomUnit = calc.unit;
+      catalogGross = round2(roomQty * calc.ratePerUnit);
+      resolvedRoomName = matchedRoom.name;
+      resolvedRoomId = matchedRoom.id;
+      roomRateType =
         calc.category === 'HALF_DAY'
           ? eventTime.startsWith('13:')
             ? 'half_day_afternoon'
             : 'half_day'
           : calc.category === 'FULL_DAY'
           ? 'full_day'
-          : 'custom',
-    });
-  } else if (resolvedRoomDisplay) {
-    const floorSuffix =
-      resolvedFloor && !resolvedRoomDisplay.toUpperCase().includes(resolvedFloor.toUpperCase())
-        ? ` ${resolvedFloor}`
-        : '';
+          : 'custom';
+    } else if (resolvedRoomDisplay) {
+      const floorSuffix =
+        resolvedFloor && !resolvedRoomDisplay.toUpperCase().includes(resolvedFloor.toUpperCase())
+          ? ` ${resolvedFloor}`
+          : '';
+      roomBaseDesc = params.roomDescription || `ค่าเช่าห้อง ${resolvedRoomDisplay}${floorSuffix}`;
+    } else if (params.roomDescription) {
+      roomBaseDesc = params.roomDescription;
+    }
+
+    // Resolve exact booked room gross/net pricing
+    const explicitRoomTotal =
+      params.roomFee !== undefined && params.roomFee > 0
+        ? round2(params.roomFee)
+        : params.roomUnitPrice !== undefined && params.roomUnitPrice > 0
+        ? round2(roomQty * params.roomUnitPrice)
+        : params.roomFee === 0 &&
+          params.totalAmount !== undefined &&
+          Math.abs(params.totalAmount - nonRoomExtraSum) <= 0.5
+        ? 0
+        : undefined;
+
+    let roomGross = explicitRoomTotal !== undefined ? explicitRoomTotal : catalogGross;
+    let roomDiscountPct = resolvedDiscountRate;
+    let roomNet = Math.max(0, round2(roomGross * (1 - roomDiscountPct / 100)));
+
+    if (params.totalAmount !== undefined && params.totalAmount >= 0) {
+      const targetTotal = round2(params.totalAmount);
+      const targetRoomNet = Math.max(0, round2(targetTotal - nonRoomExtraSum));
+
+      if (explicitRoomTotal !== undefined) {
+        // Check whether explicitRoomTotal was provided pre-discount (gross) or post-discount (net)
+        if (explicitPercentDiscount !== undefined && explicitPercentDiscount > 0) {
+          const ifGross = round2(explicitRoomTotal * (1 - explicitPercentDiscount / 100));
+          const ifNet = explicitRoomTotal;
+          if (Math.abs(ifNet - targetRoomNet) <= 0.5 && Math.abs(ifGross - targetRoomNet) > 0.5) {
+            roomNet = targetRoomNet;
+            roomGross =
+              explicitPercentDiscount < 100
+                ? round2(roomNet / (1 - explicitPercentDiscount / 100))
+                : explicitRoomTotal;
+            roomDiscountPct = explicitPercentDiscount;
+          } else {
+            roomGross = explicitRoomTotal;
+            roomDiscountPct = explicitPercentDiscount;
+            roomNet = ifGross;
+          }
+        } else if (explicitFixedDiscount > 0) {
+          const ifGross = Math.max(0, round2(explicitRoomTotal - explicitFixedDiscount));
+          if (Math.abs(explicitRoomTotal - targetRoomNet) <= 0.5 && Math.abs(ifGross - targetRoomNet) > 0.5) {
+            // explicitRoomTotal was already after fixed discount
+            roomNet = targetRoomNet;
+            roomGross = round2(roomNet + explicitFixedDiscount);
+          } else {
+            roomGross = explicitRoomTotal;
+            roomNet = Math.max(0, round2(roomGross - explicitFixedDiscount));
+          }
+          roomDiscountPct =
+            roomGross > 0 ? Math.min(100, round4(((roomGross - roomNet) / roomGross) * 100)) : 0;
+        } else if (explicitRoomTotal > targetRoomNet + 0.01) {
+          // Total is lower than roomFee + extras -> implicit discount from booking
+          roomGross = explicitRoomTotal;
+          roomNet = targetRoomNet;
+          roomDiscountPct =
+            roomGross > 0 ? Math.min(100, round4(((roomGross - roomNet) / roomGross) * 100)) : 0;
+        } else {
+          roomGross = explicitRoomTotal;
+          roomNet = explicitRoomTotal;
+          roomDiscountPct = 0;
+        }
+      } else {
+        // roomFee wasn't explicitly sent, back-derive from totalAmount - food - OT
+        if (explicitPercentDiscount !== undefined && explicitPercentDiscount > 0 && explicitPercentDiscount < 100) {
+          roomNet = targetRoomNet;
+          roomGross = round2(roomNet / (1 - explicitPercentDiscount / 100));
+          roomDiscountPct = explicitPercentDiscount;
+        } else if (explicitFixedDiscount > 0) {
+          roomNet = targetRoomNet;
+          roomGross = round2(roomNet + explicitFixedDiscount);
+          roomDiscountPct =
+            roomGross > 0 ? Math.min(100, round4((explicitFixedDiscount / roomGross) * 100)) : 0;
+        } else if (
+          dbMatch?.discountRate &&
+          dbMatch.discountRate > 0 &&
+          catalogGross > 0 &&
+          Math.abs(round2(catalogGross * (1 - dbMatch.discountRate / 100)) - targetRoomNet) <= 1
+        ) {
+          roomGross = catalogGross;
+          roomDiscountPct = dbMatch.discountRate;
+          roomNet = targetRoomNet;
+        } else {
+          roomNet = targetRoomNet;
+          roomGross = targetRoomNet;
+          roomDiscountPct = 0;
+        }
+      }
+    } else if (explicitFixedDiscount > 0) {
+      roomNet = Math.max(0, round2(roomGross - explicitFixedDiscount));
+      roomDiscountPct =
+        roomGross > 0 ? Math.min(100, round4(((roomGross - roomNet) / roomGross) * 100)) : 0;
+    }
+
+    // Keep clean 2-decimal percentage when it yields the exact same roomNet
+    if (roomDiscountPct > 0 && roomGross > 0) {
+      const pct2 = round2(roomDiscountPct);
+      if (Math.abs(round2(roomGross * (1 - pct2 / 100)) - roomNet) <= 0.01) {
+        roomDiscountPct = pct2;
+      }
+    }
+
+    resolvedDiscountRate = roomDiscountPct;
+
+    const unitPrice =
+      params.roomUnitPrice !== undefined &&
+      params.roomUnitPrice > 0 &&
+      Math.abs(params.roomUnitPrice * roomQty - roomGross) <= 0.5
+        ? round2(params.roomUnitPrice)
+        : roomQty > 0
+        ? round2(roomGross / roomQty)
+        : roomGross;
+
     items.push({
-      id: `item-${Date.now()}`,
-      description: `ค่าเช่าห้อง ${resolvedRoomDisplay}${floorSuffix}`,
-      quantity: 1,
-      unit: 'วัน',
-      unitPrice: 0,
-      discountPercent: resolvedDiscount,
-      amount: 0,
+      id: `item-${baseTs}-room`,
+      description: roomBaseDesc,
+      quantity: roomQty,
+      unit: roomUnit,
+      unitPrice,
+      discountPercent: roomDiscountPct,
+      amount: roomNet,
       usageDate: eventDate,
       eventDate: eventDate,
       usageTime: eventTime,
       eventTime: eventTime,
-      roomName: resolvedRoomDisplay,
-      roomId: params.roomCode,
+      roomName: resolvedRoomName,
+      roomId: resolvedRoomId,
       jobTitle: resolvedJobTitle || undefined,
-      rateType: 'custom',
-    });
-  } else {
-    items.push({
-      id: `item-${Date.now()}`,
-      description: 'ค่าเช่าห้องประชุม',
-      quantity: 1,
-      unit: 'วัน',
-      unitPrice: 0,
-      discountPercent: resolvedDiscount,
-      amount: 0,
-      usageDate: eventDate,
-      eventDate: eventDate,
-      usageTime: eventTime,
-      eventTime: eventTime,
-      jobTitle: resolvedJobTitle || undefined,
-      rateType: 'custom',
+      rateType: roomRateType,
     });
   }
+
+  // Append Food, OT, Equipment, and Other lines after Room
+  items.push(...extraFoodItems, ...extraOtItems, ...extraMiscItems);
+
+  // Reconcile if explicit totalAmount is still higher than sum of all line items (e.g. unlisted service fee)
+  if (params.totalAmount !== undefined && params.totalAmount > 0) {
+    const currentSum = round2(items.reduce((sum, it) => sum + (Number(it.amount) || 0), 0));
+    const diff = round2(params.totalAmount - currentSum);
+    if (diff > 1) {
+      items.push(
+        buildLineFromFee({
+          idPrefix: 'booking-adj',
+          description: 'ค่าบริการเพิ่มเติมตามรายการจอง',
+          fee: diff,
+          defaultUnit: 'รายการ',
+          usageDate: eventDate,
+        })
+      );
+    }
+  }
+
+  const computedTotal = round2(items.reduce((sum, it) => sum + (Number(it.amount) || 0), 0));
 
   return {
     id: '', // Empty id signals QuotationEditor to treat this as a NEW quotation
@@ -1208,9 +2621,10 @@ export function buildBookingPrefillQuotation(
       phone: params.phone || params.mobile || dbMatch?.phone || dbMatch?.mobile || '',
       email: params.email || dbMatch?.email || '',
       department: resolvedDepartment || undefined,
-      discountRate: resolvedDiscount,
+      discountRate: round2(resolvedDiscountRate),
     },
     items,
+    totalAmount: computedTotal,
     paymentTermType,
     paymentDueDate,
     cancellationNoticeDate,

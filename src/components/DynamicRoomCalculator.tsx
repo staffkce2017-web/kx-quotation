@@ -49,6 +49,7 @@ interface DynamicRoomCalculatorProps {
   initialFloor?: string;
   initialJobTitle?: string;
   preserveInitialItemsOnMount?: boolean;
+  preserveSyncKey?: string;
 }
 
 function parseInitialTimeState(rawTime?: string) {
@@ -91,6 +92,7 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
   initialFloor,
   initialJobTitle,
   preserveInitialItemsOnMount = false,
+  preserveSyncKey = '',
 }) => {
   const [catalog, setCatalog] = useState<RoomCatalogItem[]>(loadRoomCatalog);
   const [mode, setMode] = useState<'single' | 'multi'>('single');
@@ -136,10 +138,18 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
   const [startTime, setStartTime] = useState<string>(initialMatchRef.current.time.startTime);
   const [endTime, setEndTime] = useState<string>(initialMatchRef.current.time.endTime);
 
-  // Real-time auto-sync enabled by default, but never clobber preloaded/booking items on initial mount
+  // Real-time auto-sync enabled by default, but never clobber preloaded/booking items on initial mount or external prefill updates
   const [autoSyncEnabled, setAutoSyncEnabled] = useState<boolean>(true);
   const lastSyncHash = useRef<string>('');
   const skipInitialAutoSyncRef = useRef<boolean>(Boolean(preserveInitialItemsOnMount));
+  const lastPreserveSyncKeyRef = useRef<string>(preserveSyncKey);
+
+  useEffect(() => {
+    if (preserveSyncKey !== lastPreserveSyncKeyRef.current) {
+      lastPreserveSyncKeyRef.current = preserveSyncKey;
+      skipInitialAutoSyncRef.current = true;
+    }
+  }, [preserveSyncKey]);
 
   // Multi-day & Multi-room mode state
   const [multiDates, setMultiDates] = useState<string[]>([
@@ -260,7 +270,7 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
   const quantity = calculation ? calculation.quantity : 1;
   const grossAmount = unitPrice * quantity;
   const discountRate = customerDiscountRate || 0;
-  const netAmount = Math.max(0, Math.round(grossAmount * (1 - discountRate / 100)));
+  const netAmount = Math.max(0, Math.round(grossAmount * (1 - discountRate / 100) * 100) / 100);
 
   // Instant Real-time Auto-Sync into Quotation Table (Single Room Mode)
   useEffect(() => {
@@ -412,7 +422,7 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
       if (!r) continue;
       const calc = calculateRoomRate(r, dayHours, date, dayTime);
       const itemGross = calc.totalRate;
-      const itemNet = Math.max(0, Math.round(itemGross * (1 - discountRate / 100)));
+      const itemNet = Math.max(0, Math.round(itemGross * (1 - discountRate / 100) * 100) / 100);
 
       multiGrossTotal += itemGross;
       multiNetTotal += itemNet;

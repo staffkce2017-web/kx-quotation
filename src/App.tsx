@@ -18,6 +18,7 @@ import {
   BookingPrefillParams,
   parseBookingParamsFromSearch,
   hasBookingPrefillParams,
+  hasBookingPricingOrItems,
   buildBookingPrefillQuotation,
   mergeBookingRecordIntoPrefill,
   mergeBookingPrefillParams,
@@ -457,6 +458,12 @@ function AppContent() {
         activeDraft.confirmationNumber === incoming.confirmationNumber);
 
     if (isSameOpenDraft && activeDraft) {
+      const shouldReplaceItems =
+        hasBookingPricingOrItems(incoming) ||
+        !activeDraft.items ||
+        activeDraft.items.length === 0 ||
+        (activeDraft.items.length === 1 && activeDraft.items[0].unitPrice === 0);
+
       // Preserve updatedAt so mounted QuotationEditor updates in place via useEffect without wiping user items
       setEditingQuotation({
         ...activeDraft,
@@ -464,7 +471,17 @@ function AppContent() {
         confirmationNumber: activeDraft.confirmationNumber || built.confirmationNumber,
         jobTitle: built.jobTitle || activeDraft.jobTitle,
         eventDate: built.eventDate || activeDraft.eventDate,
+        usageDate: built.usageDate || activeDraft.usageDate,
         eventTime: built.eventTime || activeDraft.eventTime,
+        bookingRoomName: built.bookingRoomName || activeDraft.bookingRoomName,
+        bookingRoomCode: built.bookingRoomCode || activeDraft.bookingRoomCode,
+        bookingRoomLabel: built.bookingRoomLabel || activeDraft.bookingRoomLabel,
+        bookingFloor: built.bookingFloor || activeDraft.bookingFloor,
+        items: shouldReplaceItems && built.items && built.items.length > 0 ? built.items : activeDraft.items,
+        totalAmount: shouldReplaceItems ? (built.totalAmount ?? activeDraft.totalAmount) : activeDraft.totalAmount,
+        paymentTermType: built.paymentTermType || activeDraft.paymentTermType,
+        paymentDueDate: built.paymentDueDate || activeDraft.paymentDueDate,
+        cancellationNoticeDate: built.cancellationNoticeDate || activeDraft.cancellationNoticeDate,
         customer: {
           ...activeDraft.customer,
           name: built.customer?.name || activeDraft.customer?.name || '',
@@ -575,7 +592,8 @@ function AppContent() {
         !locallyMergedParams.eventTitle ||
         !locallyMergedParams.roomName ||
         !locallyMergedParams.customerName ||
-        !locallyMergedParams.customerCode);
+        !locallyMergedParams.customerCode ||
+        !hasBookingPricingOrItems(locallyMergedParams));
 
     if (needsRemoteEnrichment) {
       let cancelled = false;

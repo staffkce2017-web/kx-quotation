@@ -724,7 +724,11 @@ export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
               const isFoodOrServiceItem =
                 cleanDescription.includes('อาหาร') ||
                 cleanDescription.includes('เบรค') ||
+                cleanDescription.includes('เบรก') ||
+                cleanDescription.includes('เครื่องดื่ม') ||
+                cleanDescription.includes('ของว่าง') ||
                 cleanDescription.includes('Snack Box') ||
+                cleanDescription.includes('Meal Box') ||
                 cleanDescription.includes('บุฟเฟ่ต์') ||
                 cleanDescription.includes('ค็อกเทล') ||
                 cleanDescription.includes('Coffee Break') ||

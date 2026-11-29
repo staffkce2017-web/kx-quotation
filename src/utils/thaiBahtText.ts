@@ -285,11 +285,23 @@ export function isNoDiscountItem(description: string): boolean {
   return (
     d.includes('อาหาร') ||
     d.includes('เบรค') ||
+    d.includes('เบรก') ||
+    d.includes('เครื่องดื่ม') ||
+    d.includes('ของว่าง') ||
     d.includes('snack') ||
     d.includes('break') ||
+    d.includes('coffee') ||
+    d.includes('catering') ||
     d.includes('บุฟเฟ่ต์') ||
+    d.includes('buffet') ||
     d.includes('ค็อกเทล') ||
+    d.includes('cocktail') ||
     d.includes('ข้าว') ||
+    d.includes('meal box') ||
+    d.includes('meal') ||
+    d.includes('lunch') ||
+    d.includes('dinner') ||
+    d.includes('breakfast') ||
     d.includes('นำเข้า') ||
     d.includes('corkage') ||
     d.includes('อุปกรณ์') ||
@@ -298,7 +310,12 @@ export function isNoDiscountItem(description: string): boolean {
     d.includes('ไมค์') ||
     d.includes('เครื่องเสียง') ||
     d.includes('บริการ') ||
-    d.includes('ค่าบริการ')
+    d.includes('ค่าบริการ') ||
+    d.includes('โอที') ||
+    d.includes('ล่วงเวลา') ||
+    d.includes('เกินเวลา') ||
+    d.includes('overtime') ||
+    /(?:^|[\s(/\-:,])ot(?:$|[\s)/\-:,])/i.test(d)
   );
 }
 
