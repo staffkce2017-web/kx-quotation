@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Quotation } from '../types';
 import { QuotationDocument } from './QuotationDocument';
 import { AnnexDocument } from './AnnexDocument';
@@ -48,6 +48,16 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
   const [activePage, setActivePage] = useState<'quotation' | 'annex' | 'both'>('both');
   const [isGeneratingPdf, setIsGeneratingPdf] = useState<boolean>(false);
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
+  const hasTriggeredAutoPdfRef = useRef<boolean>(false);
+
+  const shouldAutoDownloadPdf = (() => {
+    if (typeof window === 'undefined') return false;
+    const sp = new URLSearchParams(window.location.search);
+    const fmt = (sp.get('format') || '').toLowerCase();
+    const dl = (sp.get('download') || '').toLowerCase();
+    const act = (sp.get('action') || '').toLowerCase();
+    return fmt === 'pdf' || dl === 'pdf' || dl === '1' || dl === 'true' || act === 'download';
+  })();
 
   // Resolve quotation from live state, Firestore, or Server API
   useEffect(() => {
@@ -59,12 +69,16 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
         if (byId) return byId;
       }
       if (bookingId) {
-        const byBooking = quotations.find((q) => q.bookingId === bookingId);
+        const byBooking = quotations.find(
+          (q) => q.bookingId === bookingId || q.confirmationNumber === bookingId
+        );
         if (byBooking) return byBooking;
       }
       if (confirmationNumber) {
         const byConfirm = quotations.find(
-          (q) => q.confirmationNumber === confirmationNumber
+          (q) =>
+            q.confirmationNumber === confirmationNumber ||
+            q.bookingId === confirmationNumber
         );
         if (byConfirm) return byConfirm;
       }
@@ -112,7 +126,9 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
     if (!resolvedQuotation) return;
     const links = buildQuotationLinks(
       resolvedQuotation.id,
-      resolvedQuotation.bookingId || bookingId
+      resolvedQuotation.bookingId || bookingId || resolvedQuotation.confirmationNumber || confirmationNumber,
+      resolvedQuotation.quoteNumber,
+      resolvedQuotation.issueDate
     );
     try {
       await navigator.clipboard.writeText(links.documentUrl);
@@ -132,6 +148,7 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
         selection,
         quoteNumber: resolvedQuotation.quoteNumber,
         customerName: resolvedQuotation.customer.name,
+        issueDate: resolvedQuotation.issueDate,
       });
     } catch (err) {
       console.error('Public PDF generation error:', err);
@@ -139,6 +156,36 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
       setIsGeneratingPdf(false);
     }
   };
+
+  // Auto-download PDF when opened directly via pdfUrl (?format=pdf)
+  useEffect(() => {
+    if (!shouldAutoDownloadPdf || isLoading || !resolvedQuotation || hasTriggeredAutoPdfRef.current) {
+      return;
+    }
+    hasTriggeredAutoPdfRef.current = true;
+    let cancelled = false;
+
+    const runAutoPdf = async () => {
+      try {
+        if (document.fonts && document.fonts.ready) {
+          await document.fonts.ready;
+        }
+      } catch {
+        // ignore font wait errors
+      }
+      setTimeout(() => {
+        if (!cancelled) {
+          handleDownloadPDF();
+        }
+      }, 350);
+    };
+
+    runAutoPdf();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [shouldAutoDownloadPdf, isLoading, resolvedQuotation]);
 
   const isInIframe = () => {
     try {

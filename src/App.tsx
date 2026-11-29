@@ -19,6 +19,8 @@ import {
   hasBookingPrefillParams,
   buildBookingPrefillQuotation,
   buildQuotationLinks,
+  saveBookingQuotationToLocalStorage,
+  notifyBookingQuotationSaved,
 } from './utils/bookingParams';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LoginScreen } from './components/LoginScreen';
@@ -33,6 +35,7 @@ import {
   restoreDemoQuotationsToFirestore,
   autoSyncLocalStorageToFirestore,
   fetchQuotationById,
+  buildBookingQuotationRecord,
 } from './services/quotationFirestore';
 
 const DEFAULT_WORKSPACE_APPS: WorkspaceApp[] = [
@@ -225,9 +228,18 @@ function AppContent() {
     hasAppliedBookingPrefillRef.current = true;
     setActiveAppId('quotation');
 
-    if (initialBookingParams.mode === 'edit' && initialBookingParams.bookingId) {
+    if (
+      initialBookingParams.mode === 'edit' &&
+      (initialBookingParams.bookingId || initialBookingParams.confirmationNumber)
+    ) {
       const existing = quotations.find(
-        (q) => q.bookingId === initialBookingParams.bookingId
+        (q) =>
+          (initialBookingParams.bookingId &&
+            (q.bookingId === initialBookingParams.bookingId ||
+              q.confirmationNumber === initialBookingParams.bookingId)) ||
+          (initialBookingParams.confirmationNumber &&
+            (q.confirmationNumber === initialBookingParams.confirmationNumber ||
+              q.bookingId === initialBookingParams.confirmationNumber))
       );
       if (existing) {
         setEditingQuotation(existing);
@@ -271,20 +283,39 @@ function AppContent() {
   // onSnapshot immediately broadcasts the change to all connected clients
   // -------------------------------------------------------------
 
-  // Save / Update Quotation directly to Firestore (+ booking link & server API sync)
+  // Save / Update Quotation directly to localStorage, Server API, & Cloud Firestore
+  // and notify line-oa-kx via window.opener, BroadcastChannel, and storage events
   const handleSaveQuotation = async (saved: Quotation) => {
-    const links = buildQuotationLinks(saved.id, saved.bookingId);
+    const effectiveBookingKey =
+      saved.bookingId?.trim() || saved.confirmationNumber?.trim() || undefined;
+    const links = buildQuotationLinks(
+      saved.id,
+      effectiveBookingKey,
+      saved.quoteNumber,
+      saved.issueDate
+    );
     const totalAmount = saved.items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+    const nowIso = new Date().toISOString();
+    const issuedAt = saved.issuedAt || saved.createdAt || nowIso;
+
     const enrichedSaved: Quotation = {
       ...saved,
+      bookingId: saved.bookingId?.trim() || undefined,
+      confirmationNumber: saved.confirmationNumber?.trim() || undefined,
       documentUrl: links.documentUrl,
+      quotationUrl: links.quotationUrl,
+      fileUrl: links.fileUrl,
+      pdfUrl: links.pdfUrl,
+      fileName: links.fileName,
       viewUrl: links.viewUrl,
       printUrl: links.printUrl,
+      issuedAt,
       totalAmount,
-      updatedAt: new Date().toISOString(),
+      updatedAt: nowIso,
     };
 
     const wasCreatingOrEditing = currentTab === 'create';
+    const bookingRecord = buildBookingQuotationRecord(enrichedSaved);
 
     setIsSyncing(true);
     setQuotations((prev) => {
@@ -295,41 +326,33 @@ function AppContent() {
       return [enrichedSaved, ...prev];
     });
 
+    // 1. Immediately persist booking-linked quotation payload to localStorage
+    if (bookingRecord) {
+      saveBookingQuotationToLocalStorage(bookingRecord);
+    }
+
+    // 2. Persist to Cloud Firestore & Server API
     try {
       await saveQuotationToFirestore(enrichedSaved);
       setIsCloudConnected(true);
     } catch (error) {
       console.error('Failed to save quotation to Firestore:', error);
+      setIsCloudConnected(false);
     } finally {
       setIsSyncing(false);
       setEditingQuotation(null);
       setCurrentTab('list');
 
-      if (wasCreatingOrEditing && enrichedSaved.bookingId) {
+      // 3. Broadcast full payload back to line-oa-kx across all browser channels
+      if (bookingRecord) {
+        notifyBookingQuotationSaved(bookingRecord);
+      }
+
+      if (wasCreatingOrEditing && effectiveBookingKey) {
         // Clear booking query params from URL so refresh won't re-open prefill
         try {
           if (window.location.search) {
             window.history.replaceState({}, '', window.location.pathname);
-          }
-        } catch {}
-
-        // Notify opener (e.g. LINE OA KX popup flow) with the saved document links & summary
-        try {
-          if (window.opener && !window.opener.closed) {
-            window.opener.postMessage(
-              {
-                type: 'KX_QUOTATION_SAVED',
-                bookingId: enrichedSaved.bookingId,
-                confirmationNumber: enrichedSaved.confirmationNumber,
-                quotationId: enrichedSaved.id,
-                quoteNumber: enrichedSaved.quoteNumber,
-                totalAmount: enrichedSaved.totalAmount,
-                documentUrl: enrichedSaved.documentUrl,
-                viewUrl: enrichedSaved.viewUrl,
-                printUrl: enrichedSaved.printUrl,
-              },
-              '*'
-            );
           }
         } catch {}
 
@@ -386,12 +409,13 @@ function AppContent() {
     }
   };
 
-  // Confirm Delete directly from Firestore
+  // Confirm Delete directly from Firestore (+ booking link cleanup)
   const handleConfirmDeleteQuotation = async (id: string) => {
     setIsSyncing(true);
     const targetBookingId = deletingQuotation?.bookingId;
+    const targetConfirmNo = deletingQuotation?.confirmationNumber;
     try {
-      await deleteQuotationFromFirestore(id, targetBookingId);
+      await deleteQuotationFromFirestore(id, targetBookingId, targetConfirmNo);
       setIsCloudConnected(true);
     } catch (error) {
       console.error('Failed to delete quotation from Firestore:', error);
@@ -445,6 +469,10 @@ function AppContent() {
         attachments
       );
       setStatusModalQuotation(updated);
+      const updatedBookingRecord = buildBookingQuotationRecord(updated);
+      if (updatedBookingRecord) {
+        notifyBookingQuotationSaved(updatedBookingRecord);
+      }
       if (viewingQuotation?.id === updated.id) {
         setViewingQuotation(updated);
       }

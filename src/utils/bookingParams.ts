@@ -4,6 +4,7 @@ import {
   RoomCatalogItem,
   PaymentTermType,
   CustomerRecord,
+  BookingQuotationRecord,
 } from '../types';
 import {
   loadRoomCatalog,
@@ -12,6 +13,7 @@ import {
 } from './roomCatalog';
 import { loadCustomers } from './customerSync';
 import { formatThaiDateSmart } from './thaiBahtText';
+import { buildQuotationPdfFileName } from './pdfExport';
 
 export interface BookingPrefillParams {
   bookingId?: string;
@@ -483,11 +485,13 @@ export function buildBookingPrefillQuotation(
 }
 
 /**
- * Build standard external links for viewing, printing, and querying a quotation.
+ * Build standard external links for viewing, printing, PDF downloading, and querying a quotation.
  */
 export function buildQuotationLinks(
   quotationId: string,
-  bookingId?: string,
+  bookingIdOrConfirm?: string,
+  quoteNumber?: string,
+  issueDate?: string,
   origin?: string
 ) {
   const baseOrigin =
@@ -498,18 +502,317 @@ export function buildQuotationLinks(
   const normalizedBase = `${baseOrigin}${basePath === '/' ? '' : basePath}`.replace(/\/+$/, '');
 
   const viewUrl = `${normalizedBase}/?viewQuote=${encodeURIComponent(quotationId)}`;
-  const documentUrl = bookingId
-    ? `${normalizedBase}/?mode=view&bookingId=${encodeURIComponent(bookingId)}`
+  const documentUrl = bookingIdOrConfirm
+    ? `${normalizedBase}/?mode=view&bookingId=${encodeURIComponent(bookingIdOrConfirm)}`
     : viewUrl;
+  const quotationUrl = documentUrl;
+  const fileUrl = documentUrl;
+  const pdfUrl = bookingIdOrConfirm
+    ? `${normalizedBase}/?mode=view&bookingId=${encodeURIComponent(bookingIdOrConfirm)}&format=pdf`
+    : `${normalizedBase}/?print=${encodeURIComponent(quotationId)}&page=both&download=pdf`;
   const printUrl = `${normalizedBase}/?print=${encodeURIComponent(quotationId)}&page=both`;
-  const apiUrl = bookingId
-    ? `${normalizedBase}/api/booking-quotations/${encodeURIComponent(bookingId)}`
+  const apiUrl = bookingIdOrConfirm
+    ? `${normalizedBase}/api/booking-quotations/${encodeURIComponent(bookingIdOrConfirm)}`
     : `${normalizedBase}/api/quotations/${encodeURIComponent(quotationId)}`;
+  const fileName = buildQuotationPdfFileName(quoteNumber || 'Quotation', 'both', issueDate);
 
   return {
     documentUrl,
+    quotationUrl,
+    fileUrl,
+    pdfUrl,
+    fileName,
     viewUrl,
     printUrl,
     apiUrl,
   };
+}
+
+export const KX_BOOKING_QUOTATIONS_MAP_KEY = 'kx_booking_quotations_v1';
+export const KX_BOOKING_QUOTATION_PREFIX = 'kx_booking_quotation_';
+export const KX_LATEST_BOOKING_QUOTATION_KEY = 'kx_latest_booking_quotation_v1';
+export const LINE_OA_KX_QUOTATION_KEY = 'line_oa_kx_quotation_result';
+
+/**
+ * Strip oversized base64 data URLs from a quotation snapshot so it fits cleanly
+ * inside localStorage and Firestore bookingQuotations summary documents.
+ */
+export function createCompactQuotationSnapshot(quotation: Quotation): Quotation {
+  const stripIfLarge = (val?: string, maxLen = 32 * 1024): string | undefined => {
+    if (!val) return val;
+    if (val.startsWith('data:') && val.length > maxLen) return undefined;
+    return val;
+  };
+
+  return {
+    ...quotation,
+    logoUrl: stripIfLarge(quotation.logoUrl),
+    annexConfig: quotation.annexConfig
+      ? { ...quotation.annexConfig, logoUrl: stripIfLarge(quotation.annexConfig.logoUrl) }
+      : undefined,
+    paymentSlip: quotation.paymentSlip
+      ? { ...quotation.paymentSlip, imageUrl: stripIfLarge(quotation.paymentSlip.imageUrl) }
+      : undefined,
+    bankInfo: quotation.bankInfo
+      ? { ...quotation.bankInfo, qrImageUrl: stripIfLarge(quotation.bankInfo.qrImageUrl) }
+      : quotation.bankInfo,
+    signatures: quotation.signatures
+      ? {
+          ...quotation.signatures,
+          receivedBy: {
+            ...quotation.signatures.receivedBy,
+            signatureUrl: stripIfLarge(quotation.signatures.receivedBy?.signatureUrl),
+          },
+          preparedBy: {
+            ...quotation.signatures.preparedBy,
+            signatureUrl: stripIfLarge(quotation.signatures.preparedBy?.signatureUrl),
+          },
+          approvedBy: {
+            ...quotation.signatures.approvedBy,
+            signatureUrl: stripIfLarge(quotation.signatures.approvedBy?.signatureUrl),
+          },
+          authorizedSignature: {
+            ...quotation.signatures.authorizedSignature,
+            signatureUrl: stripIfLarge(quotation.signatures.authorizedSignature?.signatureUrl),
+          },
+          additionalSignatures: quotation.signatures.additionalSignatures?.map((s) => ({
+            ...s,
+            signatureUrl: stripIfLarge(s.signatureUrl),
+          })),
+        }
+      : quotation.signatures,
+  };
+}
+
+/**
+ * Persist a booking-linked quotation record into localStorage under multiple standard keys
+ * so both KX Quotation and same-origin LINE OA KX pages can read it immediately.
+ */
+export function saveBookingQuotationToLocalStorage(record: BookingQuotationRecord): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+
+  const compactRecord: BookingQuotationRecord = {
+    ...record,
+    quotationData: record.quotationData
+      ? createCompactQuotationSnapshot(record.quotationData)
+      : undefined,
+  };
+
+  const keysToIndex = Array.from(
+    new Set(
+      [compactRecord.bookingId, compactRecord.confirmationNumber]
+        .filter((v): v is string => Boolean(v && v.trim()))
+        .map((v) => v.trim())
+    )
+  );
+
+  try {
+    const rawMap = window.localStorage.getItem(KX_BOOKING_QUOTATIONS_MAP_KEY);
+    const map: Record<string, BookingQuotationRecord> = rawMap ? JSON.parse(rawMap) : {};
+    for (const k of keysToIndex) {
+      map[k] = compactRecord;
+    }
+    window.localStorage.setItem(KX_BOOKING_QUOTATIONS_MAP_KEY, JSON.stringify(map));
+  } catch (err) {
+    console.warn('localStorage map write notice:', err);
+  }
+
+  for (const k of keysToIndex) {
+    try {
+      window.localStorage.setItem(
+        `${KX_BOOKING_QUOTATION_PREFIX}${k}`,
+        JSON.stringify(compactRecord)
+      );
+    } catch {
+      // ignore quota error
+    }
+  }
+
+  try {
+    const latestPayload = JSON.stringify({
+      ...compactRecord,
+      _savedTimestamp: Date.now(),
+    });
+    window.localStorage.setItem(KX_LATEST_BOOKING_QUOTATION_KEY, latestPayload);
+    window.localStorage.setItem(LINE_OA_KX_QUOTATION_KEY, latestPayload);
+  } catch {
+    // ignore quota error
+  }
+}
+
+/**
+ * Load a booking-linked quotation record from localStorage by bookingId or confirmationNumber.
+ */
+export function loadBookingQuotationFromLocalStorage(
+  key: string
+): BookingQuotationRecord | null {
+  if (typeof window === 'undefined' || !window.localStorage || !key.trim()) return null;
+  const cleanKey = key.trim();
+
+  try {
+    const direct = window.localStorage.getItem(`${KX_BOOKING_QUOTATION_PREFIX}${cleanKey}`);
+    if (direct) return JSON.parse(direct) as BookingQuotationRecord;
+  } catch {
+    // ignore
+  }
+
+  try {
+    const rawMap = window.localStorage.getItem(KX_BOOKING_QUOTATIONS_MAP_KEY);
+    if (rawMap) {
+      const map = JSON.parse(rawMap) as Record<string, BookingQuotationRecord>;
+      if (map[cleanKey]) return map[cleanKey];
+    }
+  } catch {
+    // ignore
+  }
+
+  return null;
+}
+
+/**
+ * Remove booking-linked quotation records from localStorage when a quotation is deleted.
+ */
+export function deleteBookingQuotationFromLocalStorage(
+  quotationId: string,
+  bookingId?: string,
+  confirmationNumber?: string
+): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+
+  const keys = Array.from(
+    new Set([bookingId, confirmationNumber].filter((v): v is string => Boolean(v && v.trim())))
+  );
+
+  for (const k of keys) {
+    try {
+      const raw = window.localStorage.getItem(`${KX_BOOKING_QUOTATION_PREFIX}${k}`);
+      if (raw) {
+        const parsed = JSON.parse(raw) as BookingQuotationRecord;
+        if (parsed.quotationId === quotationId) {
+          window.localStorage.removeItem(`${KX_BOOKING_QUOTATION_PREFIX}${k}`);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  try {
+    const rawMap = window.localStorage.getItem(KX_BOOKING_QUOTATIONS_MAP_KEY);
+    if (rawMap) {
+      const map = JSON.parse(rawMap) as Record<string, BookingQuotationRecord>;
+      let changed = false;
+      for (const [k, rec] of Object.entries(map)) {
+        if (rec?.quotationId === quotationId) {
+          delete map[k];
+          changed = true;
+        }
+      }
+      if (changed) {
+        window.localStorage.setItem(KX_BOOKING_QUOTATIONS_MAP_KEY, JSON.stringify(map));
+      }
+    }
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Notify origin window (window.opener / window.parent), BroadcastChannel subscribers,
+ * and localStorage / StorageEvent listeners immediately after saving a booking quotation.
+ */
+export function notifyBookingQuotationSaved(record: BookingQuotationRecord): void {
+  if (typeof window === 'undefined') return;
+
+  const compactRecord: BookingQuotationRecord = {
+    ...record,
+    quotationData: record.quotationData
+      ? createCompactQuotationSnapshot(record.quotationData)
+      : undefined,
+  };
+
+  const payload = {
+    type: 'KX_QUOTATION_SAVED',
+    event: 'QUOTATION_SAVED',
+    source: 'kx-quotation-app',
+    bookingId: compactRecord.bookingId,
+    confirmationNumber: compactRecord.confirmationNumber,
+    quotationId: compactRecord.quotationId,
+    quotationNumber: compactRecord.quotationNumber,
+    quoteNumber: compactRecord.quoteNumber,
+    quotationUrl: compactRecord.quotationUrl,
+    fileUrl: compactRecord.fileUrl,
+    pdfUrl: compactRecord.pdfUrl,
+    documentUrl: compactRecord.documentUrl,
+    viewUrl: compactRecord.viewUrl,
+    printUrl: compactRecord.printUrl,
+    apiUrl: compactRecord.apiUrl,
+    fileName: compactRecord.fileName,
+    issuedAt: compactRecord.issuedAt,
+    status: compactRecord.status,
+    totalAmount: compactRecord.totalAmount,
+    customerName: compactRecord.customerName,
+    jobTitle: compactRecord.jobTitle,
+    quotationData: compactRecord.quotationData,
+    record: compactRecord,
+    data: compactRecord,
+    timestamp: Date.now(),
+  };
+
+  // 1. Save to localStorage + dispatch StorageEvent & CustomEvent
+  saveBookingQuotationToLocalStorage(compactRecord);
+
+  try {
+    const serialized = JSON.stringify(payload);
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: LINE_OA_KX_QUOTATION_KEY,
+        newValue: serialized,
+        storageArea: window.localStorage,
+        url: window.location.href,
+      })
+    );
+  } catch {
+    // ignore synthetic StorageEvent unsupported environments
+  }
+
+  try {
+    window.dispatchEvent(
+      new CustomEvent('kx-quotation-saved', { detail: payload })
+    );
+  } catch {
+    // ignore
+  }
+
+  // 2. Broadcast across same-origin tabs/windows via BroadcastChannel
+  if (typeof BroadcastChannel !== 'undefined') {
+    const channels = ['kx-quotation-events', 'kx_booking_quotations', 'line-oa-kx-quotation'];
+    for (const channelName of channels) {
+      try {
+        const bc = new BroadcastChannel(channelName);
+        bc.postMessage(payload);
+        bc.close();
+      } catch {
+        // ignore BroadcastChannel errors
+      }
+    }
+  }
+
+  // 3. Notify window.opener (popup flow from line-oa-kx)
+  try {
+    if (window.opener && !window.opener.closed) {
+      window.opener.postMessage(payload, '*');
+    }
+  } catch {
+    // ignore cross-origin opener errors
+  }
+
+  // 4. Notify window.parent (iframe embed flow from line-oa-kx)
+  try {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage(payload, '*');
+    }
+  } catch {
+    // ignore cross-origin parent errors
+  }
 }

@@ -9,6 +9,7 @@ export interface ExportPDFParams {
   selection: PDFPageSelection;
   quoteNumber: string;
   customerName?: string;
+  issueDate?: string;
   onProgress?: (status: string) => void;
 }
 
@@ -66,6 +67,37 @@ function sanitizeModernColorsInClone(clonedElement: HTMLElement) {
   }
 }
 
+export function buildQuotationPdfFileName(
+  quoteNumber: string,
+  selection: PDFPageSelection = 'both',
+  dateStr?: string
+): string {
+  const sanitizeFileName = (str: string) =>
+    str.replace(/[/\\?%*:|"<>]/g, '-').trim();
+
+  const safeQuoteNo = sanitizeFileName(quoteNumber || 'Quotation');
+
+  const dateObj = dateStr && /^\d{4}-\d{2}-\d{2}/.test(dateStr)
+    ? new Date(`${dateStr.slice(0, 10)}T00:00:00`)
+    : new Date();
+  const validDate = isNaN(dateObj.getTime()) ? new Date() : dateObj;
+  const day = String(validDate.getDate()).padStart(2, '0');
+  const month = String(validDate.getMonth() + 1).padStart(2, '0');
+  const year = validDate.getFullYear();
+  const formattedDate = `${day}${month}${year}`;
+
+  const parts = (quoteNumber || '').split(/[/-]/);
+  const quoteNumberPart = parts.find((part) => /^\d{3}$/.test(part)) || parts.pop() || safeQuoteNo;
+
+  let fileName = `KX${formattedDate}-${quoteNumberPart}.pdf`;
+  if (selection === 'quotation') {
+    fileName = `KX${formattedDate}-${quoteNumberPart}_ใบเสนอราคา.pdf`;
+  } else if (selection === 'annex') {
+    fileName = `KX${formattedDate}-${quoteNumberPart}_ข้อกำหนดและค่าปรับ.pdf`;
+  }
+  return fileName;
+}
+
 /**
  * Exports quotation and/or annex pages directly to a real downloadable PDF file.
  * Generates high-definition lossless PNG pages with crisp Thai typography.
@@ -75,7 +107,8 @@ export async function generateAndDownloadPDF({
   annexElementId = 'export-page-annex',
   selection,
   quoteNumber,
-  customerName,
+  customerName: _customerName,
+  issueDate,
   onProgress,
 }: ExportPDFParams): Promise<void> {
   // 1. Wait for web fonts to be completely ready
@@ -100,30 +133,7 @@ export async function generateAndDownloadPDF({
   const a4WidthMm = 210;
   const a4HeightMm = 297;
 
-  const sanitizeFileName = (str: string) =>
-    str.replace(/[/\\?%*:|"<>]/g, '-').trim();
-
-  const safeQuoteNo = sanitizeFileName(quoteNumber || 'Quotation');
-  const safeCustomer = customerName ? `_${sanitizeFileName(customerName).slice(0, 30)}` : '';
-
-  // Format: KX + DDMMYYYY + - + QUOTE_NO
-  // quoteNumber is assumed to be something like "001" or "Q-001"
-  const dateObj = new Date();
-  const day = String(dateObj.getDate()).padStart(2, '0');
-  const month = String(dateObj.getMonth() + 1).padStart(2, '0');
-  const year = dateObj.getFullYear();
-  const formattedDate = `${day}${month}${year}`;
-  
-  // Extract number part if format is "Q-001" or "KX/001/..."
-  const parts = quoteNumber.split(/[\/\-]/);
-  const quoteNumberPart = parts.find(part => /^\d{3}$/.test(part)) || parts.pop() || safeQuoteNo;
-
-  let fileName = `KX${formattedDate}-${quoteNumberPart}.pdf`;
-  if (selection === 'quotation') {
-    fileName = `KX${formattedDate}-${quoteNumberPart}_ใบเสนอราคา.pdf`;
-  } else if (selection === 'annex') {
-    fileName = `KX${formattedDate}-${quoteNumberPart}_ข้อกำหนดและค่าปรับ.pdf`;
-  }
+  const fileName = buildQuotationPdfFileName(quoteNumber, selection, issueDate);
 
   const captureElement = async (el: HTMLElement): Promise<string> => {
     // scale: 6 produces exactly ~600 DPI print quality (820px * 6 = 4,920px across 8.27in A4 width)

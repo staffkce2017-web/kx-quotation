@@ -137,17 +137,50 @@ function getRequestBaseUrl(req: express.Request): string {
   return `${proto}://${host.split(',')[0].trim()}`;
 }
 
-function buildLinksForRecord(req: express.Request, quotationId: string, bookingId?: string) {
+function buildPdfFileNameServer(quoteNumber?: string, issueDate?: string, fallbackId?: string): string {
+  const numStr = String(quoteNumber || '').trim();
+  const match = numStr.match(/(?:KX)?[\s-]*(\d+)\/(\d+)/i);
+  let seq = '001';
+  if (match) {
+    seq = match[1].padStart(3, '0');
+  } else {
+    const digits = numStr.replace(/\D/g, '');
+    if (digits) seq = digits.slice(-3).padStart(3, '0');
+  }
+  const d = issueDate ? new Date(issueDate) : new Date();
+  const validDate = isNaN(d.getTime()) ? new Date() : d;
+  const dd = String(validDate.getDate()).padStart(2, '0');
+  const mm = String(validDate.getMonth() + 1).padStart(2, '0');
+  const yyyy = validDate.getFullYear();
+  if (!numStr && fallbackId) {
+    return `${fallbackId.replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`;
+  }
+  return `KX${dd}${mm}${yyyy}-${seq}.pdf`;
+}
+
+function buildLinksForRecord(
+  req: express.Request,
+  quotationId: string,
+  bookingKey?: string,
+  quoteNumber?: string,
+  issueDate?: string
+) {
   const base = getRequestBaseUrl(req);
   const viewUrl = `${base}/?viewQuote=${encodeURIComponent(quotationId)}`;
-  const documentUrl = bookingId
-    ? `${base}/?mode=view&bookingId=${encodeURIComponent(bookingId)}`
+  const documentUrl = bookingKey
+    ? `${base}/?mode=view&bookingId=${encodeURIComponent(bookingKey)}`
     : viewUrl;
+  const quotationUrl = documentUrl;
+  const fileUrl = documentUrl;
+  const pdfUrl = bookingKey
+    ? `${base}/?mode=view&bookingId=${encodeURIComponent(bookingKey)}&format=pdf`
+    : `${base}/?print=${encodeURIComponent(quotationId)}&page=both&download=pdf`;
   const printUrl = `${base}/?print=${encodeURIComponent(quotationId)}&page=both`;
-  const apiUrl = bookingId
-    ? `${base}/api/booking-quotations/${encodeURIComponent(bookingId)}`
+  const apiUrl = bookingKey
+    ? `${base}/api/booking-quotations/${encodeURIComponent(bookingKey)}`
     : `${base}/api/quotations/${encodeURIComponent(quotationId)}`;
-  return { documentUrl, viewUrl, printUrl, apiUrl };
+  const fileName = buildPdfFileNameServer(quoteNumber, issueDate, quotationId);
+  return { documentUrl, quotationUrl, fileUrl, pdfUrl, fileName, viewUrl, printUrl, apiUrl };
 }
 
 function setReadOnlyCors(res: express.Response) {
@@ -194,40 +227,63 @@ async function startServer() {
       if (!isSafeId(bookingIdParam)) {
         return res.status(400).json({ success: false, error: 'Invalid bookingId' });
       }
-      const entry = store.byBookingId[bookingIdParam];
+      const mappedBookingId = store.confirmationIndex[bookingIdParam] || bookingIdParam;
+      const entry = store.byBookingId[mappedBookingId] || store.byBookingId[bookingIdParam];
       if (entry) {
+        const quotationData = entry.record?.quotationData || entry.quotation || null;
         return res.json({
           success: true,
           found: true,
           ...entry.record,
           record: entry.record,
-          quotation: entry.quotation,
+          quotationData,
+          quotation: entry.quotation || quotationData,
         });
       }
       const fsRecord = await fetchFirestoreDocument('bookingQuotations', bookingIdParam);
       if (fsRecord) {
         const fsQuote = fsRecord.quotationId ? await fetchFirestoreDocument('quotations', fsRecord.quotationId) : null;
+        const quotationData = fsRecord.quotationData || fsQuote || null;
         return res.json({
           success: true,
           found: true,
           ...fsRecord,
-          record: fsRecord,
-          quotation: fsQuote,
+          record: { ...fsRecord, quotationData },
+          quotationData,
+          quotation: fsQuote || quotationData,
         });
       }
       return res.status(404).json({ success: false, found: false, error: 'Not found' });
     }
 
     if (confirmParam) {
-      const mappedBookingId = store.confirmationIndex[confirmParam];
+      if (!isSafeId(confirmParam)) {
+        return res.status(400).json({ success: false, error: 'Invalid confirmationNumber' });
+      }
+      const mappedBookingId = store.confirmationIndex[confirmParam] || confirmParam;
       if (mappedBookingId && store.byBookingId[mappedBookingId]) {
         const entry = store.byBookingId[mappedBookingId];
+        const quotationData = entry.record?.quotationData || entry.quotation || null;
         return res.json({
           success: true,
           found: true,
           ...entry.record,
           record: entry.record,
-          quotation: entry.quotation,
+          quotationData,
+          quotation: entry.quotation || quotationData,
+        });
+      }
+      const fsRecord = await fetchFirestoreDocument('bookingQuotations', confirmParam);
+      if (fsRecord) {
+        const fsQuote = fsRecord.quotationId ? await fetchFirestoreDocument('quotations', fsRecord.quotationId) : null;
+        const quotationData = fsRecord.quotationData || fsQuote || null;
+        return res.json({
+          success: true,
+          found: true,
+          ...fsRecord,
+          record: { ...fsRecord, quotationData },
+          quotationData,
+          quotation: fsQuote || quotationData,
         });
       }
       return res.status(404).json({ success: false, found: false, error: 'Not found' });
@@ -235,7 +291,9 @@ async function startServer() {
 
     let items = Object.values(store.byBookingId).map((e: any) => e.record || e);
     if (quoteNumberParam) {
-      items = items.filter((r: any) => r.quoteNumber === quoteNumberParam);
+      items = items.filter(
+        (r: any) => r.quoteNumber === quoteNumberParam || r.quotationNumber === quoteNumberParam
+      );
     }
     items.sort((a: any, b: any) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
     return res.json({ success: true, count: items.length, items });
@@ -251,14 +309,16 @@ async function startServer() {
 
     const store = readStore();
     const mappedBookingId = store.confirmationIndex[rawId] || rawId;
-    const entry = store.byBookingId[mappedBookingId];
+    const entry = store.byBookingId[mappedBookingId] || store.byBookingId[rawId];
     if (entry) {
+      const quotationData = entry.record?.quotationData || entry.quotation || null;
       return res.json({
         success: true,
         found: true,
         ...entry.record,
         record: entry.record,
-        quotation: entry.quotation,
+        quotationData,
+        quotation: entry.quotation || quotationData,
       });
     }
 
@@ -268,12 +328,14 @@ async function startServer() {
       const fsQuote = fsRecord.quotationId
         ? await fetchFirestoreDocument('quotations', fsRecord.quotationId)
         : null;
+      const quotationData = fsRecord.quotationData || fsQuote || null;
       return res.json({
         success: true,
         found: true,
         ...fsRecord,
-        record: fsRecord,
-        quotation: fsQuote,
+        record: { ...fsRecord, quotationData },
+        quotationData,
+        quotation: fsQuote || quotationData,
       });
     }
 
@@ -344,16 +406,36 @@ async function startServer() {
       }
 
       const quotationId = record?.quotationId || quotation?.id;
-      const bookingId = record?.bookingId || quotation?.bookingId;
+      const rawBookingId = typeof (record?.bookingId ?? quotation?.bookingId) === 'string'
+        ? String(record?.bookingId ?? quotation?.bookingId).trim()
+        : '';
+      const rawConfirmNo = typeof (record?.confirmationNumber ?? quotation?.confirmationNumber) === 'string'
+        ? String(record?.confirmationNumber ?? quotation?.confirmationNumber).trim()
+        : '';
+      const effectiveBookingId = rawBookingId || rawConfirmNo || '';
 
       if (!isSafeId(quotationId)) {
         return res.status(400).json({ success: false, error: 'Invalid or missing quotationId' });
       }
-      if (bookingId !== undefined && bookingId !== '' && !isSafeId(bookingId)) {
+      if (effectiveBookingId && !isSafeId(effectiveBookingId)) {
         return res.status(400).json({ success: false, error: 'Invalid bookingId format' });
       }
+      if (rawConfirmNo && !isSafeId(rawConfirmNo)) {
+        return res.status(400).json({ success: false, error: 'Invalid confirmationNumber format' });
+      }
 
-      const links = buildLinksForRecord(req, quotationId, bookingId || undefined);
+      const resolvedQuoteNumber =
+        record?.quotationNumber || record?.quoteNumber || quotation?.quoteNumber || '';
+      const resolvedIssueDate =
+        record?.issueDate || quotation?.issueDate || new Date().toISOString().split('T')[0];
+
+      const links = buildLinksForRecord(
+        req,
+        quotationId,
+        effectiveBookingId || undefined,
+        resolvedQuoteNumber,
+        resolvedIssueDate
+      );
       const totalAmount =
         typeof record?.totalAmount === 'number'
           ? record.totalAmount
@@ -362,15 +444,37 @@ async function startServer() {
           : 0;
 
       const nowIso = new Date().toISOString();
+      const issuedAt = record?.issuedAt || quotation?.issuedAt || quotation?.updatedAt || quotation?.createdAt || nowIso;
 
-      if (bookingId) {
+      const normalizedQuotation = quotation
+        ? {
+            ...quotation,
+            bookingId: rawBookingId || quotation.bookingId || effectiveBookingId || undefined,
+            confirmationNumber: rawConfirmNo || quotation.confirmationNumber || undefined,
+            documentUrl: quotation.documentUrl || links.documentUrl,
+            quotationUrl: quotation.quotationUrl || links.quotationUrl,
+            fileUrl: quotation.fileUrl || links.fileUrl,
+            pdfUrl: quotation.pdfUrl || links.pdfUrl,
+            fileName: quotation.fileName || links.fileName,
+            viewUrl: quotation.viewUrl || links.viewUrl,
+            printUrl: quotation.printUrl || links.printUrl,
+            issuedAt,
+            totalAmount,
+            updatedAt: nowIso,
+          }
+        : null;
+
+      if (effectiveBookingId) {
+        const quotationData = record?.quotationData || normalizedQuotation || undefined;
         record = {
-          bookingId,
-          confirmationNumber: record?.confirmationNumber || quotation?.confirmationNumber,
+          bookingId: effectiveBookingId,
+          confirmationNumber: rawConfirmNo || undefined,
           quotationId,
-          quoteNumber: record?.quoteNumber || quotation?.quoteNumber || '',
+          quoteNumber: resolvedQuoteNumber,
+          quotationNumber: resolvedQuoteNumber,
           status: record?.status || quotation?.status || 'DRAFT',
-          issueDate: record?.issueDate || quotation?.issueDate || nowIso.split('T')[0],
+          issueDate: resolvedIssueDate,
+          issuedAt,
           eventDate: record?.eventDate || quotation?.eventDate || quotation?.usageDate || '',
           eventTime: record?.eventTime || quotation?.eventTime || '',
           jobTitle: record?.jobTitle || quotation?.jobTitle || '',
@@ -384,9 +488,14 @@ async function startServer() {
           currency: 'THB',
           preparedBy: record?.preparedBy || quotation?.signatures?.preparedBy?.name || '',
           documentUrl: record?.documentUrl || links.documentUrl,
+          quotationUrl: record?.quotationUrl || links.quotationUrl,
+          fileUrl: record?.fileUrl || links.fileUrl,
+          pdfUrl: record?.pdfUrl || links.pdfUrl,
+          fileName: record?.fileName || links.fileName,
           viewUrl: record?.viewUrl || links.viewUrl,
           printUrl: record?.printUrl || links.printUrl,
           apiUrl: record?.apiUrl || links.apiUrl,
+          quotationData,
           summary: record?.summary || {
             itemCount: Array.isArray(quotation?.items) ? quotation.items.length : 0,
             items: Array.isArray(quotation?.items)
@@ -409,24 +518,20 @@ async function startServer() {
       }
 
       const store = readStore();
-      if (quotation) {
-        store.byQuotationId[quotationId] = {
-          ...quotation,
-          documentUrl: quotation.documentUrl || links.documentUrl,
-          viewUrl: quotation.viewUrl || links.viewUrl,
-          printUrl: quotation.printUrl || links.printUrl,
-          totalAmount,
-          updatedAt: nowIso,
-        };
+      if (normalizedQuotation) {
+        store.byQuotationId[quotationId] = normalizedQuotation;
       }
 
-      if (bookingId && record) {
-        store.byBookingId[bookingId] = {
+      if (effectiveBookingId && record) {
+        store.byBookingId[effectiveBookingId] = {
           record,
-          quotation: store.byQuotationId[quotationId] || quotation || null,
+          quotation: store.byQuotationId[quotationId] || normalizedQuotation || record.quotationData || null,
         };
-        if (record.confirmationNumber && isSafeId(record.confirmationNumber)) {
-          store.confirmationIndex[record.confirmationNumber] = bookingId;
+        if (rawConfirmNo) {
+          store.confirmationIndex[rawConfirmNo] = effectiveBookingId;
+        }
+        if (rawBookingId && rawBookingId !== effectiveBookingId) {
+          store.confirmationIndex[rawBookingId] = effectiveBookingId;
         }
       }
 
@@ -434,8 +539,15 @@ async function startServer() {
 
       return res.json({
         success: true,
+        ...(record || { quotationId }),
         record,
+        quotationData: record?.quotationData || store.byQuotationId[quotationId] || null,
         documentUrl: record?.documentUrl || links.documentUrl,
+        quotationUrl: record?.quotationUrl || links.quotationUrl,
+        fileUrl: record?.fileUrl || links.fileUrl,
+        pdfUrl: record?.pdfUrl || links.pdfUrl,
+        fileName: record?.fileName || links.fileName,
+        issuedAt: record?.issuedAt || issuedAt,
         viewUrl: record?.viewUrl || links.viewUrl,
         printUrl: record?.printUrl || links.printUrl,
         apiUrl: record?.apiUrl || links.apiUrl,
@@ -454,10 +566,17 @@ async function startServer() {
     }
     try {
       const store = readStore();
-      const existing = store.byBookingId[bookingId];
+      const targetKey = store.confirmationIndex[bookingId] || bookingId;
+      const existing = store.byBookingId[targetKey];
       if (existing?.record?.confirmationNumber) {
         delete store.confirmationIndex[existing.record.confirmationNumber];
       }
+      for (const [ck, mapped] of Object.entries(store.confirmationIndex)) {
+        if (mapped === targetKey || ck === bookingId) {
+          delete store.confirmationIndex[ck];
+        }
+      }
+      delete store.byBookingId[targetKey];
       delete store.byBookingId[bookingId];
       writeStore(store);
       return res.json({ success: true });
@@ -474,10 +593,19 @@ async function startServer() {
     try {
       const store = readStore();
       const existing = store.byQuotationId[id];
-      if (existing?.bookingId && store.byBookingId[existing.bookingId]?.record?.quotationId === id) {
-        const confirmNo = store.byBookingId[existing.bookingId]?.record?.confirmationNumber;
+      const bookingKey = existing?.bookingId || existing?.confirmationNumber;
+      if (bookingKey && store.byBookingId[bookingKey]?.record?.quotationId === id) {
+        const confirmNo = store.byBookingId[bookingKey]?.record?.confirmationNumber;
         if (confirmNo) delete store.confirmationIndex[confirmNo];
-        delete store.byBookingId[existing.bookingId];
+        delete store.byBookingId[bookingKey];
+      }
+      for (const [bKey, entry] of Object.entries(store.byBookingId)) {
+        if (entry?.record?.quotationId === id || entry?.quotation?.id === id) {
+          delete store.byBookingId[bKey];
+          for (const [ck, mapped] of Object.entries(store.confirmationIndex)) {
+            if (mapped === bKey) delete store.confirmationIndex[ck];
+          }
+        }
       }
       delete store.byQuotationId[id];
       writeStore(store);

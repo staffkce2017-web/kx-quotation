@@ -390,6 +390,11 @@ export interface Quotation {
   documentUrl?: string;
   viewUrl?: string;
   printUrl?: string;
+  quotationUrl?: string;
+  fileUrl?: string;
+  pdfUrl?: string;
+  fileName?: string;
+  issuedAt?: string;
   totalAmount?: number;
 
   // Timestamps
@@ -402,8 +407,10 @@ export interface BookingQuotationRecord {
   confirmationNumber?: string;
   quotationId: string;
   quoteNumber: string;
+  quotationNumber: string;
   status: QuotationStatus;
   issueDate: string;
+  issuedAt: string;
   eventDate?: string;
   eventTime?: string;
   jobTitle: string;
@@ -417,9 +424,14 @@ export interface BookingQuotationRecord {
   currency: 'THB';
   preparedBy?: string;
   documentUrl: string;
+  quotationUrl: string;
+  fileUrl: string;
+  pdfUrl: string;
+  fileName: string;
   viewUrl: string;
   printUrl: string;
   apiUrl: string;
+  quotationData?: Quotation;
   summary: {
     itemCount: number;
     items: {
