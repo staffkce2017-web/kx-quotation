@@ -151,19 +151,39 @@ function getRequestBaseUrl(req: express.Request): string {
 
 function buildPdfFileNameServer(quoteNumber?: string, issueDate?: string, fallbackId?: string): string {
   const numStr = String(quoteNumber || '').trim();
-  const match = numStr.match(/(?:KX)?[\s-]*(\d+)\/(\d+)/i);
+  const parts = numStr.split(/[/-]/).filter(Boolean);
   let seq = '001';
-  if (match) {
-    seq = match[1].padStart(3, '0');
+  if (parts.length >= 4 && /^\d{4}$/.test(parts[1]) && parseInt(parts[1], 10) >= 2000) {
+    seq = parts[3].padStart(3, '0');
+  } else if (parts.length >= 4 && /^\d+$/.test(parts[1])) {
+    seq = parts[1].padStart(3, '0');
   } else {
-    const digits = numStr.replace(/\D/g, '');
-    if (digits) seq = digits.slice(-3).padStart(3, '0');
+    const candidate = parts.find((p) => /^\d{3,5}$/.test(p));
+    if (candidate) {
+      seq = candidate.padStart(3, '0');
+    } else {
+      const digits = numStr.replace(/\D/g, '');
+      if (digits) seq = digits.slice(-3).padStart(3, '0');
+    }
   }
-  const d = issueDate ? new Date(issueDate) : new Date();
-  const validDate = isNaN(d.getTime()) ? new Date() : d;
-  const dd = String(validDate.getDate()).padStart(2, '0');
-  const mm = String(validDate.getMonth() + 1).padStart(2, '0');
-  const yyyy = validDate.getFullYear();
+
+  let dd: string;
+  let mm: string;
+  let yyyy: number;
+  const ymd = issueDate?.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (ymd) {
+    yyyy = parseInt(ymd[1], 10);
+    if (yyyy > 2400) yyyy -= 543;
+    mm = ymd[2];
+    dd = ymd[3];
+  } else {
+    const d = issueDate ? new Date(issueDate) : new Date();
+    const validDate = isNaN(d.getTime()) ? new Date() : d;
+    dd = String(validDate.getDate()).padStart(2, '0');
+    mm = String(validDate.getMonth() + 1).padStart(2, '0');
+    yyyy = validDate.getFullYear();
+  }
+
   if (!numStr && fallbackId) {
     return `${fallbackId.replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`;
   }
@@ -222,9 +242,33 @@ async function startServer() {
   });
 
   // Read-only CORS preflight for line-oa-kx / external lookup routes
-  app.options(['/api/booking-quotations', '/api/booking-quotations/*', '/api/quotations/*'], (_req, res) => {
+  app.options(['/api/booking-quotations', '/api/booking-quotations/*', '/api/quotations', '/api/quotations/*'], (_req, res) => {
     setReadOnlyCors(res);
     return res.status(204).end();
+  });
+
+  // List all saved quotations from runtime store
+  app.get('/api/quotations', (_req, res) => {
+    setReadOnlyCors(res);
+    const store = readStore();
+    const map = new Map<string, any>();
+    for (const [id, q] of Object.entries(store.byQuotationId)) {
+      if (q && typeof q === 'object') {
+        map.set(id, q);
+      }
+    }
+    for (const entry of Object.values(store.byBookingId)) {
+      const q = entry?.quotation || entry?.record?.quotationData;
+      if (q?.id && !map.has(q.id)) {
+        map.set(q.id, q);
+      }
+    }
+    const items = Array.from(map.values()).sort((a: any, b: any) =>
+      String(b?.updatedAt || b?.createdAt || '').localeCompare(
+        String(a?.updatedAt || a?.createdAt || '')
+      )
+    );
+    return res.json({ success: true, count: items.length, items });
   });
 
   // List or filter booking-linked quotations
@@ -436,8 +480,9 @@ async function startServer() {
         return res.status(400).json({ success: false, error: 'Invalid confirmationNumber format' });
       }
 
-      const resolvedQuoteNumber =
-        record?.quotationNumber || record?.quoteNumber || quotation?.quoteNumber || '';
+      const resolvedQuoteNumber = String(
+        quotation?.quoteNumber || record?.quotationNumber || record?.quoteNumber || ''
+      ).trim();
       const resolvedIssueDate =
         record?.issueDate || quotation?.issueDate || new Date().toISOString().split('T')[0];
 
@@ -461,13 +506,14 @@ async function startServer() {
       const normalizedQuotation = quotation
         ? {
             ...quotation,
+            quoteNumber: resolvedQuoteNumber || quotation.quoteNumber || '',
             bookingId: rawBookingId || quotation.bookingId || effectiveBookingId || undefined,
             confirmationNumber: rawConfirmNo || quotation.confirmationNumber || undefined,
             documentUrl: quotation.documentUrl || links.documentUrl,
             quotationUrl: quotation.quotationUrl || links.quotationUrl,
             fileUrl: quotation.fileUrl || links.fileUrl,
             pdfUrl: quotation.pdfUrl || links.pdfUrl,
-            fileName: quotation.fileName || links.fileName,
+            fileName: links.fileName || quotation.fileName,
             viewUrl: quotation.viewUrl || links.viewUrl,
             printUrl: quotation.printUrl || links.printUrl,
             issuedAt,

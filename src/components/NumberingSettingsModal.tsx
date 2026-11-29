@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   NumberingSettings,
   NumberingFormat,
@@ -7,10 +7,10 @@ import {
   saveNumberingSettings,
   getNextQuotationNumber,
   getUpcomingNumbersPreview,
-  formatQuotationNumber,
+  collectKnownQuotations,
 } from '../utils/numberGenerator';
 import { Quotation } from '../types';
-import { X, Hash, Sparkles, Check, RotateCcw, AlertCircle, Calendar } from 'lucide-react';
+import { X, Hash, Sparkles, Check, RotateCcw } from 'lucide-react';
 
 interface NumberingSettingsModalProps {
   isOpen: boolean;
@@ -28,10 +28,19 @@ export const NumberingSettingsModal: React.FC<NumberingSettingsModalProps> = ({
   const [settings, setSettings] = useState<NumberingSettings>(loadNumberingSettings());
   const [savedSuccess, setSavedSuccess] = useState(false);
 
+  useEffect(() => {
+    if (isOpen) {
+      setSettings(loadNumberingSettings());
+      setSavedSuccess(false);
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
-  const nextNumber = getNextQuotationNumber(quotations, new Date().toISOString().split('T')[0], settings);
-  const previews = getUpcomingNumbersPreview(5, quotations, new Date().toISOString().split('T')[0], settings);
+  const today = new Date().toISOString().split('T')[0];
+  const knownQuotations = collectKnownQuotations(quotations);
+  const nextNumber = getNextQuotationNumber(knownQuotations, today, settings);
+  const previews = getUpcomingNumbersPreview(5, knownQuotations, today, settings);
 
   const handleSave = () => {
     saveNumberingSettings(settings);

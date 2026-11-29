@@ -30,7 +30,7 @@ import { PDFPageSelection, generateAndDownloadPDF } from '../utils/pdfExport';
 import { QRCodeCanvas } from './QRCodeCanvas';
 import { generatePromptPayPayload } from '../utils/promptpay';
 import { formatCurrency } from '../utils/thaiBahtText';
-import { buildQuotationLinks } from '../utils/bookingParams';
+import { buildQuotationLinks, appendQuotationInfoToCallbackUrl } from '../utils/bookingParams';
 
 
 interface DocumentViewerModalProps {
@@ -166,6 +166,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
         selection: pdfSelection,
         quoteNumber: docQuotation.quoteNumber,
         customerName: docQuotation.customer.name,
+        issueDate: docQuotation.issueDate,
       });
       setIsGeneratingPdf(false);
       setIsPdfModalOpen(false);
@@ -240,7 +241,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <span className="font-mono font-bold text-sm text-amber-300">
-                {quotation.quoteNumber}
+                {docQuotation.quoteNumber}
               </span>
               {(docQuotation.bookingId || docQuotation.confirmationNumber) && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-mono text-[10px]">
@@ -250,7 +251,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
               )}
             </div>
             <div className="text-[11px] text-neutral-400 line-clamp-1">
-              {quotation.jobTitle} • {quotation.customer.name}
+              {docQuotation.jobTitle} • {docQuotation.customer.name}
             </div>
           </div>
         </div>
@@ -285,9 +286,9 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
 
         {/* Actions */}
         <div className="flex items-center gap-2">
-          {quotation.paymentSlip && (
+          {docQuotation.paymentSlip && (
             <button
-              onClick={() => onOpenSlipModal(quotation)}
+              onClick={() => onOpenSlipModal(docQuotation)}
               className="px-3 py-1.5 bg-emerald-800/80 hover:bg-emerald-700 text-emerald-100 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Receipt className="w-3.5 h-3.5" />
@@ -296,12 +297,12 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
           )}
 
           <button
-            onClick={() => onOpenStatusModal(quotation)}
+            onClick={() => onOpenStatusModal(docQuotation)}
             className="px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <span>สถานะ: <strong className="text-white ml-1">{quotation.status}</strong></span>
+            <span>สถานะ: <strong className="text-white ml-1">{docQuotation.status}</strong></span>
             {(() => {
-              const totalAtt = quotation.statusLogs?.reduce((acc, log) => acc + (log.attachments?.length || 0), 0) || 0;
+              const totalAtt = docQuotation.statusLogs?.reduce((acc, log) => acc + (log.attachments?.length || 0), 0) || 0;
               if (totalAtt > 0) {
                 return (
                   <span className="flex items-center gap-0.5 text-[10px] bg-blue-500/20 text-blue-300 px-1.5 py-0.5 rounded font-mono">
@@ -382,7 +383,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
 
           {callbackUrl && (
             <a
-              href={callbackUrl}
+              href={appendQuotationInfoToCallbackUrl(callbackUrl, docQuotation)}
               className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors no-underline"
             >
               <ExternalLink className="w-3.5 h-3.5" />

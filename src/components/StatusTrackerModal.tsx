@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Quotation, QuotationStatus, StatusAttachment } from '../types';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -21,8 +21,8 @@ import {
   FileText,
   Image as ImageIcon,
   FileSpreadsheet,
-  Plus,
-  AlertCircle
+  AlertCircle,
+  Loader2,
 } from 'lucide-react';
 
 interface StatusTrackerModalProps {
@@ -34,8 +34,8 @@ interface StatusTrackerModalProps {
     note: string,
     updatedBy: string,
     attachments?: StatusAttachment[]
-  ) => void;
-  onAddAttachmentToLog?: (logId: string, attachment: StatusAttachment) => void;
+  ) => Promise<void> | void;
+  onAddAttachmentToLog?: (logId: string, attachment: StatusAttachment) => Promise<void> | void;
   onOpenSlipModal: () => void;
 }
 
@@ -127,7 +127,9 @@ export const StatusTrackerModal: React.FC<StatusTrackerModalProps> = ({
   const [selectedStatus, setSelectedStatus] = useState<QuotationStatus>(quotation.status);
   const [note, setNote] = useState('');
   const [updatedBy, setUpdatedBy] = useState(() => userProfile?.displayName || 'พจนา (ฝ่ายขาย)');
-  
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
   // Attachments State for the new status update form
   const [attachments, setAttachments] = useState<StatusAttachment[]>([]);
   const [isAddingLink, setIsAddingLink] = useState(false);
@@ -145,8 +147,22 @@ export const StatusTrackerModal: React.FC<StatusTrackerModalProps> = ({
   // Full-size Preview Image Lightbox
   const [previewImage, setPreviewImage] = useState<{ url: string; name: string } | null>(null);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    setSelectedStatus(quotation.status);
+    setNote('');
+    setAttachments([]);
+    setIsAddingLink(false);
+    setLinkName('');
+    setLinkUrl('');
+    setSubmitError(null);
+    setIsSubmitting(false);
+    setUpdatedBy((prev) => prev.trim() || userProfile?.displayName || 'พจนา (ฝ่ายขาย)');
+  }, [isOpen, quotation.id, quotation.status, userProfile?.displayName]);
+
   if (!isOpen) return null;
 
+  const statusLogsList = Array.isArray(quotation.statusLogs) ? quotation.statusLogs : [];
   const currentStatusIndex = STATUS_DEFINITIONS.findIndex((s) => s.status === quotation.status);
 
   // File Upload Handler for new update form
@@ -257,19 +273,37 @@ export const StatusTrackerModal: React.FC<StatusTrackerModalProps> = ({
     setActiveLogAttachId(null);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    onUpdateStatus(selectedStatus, note, updatedBy, attachments);
-    if (selectedStatus === 'PAID' && !quotation.paymentSlip) {
-      onOpenSlipModal();
+    if (isSubmitting) return;
+
+    const resolvedUpdatedBy = updatedBy.trim() || userProfile?.displayName || 'เจ้าหน้าที่ KX';
+    const currentAttachments = attachments.length > 0 ? [...attachments] : undefined;
+    const shouldPromptSlip = selectedStatus === 'PAID' && !quotation.paymentSlip;
+
+    setSubmitError(null);
+    setIsSubmitting(true);
+
+    try {
+      await Promise.resolve(
+        onUpdateStatus(selectedStatus, note.trim(), resolvedUpdatedBy, currentAttachments)
+      );
+      setAttachments([]);
+      setNote('');
+      onClose();
+      if (shouldPromptSlip) {
+        onOpenSlipModal();
+      }
+    } catch (err) {
+      console.error('Status update submit error:', err);
+      setSubmitError('ไม่สามารถบันทึกการเปลี่ยนแปลงสถานะได้ กรุณาลองใหม่อีกครั้ง');
+    } finally {
+      setIsSubmitting(false);
     }
-    setAttachments([]);
-    setNote('');
-    onClose();
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
       <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full overflow-hidden border border-neutral-200 flex flex-col max-h-[92vh]">
         {/* Modal Header */}
         <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between bg-neutral-50 shrink-0">
@@ -419,8 +453,8 @@ export const StatusTrackerModal: React.FC<StatusTrackerModalProps> = ({
                   type="text"
                   value={updatedBy}
                   onChange={(e) => setUpdatedBy(e.target.value)}
+                  placeholder={userProfile?.displayName || 'เจ้าหน้าที่ KX'}
                   className="w-full px-3 py-1.5 border border-neutral-300 rounded-md bg-white text-xs focus:outline-none focus:ring-1 focus:ring-neutral-800"
-                  required
                 />
               </div>
 
@@ -601,13 +635,30 @@ export const StatusTrackerModal: React.FC<StatusTrackerModalProps> = ({
               )}
             </div>
 
+            {submitError && (
+              <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-700 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>{submitError}</span>
+              </div>
+            )}
+
             <div className="flex justify-end pt-1">
               <button
                 type="submit"
-                className="px-5 py-2 bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                disabled={isSubmitting}
+                className="px-5 py-2 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-60 text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
               >
-                <CheckCircle2 className="w-4 h-4" />
-                บันทึกการเปลี่ยนแปลงสถานะ
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>กำลังบันทึกสถานะ...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>บันทึกการเปลี่ยนแปลงสถานะ</span>
+                  </>
+                )}
               </button>
             </div>
           </form>
@@ -617,7 +668,7 @@ export const StatusTrackerModal: React.FC<StatusTrackerModalProps> = ({
             <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-500 mb-3 flex items-center gap-1.5">
               <MessageSquare className="w-3.5 h-3.5 text-neutral-700" />
               <span>ประวัติการอัพเดทสถานะ (Status History Log)</span>
-              <span className="text-neutral-400 font-normal">({quotation.statusLogs.length} รายการ)</span>
+              <span className="text-neutral-400 font-normal">({statusLogsList.length} รายการ)</span>
             </h4>
 
             {/* Hidden file input for quick log attachment */}
@@ -635,7 +686,7 @@ export const StatusTrackerModal: React.FC<StatusTrackerModalProps> = ({
             />
 
             <div className="space-y-3.5 relative pl-4 border-l-2 border-neutral-200 ml-2">
-              {quotation.statusLogs.slice().reverse().map((log) => {
+              {statusLogsList.slice().reverse().map((log) => {
                 const logDef = STATUS_DEFINITIONS.find((s) => s.status === log.status);
                 const LogIcon = logDef?.icon || Clock;
                 const hasAttachments = log.attachments && log.attachments.length > 0;
@@ -860,7 +911,7 @@ export const StatusTrackerModal: React.FC<StatusTrackerModalProps> = ({
       {/* Lightbox Image Preview Modal */}
       {previewImage && (
         <div
-          className="fixed inset-0 z-60 bg-black/80 flex items-center justify-center p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-[80] bg-black/80 flex items-center justify-center p-4 backdrop-blur-xs"
           onClick={() => setPreviewImage(null)}
         >
           <div

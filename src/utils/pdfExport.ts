@@ -86,8 +86,16 @@ export function buildQuotationPdfFileName(
   const year = validDate.getFullYear();
   const formattedDate = `${day}${month}${year}`;
 
-  const parts = (quoteNumber || '').split(/[/-]/);
-  const quoteNumberPart = parts.find((part) => /^\d{3}$/.test(part)) || parts.pop() || safeQuoteNo;
+  const parts = (quoteNumber || '').trim().split(/[/-]/).filter(Boolean);
+  let quoteNumberPart = safeQuoteNo;
+  if (parts.length >= 4 && /^\d{4}$/.test(parts[1]) && parseInt(parts[1], 10) >= 2000) {
+    quoteNumberPart = parts[3];
+  } else if (parts.length >= 4 && /^\d+$/.test(parts[1])) {
+    quoteNumberPart = parts[1];
+  } else {
+    quoteNumberPart =
+      parts.find((part) => /^\d{3,5}$/.test(part)) || parts[parts.length - 1] || safeQuoteNo;
+  }
 
   let fileName = `KX${formattedDate}-${quoteNumberPart}.pdf`;
   if (selection === 'quotation') {

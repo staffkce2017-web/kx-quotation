@@ -48,12 +48,34 @@ export function saveNumberingSettings(settings: NumberingSettings): void {
   }
 }
 
+function extractGregorianYearAndMonth(dateInput: Date | string): {
+  gregorianYear: number;
+  month: number;
+} {
+  if (typeof dateInput === 'string') {
+    const trimmed = dateInput.trim();
+    const ymdMatch = trimmed.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (ymdMatch) {
+      let year = parseInt(ymdMatch[1], 10);
+      if (year > 2400) year -= 543;
+      const month = Math.min(12, Math.max(1, parseInt(ymdMatch[2], 10)));
+      return { gregorianYear: year, month };
+    }
+  }
+  const d = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
+  const now = new Date();
+  const valid = d instanceof Date && !isNaN(d.getTime()) ? d : now;
+  return {
+    gregorianYear: valid.getFullYear(),
+    month: valid.getMonth() + 1,
+  };
+}
+
 /**
  * แปลงปี ค.ศ. เป็นปี พ.ศ. (Buddhist Era)
  */
 export function getThaiBuddhistYear(dateInput: Date | string): { full: number; short: string } {
-  const d = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
-  const gregorianYear = isNaN(d.getTime()) ? new Date().getFullYear() : d.getFullYear();
+  const { gregorianYear } = extractGregorianYearAndMonth(dateInput);
   const buddhistYear = gregorianYear + 543;
   const shortYear = String(buddhistYear).slice(-2);
   return { full: buddhistYear, short: shortYear };
@@ -63,8 +85,7 @@ export function getThaiBuddhistYear(dateInput: Date | string): { full: number; s
  * ดึงเดือนแบบ 2 หลัก (01-12)
  */
 export function getTwoDigitMonth(dateInput: Date | string): string {
-  const d = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
-  const month = isNaN(d.getTime()) ? new Date().getMonth() + 1 : d.getMonth() + 1;
+  const { month } = extractGregorianYearAndMonth(dateInput);
   return String(month).padStart(2, '0');
 }
 
@@ -99,21 +120,46 @@ export function formatQuotationNumber(
   }
 }
 
+export interface ParsedQuotationNumber {
+  prefix: string;
+  sequence: number;
+  month?: string;
+  year?: string;
+  raw: string;
+}
+
 /**
  * แยกส่วนประกอบของเลขที่ใบเสนอราคา
  */
-export function parseQuotationNumber(quoteNumber: string) {
+export function parseQuotationNumber(quoteNumber: string): ParsedQuotationNumber | null {
   if (!quoteNumber) return null;
   const clean = quoteNumber.trim();
 
-  // Pattern 1: KX/003/09/69
+  // Pattern 1 & 3: Slash formats
+  // - KX/001/11/69 or KX/001/11/2569 (PREFIX/SEQ/MM/YY)
+  // - KX/2569/11/001 (PREFIX/YYYY/MM/SEQ when segment 2 is 4-digit year >= 2000)
   const slashMatch = clean.match(/^([A-Za-z0-9_-]+)\/(\d+)\/(\d{1,2})\/(\d{2,4})$/);
   if (slashMatch) {
+    const seg2 = slashMatch[2];
+    const seg3 = slashMatch[3].padStart(2, '0');
+    const seg4 = slashMatch[4];
+    const seg2Num = parseInt(seg2, 10);
+
+    if (seg2.length === 4 && seg2Num >= 2000 && seg4.length <= 5) {
+      return {
+        prefix: slashMatch[1].toUpperCase(),
+        year: seg2,
+        month: seg3,
+        sequence: parseInt(seg4, 10),
+        raw: clean,
+      };
+    }
+
     return {
-      prefix: slashMatch[1],
-      sequence: parseInt(slashMatch[2], 10),
-      month: slashMatch[3].padStart(2, '0'),
-      year: slashMatch[4],
+      prefix: slashMatch[1].toUpperCase(),
+      sequence: seg2Num,
+      month: seg3,
+      year: seg4,
       raw: clean,
     };
   }
@@ -122,7 +168,7 @@ export function parseQuotationNumber(quoteNumber: string) {
   const dashMatch = clean.match(/^([A-Za-z0-9]+)-(\d{2,4})(\d{2})-(\d+)$/);
   if (dashMatch) {
     return {
-      prefix: dashMatch[1],
+      prefix: dashMatch[1].toUpperCase(),
       year: dashMatch[2],
       month: dashMatch[3],
       sequence: parseInt(dashMatch[4], 10),
@@ -130,17 +176,96 @@ export function parseQuotationNumber(quoteNumber: string) {
     };
   }
 
-  // Generic fallback: ดึงตัวเลขแรกหรือตัวเลขสุดท้าย
-  const numbers = clean.match(/\d+/g);
-  if (numbers && numbers.length > 0) {
+  // Pattern 4: Simple running KX-001 or KX/001
+  const simpleMatch = clean.match(/^([A-Za-z0-9]+)[\/\-_](\d+)$/);
+  if (simpleMatch) {
     return {
-      prefix: clean.split(/[\/\-_]/)[0] || 'KX',
-      sequence: parseInt(numbers[0], 10),
+      prefix: simpleMatch[1].toUpperCase(),
+      sequence: parseInt(simpleMatch[2], 10),
       raw: clean,
     };
   }
 
   return null;
+}
+
+/**
+ * รวมรายการใบเสนอราคาทั้งหมดที่รู้จักทั้งจาก state และ localStorage caches
+ * เพื่อป้องกันการรันเลขซ้ำหรือข้ามเลขระหว่างแท็บ/ก่อน Firestore โหลดเสร็จ
+ */
+export function collectKnownQuotations(existingQuotations: Quotation[] = []): Quotation[] {
+  const byId = new Map<string, Quotation>();
+  const seenNumbers = new Set<string>();
+
+  const addItem = (q: Quotation) => {
+    if (!q || typeof q !== 'object') return;
+    const qNo = (q.quoteNumber || '').trim();
+    if (q.id && byId.has(q.id)) return;
+    if (q.id) {
+      byId.set(q.id, q);
+      if (qNo) seenNumbers.add(qNo.toLowerCase());
+      return;
+    }
+    if (qNo && !seenNumbers.has(qNo.toLowerCase())) {
+      seenNumbers.add(qNo.toLowerCase());
+      byId.set(`num:${qNo.toLowerCase()}`, q);
+    }
+  };
+
+  for (const q of existingQuotations) {
+    addItem(q);
+  }
+
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      const rawCache = window.localStorage.getItem('kx_quotations_fallback_cache_v1');
+      if (rawCache) {
+        const parsed = JSON.parse(rawCache);
+        if (Array.isArray(parsed)) {
+          for (const q of parsed) {
+            if (q && q.id && q.quoteNumber) addItem(q as Quotation);
+          }
+        }
+      }
+    } catch {
+      // ignore localStorage read errors
+    }
+
+    try {
+      const rawBookingMap = window.localStorage.getItem('kx_booking_quotations_v1');
+      if (rawBookingMap) {
+        const parsedMap = JSON.parse(rawBookingMap) as Record<string, any>;
+        for (const entry of Object.values(parsedMap)) {
+          if (entry?.quotationData?.quoteNumber) {
+            addItem(entry.quotationData as Quotation);
+          } else if (entry?.quotationId && (entry?.quoteNumber || entry?.quotationNumber)) {
+            addItem({
+              id: entry.quotationId,
+              quoteNumber: entry.quotationNumber || entry.quoteNumber,
+              issueDate: entry.issueDate || new Date().toISOString().split('T')[0],
+              jobTitle: entry.jobTitle || '',
+              customer: {
+                name: entry.customerName || '',
+                taxId: entry.customerTaxId || '',
+                address: '',
+              },
+              items: [],
+              paymentDueDate: '',
+              cancellationNoticeDate: '',
+              status: entry.status || 'DRAFT',
+              statusLogs: [],
+              createdAt: entry.createdAt || '',
+              updatedAt: entry.updatedAt || '',
+            } as Quotation);
+          }
+        }
+      }
+    } catch {
+      // ignore localStorage read errors
+    }
+  }
+
+  return Array.from(byId.values());
 }
 
 /**
@@ -154,13 +279,20 @@ export function getNextQuotationNumber(
   const { short: targetYearShort } = getThaiBuddhistYear(targetDate);
   const targetMonth = getTwoDigitMonth(targetDate);
   const prefix = settings.prefix.trim().toUpperCase() || 'KX';
+  const allKnown = collectKnownQuotations(existingQuotations);
+  const usedNumbers = new Set(
+    allKnown
+      .map((q) => (q.quoteNumber || '').trim().toLowerCase())
+      .filter(Boolean)
+  );
 
   let highestSeq = 0;
 
-  for (const quote of existingQuotations) {
+  for (const quote of allKnown) {
     if (!quote.quoteNumber) continue;
     const parsed = parseQuotationNumber(quote.quoteNumber);
     if (!parsed) continue;
+    if (parsed.prefix !== prefix) continue;
 
     // ตรวจสอบเงื่อนไขตาม resetFrequency
     if (settings.resetFrequency === 'monthly') {
@@ -172,8 +304,7 @@ export function getNextQuotationNumber(
             highestSeq = parsed.sequence;
           }
         }
-      } else {
-        // ถ้าไม่มีข้อมูลเดือน ให้ดูตาม sequence
+      } else if (settings.format === 'SIMPLE_RUNNING') {
         if (parsed.sequence > highestSeq) highestSeq = parsed.sequence;
       }
     } else if (settings.resetFrequency === 'yearly') {
@@ -185,7 +316,7 @@ export function getNextQuotationNumber(
             highestSeq = parsed.sequence;
           }
         }
-      } else {
+      } else if (settings.format === 'SIMPLE_RUNNING') {
         if (parsed.sequence > highestSeq) highestSeq = parsed.sequence;
       }
     } else {
@@ -196,8 +327,13 @@ export function getNextQuotationNumber(
     }
   }
 
-  const nextSeq = highestSeq >= settings.startSequence ? highestSeq + 1 : settings.startSequence;
-  return formatQuotationNumber(nextSeq, targetDate, settings);
+  let nextSeq = highestSeq >= settings.startSequence ? highestSeq + 1 : settings.startSequence;
+  let candidate = formatQuotationNumber(nextSeq, targetDate, settings);
+  while (usedNumbers.has(candidate.trim().toLowerCase())) {
+    nextSeq += 1;
+    candidate = formatQuotationNumber(nextSeq, targetDate, settings);
+  }
+  return candidate;
 }
 
 /**
@@ -211,8 +347,9 @@ export function checkQuoteNumberAvailability(
   const trimmed = quoteNumber.trim().toLowerCase();
   if (!trimmed) return { isDuplicate: false };
 
-  const found = existingQuotations.find(
-    (q) => q.quoteNumber.trim().toLowerCase() === trimmed && q.id !== currentQuoteId
+  const allKnown = collectKnownQuotations(existingQuotations);
+  const found = allKnown.find(
+    (q) => (q.quoteNumber || '').trim().toLowerCase() === trimmed && q.id !== currentQuoteId
   );
 
   return {

@@ -17,6 +17,7 @@ import { buildQuotationPdfFileName } from './pdfExport';
 export interface BookingPrefillParams {
   bookingId?: string;
   confirmationNumber?: string;
+  quoteNumber?: string;
   customerName?: string;
   contactPerson?: string;
   taxId?: string;
@@ -211,6 +212,20 @@ export function parseBookingParamsFromSearch(search: string): BookingPrefillPara
       ['confirmationNumber', 'confirmation_number', 'confirmNo', 'bookingNo', 'bookingNumber'],
       128
     ),
+    quoteNumber: getFirst(
+      [
+        'quoteNumber',
+        'quotationNumber',
+        'quote_number',
+        'quotation_number',
+        'quotationNo',
+        'quoteNo',
+        'docNo',
+        'documentNo',
+        'documentNumber',
+      ],
+      128
+    ),
     customerName: getFirst(['customerName', 'customer_name', 'companyName', 'organization', 'customer'], 300),
     contactPerson: getFirst(['contactPerson', 'contact_person', 'contactName', 'bookerName'], 200),
     taxId: getFirst(['taxId', 'tax_id', 'taxNo'], 64),
@@ -242,6 +257,7 @@ export function hasBookingPrefillParams(params: BookingPrefillParams): boolean {
   return Boolean(
     params.bookingId ||
       params.confirmationNumber ||
+      params.quoteNumber ||
       params.customerName ||
       params.taxId ||
       params.address ||
@@ -419,6 +435,9 @@ export function mergeBookingRecordIntoPrefill(
     bookingId: params.bookingId || q?.bookingId || record?.bookingId,
     confirmationNumber:
       params.confirmationNumber || q?.confirmationNumber || record?.confirmationNumber,
+    quoteNumber:
+      params.quoteNumber ||
+      (!existingQuote ? record?.quotationNumber || record?.quoteNumber : undefined),
     customerName: params.customerName || q?.customer?.name || record?.customerName,
     contactPerson: params.contactPerson || q?.customer?.contactPerson,
     taxId: params.taxId || q?.customer?.taxId || record?.customerTaxId,
@@ -656,7 +675,7 @@ export function buildBookingPrefillQuotation(
 
   return {
     id: '', // Empty id signals QuotationEditor to treat this as a NEW quotation
-    quoteNumber: '', // Empty so QuotationEditor auto-runs next available number
+    quoteNumber: params.quoteNumber?.trim() || '', // Preserve explicit/real quoteNumber if provided, otherwise auto-run
     issueDate: today,
     jobTitle: resolvedJobTitle,
     eventDate,
@@ -1025,5 +1044,42 @@ export function notifyBookingQuotationSaved(record: BookingQuotationRecord): voi
     }
   } catch {
     // ignore cross-origin parent errors
+  }
+}
+
+/**
+ * Append real quotationNumber, quotationId, bookingId, confirmationNumber, status, and documentUrl
+ * onto callbackUrl so returning to LINE OA KX carries the exact quotation number.
+ */
+export function appendQuotationInfoToCallbackUrl(
+  callbackUrl: string,
+  quotation: Quotation
+): string {
+  try {
+    const url = new URL(callbackUrl);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return callbackUrl;
+    const realNumber = (quotation.quoteNumber || '').trim();
+    if (realNumber) {
+      url.searchParams.set('quotationNumber', realNumber);
+      url.searchParams.set('quoteNumber', realNumber);
+    }
+    if (quotation.id) {
+      url.searchParams.set('quotationId', quotation.id);
+    }
+    if (quotation.bookingId) {
+      url.searchParams.set('bookingId', quotation.bookingId);
+    }
+    if (quotation.confirmationNumber) {
+      url.searchParams.set('confirmationNumber', quotation.confirmationNumber);
+    }
+    if (quotation.status) {
+      url.searchParams.set('status', quotation.status);
+    }
+    if (quotation.documentUrl) {
+      url.searchParams.set('documentUrl', quotation.documentUrl);
+    }
+    return url.toString();
+  } catch {
+    return callbackUrl;
   }
 }

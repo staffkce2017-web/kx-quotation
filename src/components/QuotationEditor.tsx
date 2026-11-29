@@ -532,16 +532,18 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
   const defaultDate = new Date().toISOString().split('T')[0];
 
+  const hasPresetQuoteNumber = Boolean(initialQuotation?.quoteNumber?.trim());
+
   // Auto-run number states
-  const [autoRunOnDateChange, setAutoRunOnDateChange] = useState(!isEditing);
+  const [autoRunOnDateChange, setAutoRunOnDateChange] = useState(!isEditing && !hasPresetQuoteNumber);
   const [isNumberSettingsOpen, setIsNumberSettingsOpen] = useState(false);
-  const [hasManuallyEditedQuoteNumber, setHasManuallyEditedQuoteNumber] = useState(false);
+  const [hasManuallyEditedQuoteNumber, setHasManuallyEditedQuoteNumber] = useState(hasPresetQuoteNumber);
   const [formValidationError, setFormValidationError] = useState<string | null>(null);
   const [pendingDuplicateConfirm, setPendingDuplicateConfirm] = useState<boolean>(false);
 
   // Form State
   const [quoteNumber, setQuoteNumber] = useState(() => {
-    if (initialQuotation?.quoteNumber) return initialQuotation.quoteNumber;
+    if (initialQuotation?.quoteNumber?.trim()) return initialQuotation.quoteNumber.trim();
     return getNextQuotationNumber(quotations, defaultDate);
   });
   const [issueDate, setIssueDate] = useState(initialQuotation?.issueDate || defaultDate);
@@ -549,12 +551,12 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
   const prevJobTitleRef = useRef(initialQuotation?.jobTitle || '');
   const [eventTime, setEventTime] = useState(initialQuotation?.eventTime || '');
 
-  // Keep running number updated as Firestore quotations finish loading (only for new quotations)
+  // Keep running number updated as Firestore quotations finish loading (only for new quotations without a preset/manual number)
   useEffect(() => {
-    if (!isEditing && !hasManuallyEditedQuoteNumber && !initialQuotation?.quoteNumber) {
+    if (!isEditing && !hasManuallyEditedQuoteNumber && !hasPresetQuoteNumber) {
       setQuoteNumber(getNextQuotationNumber(quotations, issueDate || defaultDate));
     }
-  }, [quotations, isEditing, hasManuallyEditedQuoteNumber, initialQuotation?.quoteNumber, issueDate, defaultDate]);
+  }, [quotations, isEditing, hasManuallyEditedQuoteNumber, hasPresetQuoteNumber, issueDate, defaultDate]);
 
   // Customer & Event Form State (Unified formData state for direct two-way binding)
   const [formData, setFormData] = useState({
@@ -2432,7 +2434,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
   // Construct current preview quotation object
   const currentQuotation: Quotation = {
     id: initialQuotation?.id || `quote-${Date.now()}`,
-    quoteNumber,
+    quoteNumber: quoteNumber.trim(),
     issueDate,
     jobTitle,
     eventDate: formData.eventDate || eventDate || '',
@@ -2698,11 +2700,14 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
   const handleAutoGenerateNumber = (customDate?: string) => {
     const next = getNextQuotationNumber(quotations, customDate || issueDate);
     setQuoteNumber(next);
+    setHasManuallyEditedQuoteNumber(false);
+    setPendingDuplicateConfirm(false);
+    setFormValidationError(null);
   };
 
   const handleIssueDateChange = (newDate: string) => {
     setIssueDate(newDate);
-    if (autoRunOnDateChange && !isEditing) {
+    if (autoRunOnDateChange && !isEditing && !hasManuallyEditedQuoteNumber) {
       const next = getNextQuotationNumber(quotations, newDate);
       setQuoteNumber(next);
     }
@@ -2715,19 +2720,30 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     : undefined;
 
   const commitSaveQuotation = () => {
+    const cleanQuoteNumber = quoteNumber.trim();
+    const quotationToSave: Quotation = {
+      ...currentQuotation,
+      quoteNumber: cleanQuoteNumber,
+    };
+    setQuoteNumber(cleanQuoteNumber);
     setFormValidationError(null);
     setPendingDuplicateConfirm(false);
     // Save to customer preference & item pricing memory
     try {
-      saveCustomerQuotationMemory(currentQuotation);
+      saveCustomerQuotationMemory(quotationToSave);
     } catch (err) {
       console.warn('Memory save error:', err);
     }
-    onSave(currentQuotation);
+    onSave(quotationToSave);
   };
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!quoteNumber.trim()) {
+      setFormValidationError('กรุณาระบุเลขที่ใบเสนอราคา (หรือกดปุ่ม "รันเลขอัตโนมัติ")');
+      setCollapsedSections((prev) => ({ ...prev, metaInfo: false }));
+      return;
+    }
     if (!customerName.trim()) {
       setFormValidationError('กรุณากรอกชื่อลูกค้าหรือชื่อบริษัทก่อนบันทึกใบเสนอราคา');
       setCollapsedSections((prev) => ({ ...prev, customerInfo: false }));
@@ -2736,7 +2752,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     if (availability.isDuplicate && !pendingDuplicateConfirm) {
       setPendingDuplicateConfirm(true);
       setFormValidationError(
-        `เลขที่ใบเสนอราคา "${quoteNumber}" ซ้ำกับเอกสาร "${availability.duplicateWith?.jobTitle || ''}" (${availability.duplicateWith?.customer.name || ''}) แนะนำให้กด "รันเลขอัตโนมัติ" หรือกดยืนยันบันทึกซ้ำ`
+        `เลขที่ใบเสนอราคา "${quoteNumber.trim()}" ซ้ำกับเอกสาร "${availability.duplicateWith?.jobTitle || ''}" (${availability.duplicateWith?.customer.name || ''}) แนะนำให้กด "รันเลขอัตโนมัติ" หรือกดยืนยันบันทึกซ้ำ`
       );
       return;
     }
@@ -5375,6 +5391,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       value={quoteNumber}
                       onChange={(e) => {
                         setHasManuallyEditedQuoteNumber(true);
+                        setPendingDuplicateConfirm(false);
+                        setFormValidationError(null);
                         setQuoteNumber(e.target.value);
                       }}
                       className={`w-full px-3 py-2 border rounded-md font-mono font-bold focus:outline-none focus:ring-1 ${
@@ -10863,7 +10881,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
         onClose={() => setIsNumberSettingsOpen(false)}
         quotations={quotations}
         onSettingsSaved={() => {
-          if (!isEditing) {
+          if (!isEditing && !hasManuallyEditedQuoteNumber) {
             handleAutoGenerateNumber();
           }
         }}

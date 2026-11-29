@@ -200,10 +200,10 @@ export function buildBookingQuotationRecord(
 export async function syncBookingQuotationToServerApi(
   quotation: Quotation,
   record?: BookingQuotationRecord | null
-): Promise<void> {
-  if (typeof fetch === 'undefined') return;
+): Promise<boolean> {
+  if (typeof fetch === 'undefined') return false;
   try {
-    await fetch('/api/booking-quotations', {
+    const resp = await fetch('/api/booking-quotations', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -211,9 +211,51 @@ export async function syncBookingQuotationToServerApi(
         record: record || buildBookingQuotationRecord(quotation),
       }),
     });
+    return resp.ok;
   } catch (err) {
     console.warn('Server API sync notice (non-blocking):', err);
+    return false;
   }
+}
+
+export async function fetchAllQuotationsFromServerApi(): Promise<Quotation[]> {
+  if (typeof fetch === 'undefined') return [];
+  try {
+    const resp = await fetch('/api/quotations');
+    if (!resp.ok) return [];
+    const json = await resp.json();
+    if (Array.isArray(json?.items)) {
+      return json.items as Quotation[];
+    }
+  } catch {
+    // ignore API fallback error
+  }
+  return [];
+}
+
+export function mergeQuotationLists(primary: Quotation[], secondary: Quotation[]): Quotation[] {
+  const byId = new Map<string, Quotation>();
+  for (const q of secondary) {
+    if (q?.id) byId.set(q.id, q);
+  }
+  for (const q of primary) {
+    if (!q?.id) continue;
+    const prev = byId.get(q.id);
+    if (!prev) {
+      byId.set(q.id, q);
+    } else {
+      const prevTime = new Date(prev.updatedAt || prev.createdAt || prev.issueDate || 0).getTime() || 0;
+      const nextTime = new Date(q.updatedAt || q.createdAt || q.issueDate || 0).getTime() || 0;
+      byId.set(q.id, nextTime >= prevTime ? q : prev);
+    }
+  }
+  const merged = Array.from(byId.values());
+  merged.sort((a, b) => {
+    const timeA = new Date(a.createdAt || a.issueDate || 0).getTime() || 0;
+    const timeB = new Date(b.createdAt || b.issueDate || 0).getTime() || 0;
+    return timeB - timeA;
+  });
+  return merged;
 }
 
 /**
@@ -377,18 +419,22 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
 
   const effectiveBookingKey =
     quotation.bookingId?.trim() || quotation.confirmationNumber?.trim();
+  const normalizedQuoteNumber = (quotation.quoteNumber || '').trim();
   const links = buildQuotationLinks(
     quotation.id,
     effectiveBookingKey,
-    quotation.quoteNumber,
+    normalizedQuoteNumber,
     quotation.issueDate
   );
   const totalAmount = quotation.items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
   const nowIso = new Date().toISOString();
   const issuedAt = quotation.issuedAt || nowIso;
 
-  let updatedQuotation: Quotation = {
+  const updatedQuotation: Quotation = {
     ...quotation,
+    quoteNumber: normalizedQuoteNumber,
+    bookingId: quotation.bookingId?.trim() || undefined,
+    confirmationNumber: quotation.confirmationNumber?.trim() || undefined,
     logoUrl,
     annexConfig: quotation.annexConfig ? { ...quotation.annexConfig, logoUrl: annexLogoUrl } : undefined,
     paymentSlip: quotation.paymentSlip ? { ...quotation.paymentSlip, imageUrl: slipUrl } : undefined,
@@ -414,27 +460,10 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
     updatedAt: nowIso,
   };
 
-  let sanitized = sanitizeForFirestore(updatedQuotation);
-  let serialized = JSON.stringify(sanitized);
+  const fullSanitized = sanitizeForFirestore(updatedQuotation);
+  const parsedPayload = JSON.parse(JSON.stringify(fullSanitized)) as Quotation;
 
-  // Hard limit guard: Firestore 1MB limit. If still > 900KB, remove paymentSlip image and heavy signature urls
-  if (serialized.length > 900 * 1024) {
-    if (updatedQuotation.paymentSlip?.imageUrl) {
-      updatedQuotation.paymentSlip.imageUrl = undefined;
-    }
-    if (updatedQuotation.signatures?.authorizedSignature?.signatureUrl) {
-      updatedQuotation.signatures.authorizedSignature.signatureUrl = undefined;
-    }
-    if (updatedQuotation.logoUrl) {
-      updatedQuotation.logoUrl = undefined;
-    }
-    sanitized = sanitizeForFirestore(updatedQuotation);
-    serialized = JSON.stringify(sanitized);
-  }
-
-  const parsedPayload = JSON.parse(serialized) as Quotation;
-
-  // Always update local fallback cache so changes persist even in local/preset mode
+  // 1. Always update local fallback cache so changes persist immediately across tabs/reloads
   const cached = loadQuotationsLocalCache();
   const existsInCache = cached.some((q) => q.id === parsedPayload.id);
   const nextCache = existsInCache
@@ -442,21 +471,51 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
     : [parsedPayload, ...cached];
   saveQuotationsLocalCache(nextCache);
 
-  const docPath = `${QUOTATIONS_COLLECTION}/${quotation.id}`;
-  if (auth.currentUser) {
-    try {
-      await setDoc(doc(db, QUOTATIONS_COLLECTION, quotation.id), parsedPayload, { merge: true });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, docPath);
-    }
-  }
-
-  // Build booking-linked record & sync to localStorage, Firestore bookingQuotations, and server API
+  // 2. Build booking-linked record & persist to localStorage
   const bookingRecord = buildBookingQuotationRecord(parsedPayload);
   if (bookingRecord) {
     saveBookingQuotationToLocalStorage(bookingRecord);
+  }
 
-    if (auth.currentUser) {
+  // 3. Always sync to Express Server API first/unconditionally (does not depend on Firestore rules)
+  await syncBookingQuotationToServerApi(parsedPayload, bookingRecord);
+
+  // 4. Prepare Firestore-safe payload under 1MB limit and write non-blockingly
+  let firestorePayload = JSON.parse(JSON.stringify(fullSanitized)) as Quotation;
+  if (JSON.stringify(firestorePayload).length > 880 * 1024) {
+    if (firestorePayload.paymentSlip?.imageUrl) {
+      firestorePayload.paymentSlip.imageUrl = undefined;
+    }
+    if (firestorePayload.signatures?.authorizedSignature?.signatureUrl) {
+      firestorePayload.signatures.authorizedSignature.signatureUrl = undefined;
+    }
+    if (firestorePayload.logoUrl) {
+      firestorePayload.logoUrl = undefined;
+    }
+    if (firestorePayload.statusLogs) {
+      firestorePayload.statusLogs = firestorePayload.statusLogs.map((log) => ({
+        ...log,
+        attachments: log.attachments?.map((att) =>
+          att.type === 'file' && att.url && att.url.length > 64 * 1024
+            ? { ...att, url: '' }
+            : att
+        ),
+      }));
+    }
+    firestorePayload = sanitizeForFirestore(firestorePayload);
+  }
+
+  if (auth.currentUser) {
+    try {
+      await setDoc(doc(db, QUOTATIONS_COLLECTION, quotation.id), firestorePayload, { merge: true });
+    } catch (error) {
+      console.warn(
+        `Firestore write notice (${QUOTATIONS_COLLECTION}/${quotation.id}):`,
+        error instanceof Error ? error.message : error
+      );
+    }
+
+    if (bookingRecord) {
       let sanitizedRecord = sanitizeForFirestore(bookingRecord);
       if (JSON.stringify(sanitizedRecord).length > 850 * 1024) {
         sanitizedRecord = sanitizeForFirestore({
@@ -474,20 +533,19 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
       );
 
       for (const keyId of keysToWrite) {
-        const bookingPath = `${BOOKING_QUOTATIONS_COLLECTION}/${keyId}`;
         try {
           await setDoc(doc(db, BOOKING_QUOTATIONS_COLLECTION, keyId), sanitizedRecord, {
             merge: true,
           });
         } catch (error) {
-          handleFirestoreError(error, OperationType.WRITE, bookingPath);
+          console.warn(
+            `Firestore write notice (${BOOKING_QUOTATIONS_COLLECTION}/${keyId}):`,
+            error instanceof Error ? error.message : error
+          );
         }
       }
     }
   }
-
-  // Sync to Express Server API (wait quietly so immediate redirects/API reads see fresh data)
-  await syncBookingQuotationToServerApi(parsedPayload, bookingRecord);
 }
 
 /**
@@ -612,13 +670,20 @@ export async function deleteQuotationFromFirestore(
 ): Promise<void> {
   const cached = loadQuotationsLocalCache();
   saveQuotationsLocalCache(cached.filter((q) => q.id !== id));
+  deleteBookingQuotationFromLocalStorage(id, bookingId, confirmationNumber);
 
-  const docPath = `${QUOTATIONS_COLLECTION}/${id}`;
+  if (typeof fetch !== 'undefined') {
+    fetch(`/api/quotations/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
+  }
+
   if (auth.currentUser) {
     try {
       await deleteDoc(doc(db, QUOTATIONS_COLLECTION, id));
     } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, docPath);
+      console.warn(
+        `Firestore delete notice (${QUOTATIONS_COLLECTION}/${id}):`,
+        error instanceof Error ? error.message : error
+      );
     }
 
     const keysToClean = Array.from(
@@ -641,12 +706,6 @@ export async function deleteQuotationFromFirestore(
       }
     }
   }
-
-  deleteBookingQuotationFromLocalStorage(id, bookingId, confirmationNumber);
-
-  if (typeof fetch !== 'undefined') {
-    fetch(`/api/quotations/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
-  }
 }
 
 /**
@@ -659,11 +718,12 @@ export async function updateQuotationStatusInFirestore(
   updatedBy: string,
   attachments?: StatusAttachment[]
 ): Promise<Quotation> {
+  const existingLogs = Array.isArray(quotation.statusLogs) ? quotation.statusLogs : [];
   const updatedQuote: Quotation = {
     ...quotation,
     status: newStatus,
     statusLogs: [
-      ...quotation.statusLogs,
+      ...existingLogs,
       {
         id: `log-${Date.now()}`,
         status: newStatus,
@@ -688,12 +748,13 @@ export async function savePaymentSlipInFirestore(
   slip: PaymentSlip,
   updatedBy: string
 ): Promise<Quotation> {
+  const existingLogs = Array.isArray(quotation.statusLogs) ? quotation.statusLogs : [];
   const updatedQuote: Quotation = {
     ...quotation,
     paymentSlip: slip,
     status: 'PAID',
     statusLogs: [
-      ...quotation.statusLogs,
+      ...existingLogs,
       {
         id: `log-${Date.now()}`,
         status: 'PAID',

@@ -31,13 +31,13 @@ import {
   subscribeToQuotations,
   saveQuotationToFirestore,
   deleteQuotationFromFirestore,
-  updateQuotationStatusInFirestore,
-  savePaymentSlipInFirestore,
   clearAllQuotationsFromFirestore,
   restoreDemoQuotationsToFirestore,
   autoSyncLocalStorageToFirestore,
   fetchQuotationById,
   fetchQuotationByBookingId,
+  fetchAllQuotationsFromServerApi,
+  mergeQuotationLists,
   buildBookingQuotationRecord,
   loadQuotationsLocalCache,
   saveQuotationsLocalCache,
@@ -170,6 +170,14 @@ function AppContent() {
   const [slipModalQuotation, setSlipModalQuotation] = useState<Quotation | null>(null);
   const [deletingQuotation, setDeletingQuotation] = useState<Quotation | null>(null);
   const [isGlobalSyncModalOpen, setIsGlobalSyncModalOpen] = useState<boolean>(false);
+  const [statusToast, setStatusToast] = useState<string | null>(null);
+
+  const showStatusToast = (msg: string) => {
+    setStatusToast(msg);
+    setTimeout(() => {
+      setStatusToast((prev) => (prev === msg ? null : prev));
+    }, 3200);
+  };
 
   const viewingQuotationRef = useRef<Quotation | null>(null);
   const statusModalQuotationRef = useRef<Quotation | null>(null);
@@ -183,61 +191,94 @@ function AppContent() {
   }, [statusModalQuotation]);
 
   // -------------------------------------------------------------
-  // Real-time Firestore onSnapshot Subscription
-  // Only attaches Firestore listener when Firebase Auth user is signed in.
-  // Falls back cleanly to local cache when using preset staff login or if
-  // Firestore permissions are restricted.
+  // Hydrate quotations from localStorage + Express Server API + Cloud Firestore
   // -------------------------------------------------------------
   useEffect(() => {
     if (loading) return;
+    let isCancelled = false;
+
+    const hydrateFallbackSources = async () => {
+      const localCached = loadQuotationsLocalCache();
+      const serverItems = await fetchAllQuotationsFromServerApi();
+      if (isCancelled) return;
+      const merged = mergeQuotationLists(serverItems, localCached);
+      saveQuotationsLocalCache(merged);
+      setQuotations((prev) => (prev.length > 0 ? mergeQuotationLists(prev, merged) : merged));
+    };
 
     // Wait for sign-in before subscribing when not in public/print mode
     if (!user) {
       if (userProfile || isPublicViewActive || initialBookingParams.mode === 'print') {
         setQuotations(loadQuotationsLocalCache());
+        hydrateFallbackSources().finally(() => {
+          if (!isCancelled) setIsLoadingQuotations(false);
+        });
+      } else {
+        setIsLoadingQuotations(false);
       }
-      setIsLoadingQuotations(false);
       setIsCloudConnected(false);
       setIsSyncing(false);
-      return;
+      return () => {
+        isCancelled = true;
+      };
     }
 
     autoSyncLocalStorageToFirestore().catch(() => {});
     setIsSyncing(true);
+    hydrateFallbackSources().catch(() => {});
 
     const unsubscribe = subscribeToQuotations(
       (realtimeQuotes) => {
-        setQuotations(realtimeQuotes);
-        saveQuotationsLocalCache(realtimeQuotes);
-        setIsLoadingQuotations(false);
-        setIsCloudConnected(true);
-        setIsSyncing(false);
+        fetchAllQuotationsFromServerApi()
+          .then((serverItems) => {
+            if (isCancelled) return;
+            const merged = mergeQuotationLists(realtimeQuotes, serverItems);
+            setQuotations(merged);
+            saveQuotationsLocalCache(merged);
+            setIsLoadingQuotations(false);
+            setIsCloudConnected(true);
+            setIsSyncing(false);
 
-        const activeView = viewingQuotationRef.current;
-        if (activeView) {
-          const fresh = realtimeQuotes.find((q) => q.id === activeView.id);
-          if (fresh && fresh.updatedAt !== activeView.updatedAt) {
-            setViewingQuotation(fresh);
-          }
-        }
-        const activeStatus = statusModalQuotationRef.current;
-        if (activeStatus) {
-          const fresh = realtimeQuotes.find((q) => q.id === activeStatus.id);
-          if (fresh && fresh.updatedAt !== activeStatus.updatedAt) {
-            setStatusModalQuotation(fresh);
-          }
-        }
+            const activeView = viewingQuotationRef.current;
+            if (activeView) {
+              const fresh = merged.find((q) => q.id === activeView.id);
+              if (fresh && fresh.updatedAt !== activeView.updatedAt) {
+                setViewingQuotation(fresh);
+              }
+            }
+            const activeStatus = statusModalQuotationRef.current;
+            if (activeStatus) {
+              const fresh = merged.find((q) => q.id === activeStatus.id);
+              if (fresh && fresh.updatedAt !== activeStatus.updatedAt) {
+                setStatusModalQuotation(fresh);
+              }
+            }
+          })
+          .catch(() => {
+            if (isCancelled) return;
+            setQuotations(realtimeQuotes);
+            saveQuotationsLocalCache(realtimeQuotes);
+            setIsLoadingQuotations(false);
+            setIsCloudConnected(true);
+            setIsSyncing(false);
+          });
       },
       (error) => {
         console.warn('Real-time onSnapshot sync notice:', error.message);
-        setQuotations((prev) => (prev.length > 0 ? prev : loadQuotationsLocalCache()));
-        setIsLoadingQuotations(false);
-        setIsCloudConnected(false);
-        setIsSyncing(false);
+        hydrateFallbackSources().finally(() => {
+          if (!isCancelled) {
+            setIsLoadingQuotations(false);
+            setIsCloudConnected(false);
+            setIsSyncing(false);
+          }
+        });
       }
     );
 
-    return () => unsubscribe();
+    return () => {
+      isCancelled = true;
+      unsubscribe();
+    };
   }, [loading, user?.uid, Boolean(userProfile), isPublicViewActive, initialBookingParams.mode]);
 
   // Apply booking query prefill automatically after authentication
@@ -364,10 +405,12 @@ function AppContent() {
   const handleSaveQuotation = async (saved: Quotation) => {
     const effectiveBookingKey =
       saved.bookingId?.trim() || saved.confirmationNumber?.trim() || undefined;
+    const normalizedQuoteNumber =
+      saved.quoteNumber?.trim() || getNextQuotationNumber(quotations, saved.issueDate);
     const links = buildQuotationLinks(
       saved.id,
       effectiveBookingKey,
-      saved.quoteNumber,
+      normalizedQuoteNumber,
       saved.issueDate
     );
     const totalAmount = saved.items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
@@ -376,6 +419,7 @@ function AppContent() {
 
     const enrichedSaved: Quotation = {
       ...saved,
+      quoteNumber: normalizedQuoteNumber,
       bookingId: saved.bookingId?.trim() || undefined,
       confirmationNumber: saved.confirmationNumber?.trim() || undefined,
       documentUrl: links.documentUrl,
@@ -396,18 +440,23 @@ function AppContent() {
     setIsSyncing(true);
     setQuotations((prev) => {
       const exists = prev.some((q) => q.id === enrichedSaved.id);
-      if (exists) {
-        return prev.map((q) => (q.id === enrichedSaved.id ? enrichedSaved : q));
-      }
-      return [enrichedSaved, ...prev];
+      const next = exists
+        ? prev.map((q) => (q.id === enrichedSaved.id ? enrichedSaved : q))
+        : [enrichedSaved, ...prev];
+      saveQuotationsLocalCache(next);
+      return next;
     });
+
+    if (viewingQuotationRef.current?.id === enrichedSaved.id) {
+      setViewingQuotation(enrichedSaved);
+    }
 
     // 1. Immediately persist booking-linked quotation payload to localStorage
     if (bookingRecord) {
       saveBookingQuotationToLocalStorage(bookingRecord);
     }
 
-    // 2. Persist to Cloud Firestore & Server API
+    // 2. Persist to Server API & Cloud Firestore
     try {
       await saveQuotationToFirestore(enrichedSaved);
       setIsCloudConnected(Boolean(user));
@@ -418,6 +467,7 @@ function AppContent() {
       setIsSyncing(false);
       setEditingQuotation(null);
       setCurrentTab('list');
+      showStatusToast(`บันทึกใบเสนอราคา ${enrichedSaved.quoteNumber} เรียบร้อยแล้ว`);
 
       // 3. Broadcast full payload back to line-oa-kx across all browser channels
       if (bookingRecord) {
@@ -532,51 +582,81 @@ function AppContent() {
     }
   };
 
-  // Update Status directly in Firestore
+  // Update Status optimistically in state, localStorage, Server API, & Cloud Firestore
   const handleUpdateStatus = async (
     newStatus: QuotationStatus,
     note: string,
     updatedBy: string,
     attachments?: StatusAttachment[]
   ) => {
-    if (!statusModalQuotation) return;
+    const targetQuotation = statusModalQuotationRef.current || statusModalQuotation;
+    if (!targetQuotation) return;
     setIsSyncing(true);
 
+    const existingLogs = Array.isArray(targetQuotation.statusLogs)
+      ? targetQuotation.statusLogs
+      : [];
+    const nowIso = new Date().toISOString();
+    const optimisticUpdated: Quotation = {
+      ...targetQuotation,
+      status: newStatus,
+      statusLogs: [
+        ...existingLogs,
+        {
+          id: `log-${Date.now()}`,
+          status: newStatus,
+          timestamp: nowIso,
+          note: note || `เปลี่ยนสถานะเป็น ${newStatus}`,
+          updatedBy: updatedBy || userProfile?.displayName || 'เจ้าหน้าที่ KX',
+          attachments: attachments && attachments.length > 0 ? attachments : undefined,
+        },
+      ],
+      updatedAt: nowIso,
+    };
+
+    // 1. Update UI state & localStorage caches immediately so status never feels stuck
+    setQuotations((prev) => {
+      const next = prev.map((q) => (q.id === optimisticUpdated.id ? optimisticUpdated : q));
+      saveQuotationsLocalCache(next);
+      return next;
+    });
+    setStatusModalQuotation(optimisticUpdated);
+    if (viewingQuotationRef.current?.id === optimisticUpdated.id) {
+      setViewingQuotation(optimisticUpdated);
+    }
+
+    const updatedBookingRecord = buildBookingQuotationRecord(optimisticUpdated);
+    if (updatedBookingRecord) {
+      notifyBookingQuotationSaved(updatedBookingRecord);
+    }
+
+    showStatusToast(`บันทึกการเปลี่ยนสถานะเป็น ${newStatus} เรียบร้อยแล้ว`);
+
+    // 2. Persist via Server API & Firestore cleanly
     try {
-      const updated = await updateQuotationStatusInFirestore(
-        statusModalQuotation,
-        newStatus,
-        note,
-        updatedBy || userProfile?.displayName || 'เจ้าหน้าที่ KX',
-        attachments
-      );
-      setQuotations((prev) => prev.map((q) => (q.id === updated.id ? updated : q)));
-      setStatusModalQuotation(updated);
-      const updatedBookingRecord = buildBookingQuotationRecord(updated);
-      if (updatedBookingRecord) {
-        notifyBookingQuotationSaved(updatedBookingRecord);
-      }
-      if (viewingQuotation?.id === updated.id) {
-        setViewingQuotation(updated);
-      }
+      await saveQuotationToFirestore(optimisticUpdated);
     } catch (error) {
-      console.warn('Failed to update quotation status in Firestore:', error);
+      console.warn('Status sync notice (local & UI updated):', error);
     } finally {
       setIsSyncing(false);
     }
   };
 
-  // Add attachment to specific history log directly in Firestore
+  // Add attachment to specific history log directly
   const handleAddAttachmentToLog = async (
     logId: string,
     attachment: StatusAttachment
   ) => {
-    if (!statusModalQuotation) return;
+    const targetQuotation = statusModalQuotationRef.current || statusModalQuotation;
+    if (!targetQuotation) return;
     setIsSyncing(true);
 
+    const existingLogs = Array.isArray(targetQuotation.statusLogs)
+      ? targetQuotation.statusLogs
+      : [];
     const updatedQuote: Quotation = {
-      ...statusModalQuotation,
-      statusLogs: statusModalQuotation.statusLogs.map((log) => {
+      ...targetQuotation,
+      statusLogs: existingLogs.map((log) => {
         if (log.id !== logId) return log;
         return {
           ...log,
@@ -586,9 +666,13 @@ function AppContent() {
       updatedAt: new Date().toISOString(),
     };
 
-    setQuotations((prev) => prev.map((q) => (q.id === updatedQuote.id ? updatedQuote : q)));
+    setQuotations((prev) => {
+      const next = prev.map((q) => (q.id === updatedQuote.id ? updatedQuote : q));
+      saveQuotationsLocalCache(next);
+      return next;
+    });
     setStatusModalQuotation(updatedQuote);
-    if (viewingQuotation?.id === updatedQuote.id) {
+    if (viewingQuotationRef.current?.id === updatedQuote.id) {
       setViewingQuotation(updatedQuote);
     }
 
@@ -601,25 +685,54 @@ function AppContent() {
     }
   };
 
-  // Save payment slip directly in Firestore
+  // Save payment slip and mark as PAID
   const handleSaveSlip = async (slip: PaymentSlip) => {
-    if (!slipModalQuotation) return;
+    const targetQuotation = slipModalQuotation;
+    if (!targetQuotation) return;
     setIsSyncing(true);
 
+    const existingLogs = Array.isArray(targetQuotation.statusLogs)
+      ? targetQuotation.statusLogs
+      : [];
+    const nowIso = new Date().toISOString();
+    const optimisticUpdated: Quotation = {
+      ...targetQuotation,
+      paymentSlip: slip,
+      status: 'PAID',
+      statusLogs: [
+        ...existingLogs,
+        {
+          id: `log-${Date.now()}`,
+          status: 'PAID',
+          timestamp: nowIso,
+          note: `แนบสลิปการโอนเงิน ${slip.bankName || ''} ยอด ฿${slip.amount.toLocaleString()} เลขที่อ้างอิง: ${slip.refNumber || '-'}`,
+          updatedBy: userProfile?.displayName || 'ฝ่ายบัญชีและการเงิน',
+        },
+      ],
+      updatedAt: nowIso,
+    };
+
+    setQuotations((prev) => {
+      const next = prev.map((q) => (q.id === optimisticUpdated.id ? optimisticUpdated : q));
+      saveQuotationsLocalCache(next);
+      return next;
+    });
+    setSlipModalQuotation(null);
+    if (statusModalQuotationRef.current?.id === optimisticUpdated.id) {
+      setStatusModalQuotation(optimisticUpdated);
+    }
+    if (viewingQuotationRef.current?.id === optimisticUpdated.id) {
+      setViewingQuotation(optimisticUpdated);
+    }
+
+    const updatedBookingRecord = buildBookingQuotationRecord(optimisticUpdated);
+    if (updatedBookingRecord) {
+      notifyBookingQuotationSaved(updatedBookingRecord);
+    }
+    showStatusToast('บันทึกสลิปและอัปเดตสถานะ PAID เรียบร้อยแล้ว');
+
     try {
-      const updated = await savePaymentSlipInFirestore(
-        slipModalQuotation,
-        slip,
-        userProfile?.displayName || 'ฝ่ายบัญชีและการเงิน'
-      );
-      setQuotations((prev) => prev.map((q) => (q.id === updated.id ? updated : q)));
-      setSlipModalQuotation(null);
-      if (statusModalQuotation?.id === updated.id) {
-        setStatusModalQuotation(updated);
-      }
-      if (viewingQuotation?.id === updated.id) {
-        setViewingQuotation(updated);
-      }
+      await saveQuotationToFirestore(optimisticUpdated);
     } catch (error) {
       console.warn('Failed to save payment slip in Firestore:', error);
     } finally {
@@ -939,6 +1052,7 @@ function AppContent() {
       {/* Status Tracker Modal */}
       {statusModalQuotation && (
         <StatusTrackerModal
+          key={statusModalQuotation.id}
           quotation={statusModalQuotation}
           isOpen={!!statusModalQuotation}
           onClose={() => setStatusModalQuotation(null)}
@@ -953,6 +1067,7 @@ function AppContent() {
       {/* Payment Slip Modal */}
       {slipModalQuotation && (
         <PaymentSlipModal
+          key={slipModalQuotation.id}
           quotation={slipModalQuotation}
           isOpen={!!slipModalQuotation}
           onClose={() => setSlipModalQuotation(null)}
@@ -976,6 +1091,14 @@ function AppContent() {
         onClose={() => setIsGlobalSyncModalOpen(false)}
         existingCloudQuoteIds={quotations.map((q) => q.id)}
       />
+
+      {/* Non-blocking Confirmation Toast */}
+      {statusToast && (
+        <div className="fixed bottom-5 right-5 z-[90] bg-neutral-900 text-white px-4 py-2.5 rounded-xl shadow-xl border border-neutral-700 text-xs font-semibold flex items-center gap-2 no-print">
+          <span className="w-2 h-2 rounded-full bg-emerald-400" />
+          <span>{statusToast}</span>
+        </div>
+      )}
     </div>
   );
 }
