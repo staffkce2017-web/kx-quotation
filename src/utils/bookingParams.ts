@@ -654,18 +654,6 @@ export function buildBookingPrefillQuotation(
     });
   }
 
-  // Combine booking metadata into specialRemarks cleanly
-  const remarkParts: string[] = [];
-  if (params.confirmationNumber) {
-    remarkParts.push(`เลขที่ยืนยันการจอง: ${params.confirmationNumber}`);
-  }
-  if (params.attendees) {
-    remarkParts.push(`จำนวนผู้เข้าร่วม: ${params.attendees} ท่าน`);
-  }
-  if (params.notes) {
-    remarkParts.push(params.notes);
-  }
-
   return {
     id: '', // Empty id signals QuotationEditor to treat this as a NEW quotation
     quoteNumber: '', // Empty so QuotationEditor auto-runs next available number
@@ -691,7 +679,7 @@ export function buildBookingPrefillQuotation(
     paymentDueDate,
     cancellationNoticeDate,
     overtimeNote: 'กรณีใช้งานเกิน 18.00 จะมีค่าบริการจัดสถานที่',
-    specialRemarks: remarkParts.join('\n'),
+    specialRemarks: '',
     status: 'DRAFT',
     statusLogs: [],
     bookingId: params.bookingId,

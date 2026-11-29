@@ -681,7 +681,6 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
   const [overtimeNote, setOvertimeNote] = useState(
     initialQuotation?.overtimeNote || 'กรณีใช้งานเกิน 18.00 จะมีค่าบริการจัดสถานที่'
   );
-  const [specialRemarks, setSpecialRemarks] = useState(initialQuotation?.specialRemarks || '');
   // เพิ่ม State สำหรับเก็บรูปโลโก้และข้อความหัวกระดาษ + ข้อมูลบริษัท (โหลดค่าจาก localStorage หรือค่าเริ่มต้น)
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [logoUrl, setLogoUrl] = useState<string>(() => {
@@ -2459,7 +2458,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     customPaymentTermsText: customPaymentTermsText || '',
     customPaymentTermsTextEn: customPaymentTermsTextEn || '',
     overtimeNote,
-    specialRemarks,
+    specialRemarks: '',
     bankInfo: {
       bankName,
       branch: bankBranch,
@@ -2580,7 +2579,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     customPaymentTermsTextEn,
     paymentLanguage,
     overtimeNote,
-    specialRemarks,
+    specialRemarks: '',
     bankInfo: { ...currentQuotation.bankInfo },
     headerTitle,
     headerSubtitle,
@@ -2596,7 +2595,6 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     if (snapshot.customPaymentTermsTextEn !== undefined) setCustomPaymentTermsTextEn(snapshot.customPaymentTermsTextEn);
     if (snapshot.paymentLanguage) setPaymentLanguage(snapshot.paymentLanguage);
     if (snapshot.overtimeNote !== undefined) setOvertimeNote(snapshot.overtimeNote);
-    if (snapshot.specialRemarks !== undefined) setSpecialRemarks(snapshot.specialRemarks);
     if (snapshot.bankInfo) {
       if (snapshot.bankInfo.bankName) setBankName(snapshot.bankInfo.bankName);
       if (snapshot.bankInfo.branch) setBankBranch(snapshot.bankInfo.branch);
@@ -5100,7 +5098,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           className="rounded text-neutral-900 focus:ring-neutral-800 w-4 h-4"
                         />
                         <span className="font-medium text-neutral-800 text-[11.5px]">
-                          ⏱️ หมายเหตุ OT / เพิ่มเติม
+                          ⏱️ หมายเหตุค่าบริการล่วงเวลา
                         </span>
                       </label>
 

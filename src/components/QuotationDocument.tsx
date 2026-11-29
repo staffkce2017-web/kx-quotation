@@ -805,18 +805,20 @@ export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
                   <span className="font-normal text-neutral-900">{isEn ? 'Cancellation Notice Deadline :' : 'หากต้องการยกเลิกการใช้งานกรุณาแจ้ง :'}</span>{' '}
                   {isEn ? `by ${formatEnglishDate(quotation.cancellationNoticeDate, 'full')}` : `ภายในวันที่ ${formatThaiDate(quotation.cancellationNoticeDate, 'full')}`}
                 </div>
-                {settings.showOvertimeNote && quotation.overtimeNote && (
-                  <div className="text-neutral-700">
-                    <span className="font-normal text-neutral-900">{isEn ? 'Note :' : 'หมายเหตุ :'}</span>{' '}
-                    {isEn ? translatePhrase(quotation.overtimeNote) : quotation.overtimeNote}
-                  </div>
-                )}
-                {settings.showOvertimeNote && quotation.specialRemarks && (
-                  <div className="text-neutral-700">
-                    <span className="font-normal text-neutral-900">{isEn ? 'Additional Remarks :' : 'หมายเหตุเพิ่มเติม :'}</span>{' '}
-                    {isEn ? translatePhrase(quotation.specialRemarks) : quotation.specialRemarks}
-                  </div>
-                )}
+                {settings.showOvertimeNote && quotation.overtimeNote && (() => {
+                  const cleanedOvertimeNote = quotation.overtimeNote
+                    .split(/\r?\n/)
+                    .filter((line) => !/^\s*(หมายเหตุเพิ่มเติม|Additional Remarks)\s*[:：]/i.test(line))
+                    .join('\n')
+                    .trim();
+                  if (!cleanedOvertimeNote) return null;
+                  return (
+                    <div className="text-neutral-700">
+                      <span className="font-normal text-neutral-900">{isEn ? 'Note :' : 'หมายเหตุ :'}</span>{' '}
+                      {isEn ? translatePhrase(cleanedOvertimeNote) : cleanedOvertimeNote}
+                    </div>
+                  );
+                })()}
               </td>
               <td colSpan={2} className="p-2 text-right align-bottom bg-neutral-50/30">
                 <div className="text-[10px] text-neutral-500 mb-0.5">{isEn ? 'Grand Total' : 'รวมเงินทั้งสิ้น / Total'}</div>
