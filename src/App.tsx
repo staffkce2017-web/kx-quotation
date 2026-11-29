@@ -15,15 +15,21 @@ import { SyncToCloudModal } from './components/SyncToCloudModal';
 import { PublicQuotationViewer } from './components/PublicQuotationViewer';
 import { getNextQuotationNumber } from './utils/numberGenerator';
 import {
+  BookingPrefillParams,
   parseBookingParamsFromSearch,
   hasBookingPrefillParams,
   buildBookingPrefillQuotation,
   mergeBookingRecordIntoPrefill,
+  mergeBookingPrefillParams,
+  parseBookingPrefillFromObject,
+  loadPendingBookingPrefillFromLocalStorage,
+  syncCustomerFromPrefillParams,
   loadBookingQuotationFromLocalStorage,
   buildQuotationLinks,
   saveBookingQuotationToLocalStorage,
   notifyBookingQuotationSaved,
 } from './utils/bookingParams';
+import { upsertCustomerRecord } from './utils/customerSync';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LoginScreen } from './components/LoginScreen';
 import { PrintView } from './components/PrintView';
@@ -146,11 +152,20 @@ function AppContent() {
   const [currentTab, setCurrentTab] = useState<'list' | 'analytics' | 'create'>('list');
   const [editingQuotation, setEditingQuotation] = useState<Partial<Quotation> | null>(null);
 
-  // URL Query Parameter Integration (LINE OA KX)
-  const initialBookingParams = useMemo(
-    () => parseBookingParamsFromSearch(typeof window !== 'undefined' ? window.location.search : ''),
-    []
-  );
+  // URL Query Parameter + localStorage Handoff Integration (LINE OA KX)
+  const initialBookingParams = useMemo<BookingPrefillParams>(() => {
+    if (typeof window === 'undefined') return {};
+    const fromUrl = parseBookingParamsFromSearch(window.location.search);
+    const hasUrlPrefill = hasBookingPrefillParams(fromUrl);
+    if (hasUrlPrefill) {
+      const fromStorage = loadPendingBookingPrefillFromLocalStorage(
+        fromUrl.bookingId || fromUrl.confirmationNumber
+      );
+      return mergeBookingPrefillParams(fromUrl, fromStorage);
+    }
+    return {};
+  }, []);
+  const [inboundPrefillQueue, setInboundPrefillQueue] = useState<BookingPrefillParams | null>(null);
   const [isPublicViewActive, setIsPublicViewActive] = useState<boolean>(() =>
     Boolean(
       initialBookingParams.mode === 'view' ||
@@ -163,6 +178,21 @@ function AppContent() {
   const [remotePrintQuotation, setRemotePrintQuotation] = useState<Quotation | null>(null);
   const [isResolvingRemotePrint, setIsResolvingRemotePrint] = useState<boolean>(false);
   const hasAppliedBookingPrefillRef = useRef<boolean>(false);
+  const quotationsRef = useRef<Quotation[]>([]);
+  const currentTabRef = useRef<'list' | 'analytics' | 'create'>(currentTab);
+  const editingQuotationRef = useRef<Partial<Quotation> | null>(editingQuotation);
+
+  useEffect(() => {
+    quotationsRef.current = quotations;
+  }, [quotations]);
+
+  useEffect(() => {
+    currentTabRef.current = currentTab;
+  }, [currentTab]);
+
+  useEffect(() => {
+    editingQuotationRef.current = editingQuotation;
+  }, [editingQuotation]);
 
   // Modals
   const [viewingQuotation, setViewingQuotation] = useState<Quotation | null>(null);
@@ -281,6 +311,181 @@ function AppContent() {
     };
   }, [loading, user?.uid, Boolean(userProfile), isPublicViewActive, initialBookingParams.mode]);
 
+  // Listen for inbound booking / customerCode prefill from line-oa-kx via postMessage, BroadcastChannel, and localStorage
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const handleIncomingRawPayload = (rawData: unknown) => {
+      const parsed = parseBookingPrefillFromObject(rawData);
+      if (!parsed || parsed.mode === 'view' || parsed.mode === 'print') return;
+      syncCustomerFromPrefillParams(parsed);
+      setInboundPrefillQueue((prev) => (prev ? mergeBookingPrefillParams(parsed, prev) : parsed));
+    };
+
+    const onWindowMessage = (event: MessageEvent) => {
+      handleIncomingRawPayload(event.data);
+    };
+
+    const onStorageEvent = (event: StorageEvent) => {
+      if (!event.key || !event.newValue) return;
+      const k = event.key.toLowerCase();
+      if (
+        k.includes('line_oa_kx') ||
+        k.includes('booking_prefill') ||
+        k.includes('customer_prefill') ||
+        k === 'kx_selected_customer'
+      ) {
+        handleIncomingRawPayload(event.newValue);
+      }
+    };
+
+    const onCustomPrefillEvent = (event: Event) => {
+      const custom = event as CustomEvent;
+      if (custom?.detail) handleIncomingRawPayload(custom.detail);
+    };
+
+    window.addEventListener('message', onWindowMessage);
+    window.addEventListener('storage', onStorageEvent);
+    window.addEventListener('kx-booking-prefill', onCustomPrefillEvent);
+
+    const channels: BroadcastChannel[] = [];
+    if (typeof BroadcastChannel !== 'undefined') {
+      const channelNames = [
+        'line-oa-kx',
+        'line-oa-kx-quotation',
+        'kx-quotation-events',
+        'kx_booking_quotations',
+      ];
+      for (const name of channelNames) {
+        try {
+          const bc = new BroadcastChannel(name);
+          bc.onmessage = (msg) => handleIncomingRawPayload(msg.data);
+          channels.push(bc);
+        } catch {
+          // ignore BroadcastChannel failures
+        }
+      }
+    }
+
+    return () => {
+      window.removeEventListener('message', onWindowMessage);
+      window.removeEventListener('storage', onStorageEvent);
+      window.removeEventListener('kx-booking-prefill', onCustomPrefillEvent);
+      for (const bc of channels) {
+        try {
+          bc.close();
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, []);
+
+  // Apply real-time inbound prefill messages (postMessage / BroadcastChannel / storage)
+  useEffect(() => {
+    if (!userProfile || isPublicViewActive || !inboundPrefillQueue) return;
+
+    const incoming = inboundPrefillQueue;
+    setInboundPrefillQueue(null);
+    hasAppliedBookingPrefillRef.current = true;
+    setActiveAppId('quotation');
+    if (incoming.callbackUrl) {
+      setActiveCallbackUrl(incoming.callbackUrl);
+    }
+
+    syncCustomerFromPrefillParams(incoming);
+
+    const lookupKey = incoming.bookingId || incoming.confirmationNumber || '';
+    const existing = lookupKey
+      ? quotationsRef.current.find(
+          (q) =>
+            (incoming.bookingId &&
+              (q.bookingId === incoming.bookingId ||
+                q.confirmationNumber === incoming.bookingId)) ||
+            (incoming.confirmationNumber &&
+              (q.confirmationNumber === incoming.confirmationNumber ||
+                q.bookingId === incoming.confirmationNumber))
+        )
+      : undefined;
+
+    if (incoming.mode === 'edit' && existing) {
+      const prefilledFromIncoming = buildBookingPrefillQuotation(incoming);
+      setEditingQuotation({
+        ...existing,
+        customer: {
+          ...existing.customer,
+          customerCode:
+            incoming.customerCode?.trim() ||
+            existing.customer?.customerCode ||
+            prefilledFromIncoming.customer?.customerCode ||
+            '',
+          name: existing.customer?.name || prefilledFromIncoming.customer?.name || '',
+          taxId: existing.customer?.taxId || prefilledFromIncoming.customer?.taxId || '',
+          address: existing.customer?.address || prefilledFromIncoming.customer?.address || '',
+          contactPerson:
+            existing.customer?.contactPerson ||
+            prefilledFromIncoming.customer?.contactPerson ||
+            '',
+          mobile: existing.customer?.mobile || prefilledFromIncoming.customer?.mobile || '',
+          phone: existing.customer?.phone || prefilledFromIncoming.customer?.phone || '',
+          email: existing.customer?.email || prefilledFromIncoming.customer?.email || '',
+        },
+      });
+      setCurrentTab('create');
+      return;
+    }
+
+    const localRecord =
+      (incoming.bookingId
+        ? loadBookingQuotationFromLocalStorage(incoming.bookingId)
+        : null) ||
+      (incoming.confirmationNumber
+        ? loadBookingQuotationFromLocalStorage(incoming.confirmationNumber)
+        : null);
+
+    const mergedParams = mergeBookingRecordIntoPrefill(incoming, localRecord, existing);
+    const built = buildBookingPrefillQuotation(mergedParams);
+
+    const activeDraft = editingQuotationRef.current;
+    const isSameOpenDraft =
+      currentTabRef.current === 'create' &&
+      activeDraft &&
+      !activeDraft.id &&
+      (!lookupKey ||
+        !activeDraft.bookingId ||
+        activeDraft.bookingId === incoming.bookingId ||
+        activeDraft.confirmationNumber === incoming.confirmationNumber);
+
+    if (isSameOpenDraft && activeDraft) {
+      // Preserve updatedAt so mounted QuotationEditor updates in place via useEffect without wiping user items
+      setEditingQuotation({
+        ...activeDraft,
+        bookingId: activeDraft.bookingId || built.bookingId,
+        confirmationNumber: activeDraft.confirmationNumber || built.confirmationNumber,
+        jobTitle: built.jobTitle || activeDraft.jobTitle,
+        eventDate: built.eventDate || activeDraft.eventDate,
+        eventTime: built.eventTime || activeDraft.eventTime,
+        customer: {
+          ...activeDraft.customer,
+          name: built.customer?.name || activeDraft.customer?.name || '',
+          taxId: built.customer?.taxId || activeDraft.customer?.taxId || '',
+          address: built.customer?.address || activeDraft.customer?.address || '',
+          customerCode: built.customer?.customerCode || activeDraft.customer?.customerCode || '',
+          contactPerson: built.customer?.contactPerson || activeDraft.customer?.contactPerson || '',
+          mobile: built.customer?.mobile || activeDraft.customer?.mobile || '',
+          phone: built.customer?.phone || activeDraft.customer?.phone || '',
+          email: built.customer?.email || activeDraft.customer?.email || '',
+          department: built.customer?.department || activeDraft.customer?.department,
+          discountRate: built.customer?.discountRate ?? activeDraft.customer?.discountRate,
+        },
+        updatedAt: activeDraft.updatedAt,
+      });
+    } else {
+      setEditingQuotation(built);
+      setCurrentTab('create');
+    }
+  }, [userProfile, isPublicViewActive, inboundPrefillQueue]);
+
   // Apply booking query prefill automatically after authentication
   useEffect(() => {
     if (!userProfile || isPublicViewActive) return;
@@ -316,7 +521,30 @@ function AppContent() {
       : undefined;
 
     if (initialBookingParams.mode === 'edit' && existing) {
-      setEditingQuotation(existing);
+      syncCustomerFromPrefillParams(initialBookingParams);
+      if (
+        initialBookingParams.customerCode?.trim() &&
+        initialBookingParams.customerCode.trim() !== (existing.customer?.customerCode || '').trim()
+      ) {
+        const prefilledCust = buildBookingPrefillQuotation(initialBookingParams).customer;
+        setEditingQuotation({
+          ...existing,
+          customer: {
+            ...existing.customer,
+            customerCode: initialBookingParams.customerCode.trim(),
+            name: existing.customer?.name || prefilledCust?.name || '',
+            taxId: existing.customer?.taxId || prefilledCust?.taxId || '',
+            address: existing.customer?.address || prefilledCust?.address || '',
+            contactPerson:
+              existing.customer?.contactPerson || prefilledCust?.contactPerson || '',
+            mobile: existing.customer?.mobile || prefilledCust?.mobile || '',
+            phone: existing.customer?.phone || prefilledCust?.phone || '',
+            email: existing.customer?.email || prefilledCust?.email || '',
+          },
+        });
+      } else {
+        setEditingQuotation(existing);
+      }
       setCurrentTab('create');
       return;
     }
@@ -334,6 +562,7 @@ function AppContent() {
       localRecord,
       existing
     );
+    syncCustomerFromPrefillParams(locallyMergedParams);
     const initialPrefilled = buildBookingPrefillQuotation(locallyMergedParams);
     setEditingQuotation(initialPrefilled);
     setCurrentTab('create');
@@ -345,7 +574,8 @@ function AppContent() {
       (initialBookingParams.mode === 'edit' ||
         !locallyMergedParams.eventTitle ||
         !locallyMergedParams.roomName ||
-        !locallyMergedParams.customerName);
+        !locallyMergedParams.customerName ||
+        !locallyMergedParams.customerCode);
 
     if (needsRemoteEnrichment) {
       let cancelled = false;
@@ -353,7 +583,18 @@ function AppContent() {
         .then(({ quotation: remoteQuote, record: remoteRecord }) => {
           if (cancelled || (!remoteQuote && !remoteRecord)) return;
           if (initialBookingParams.mode === 'edit' && remoteQuote) {
-            setEditingQuotation(remoteQuote);
+            const incomingCode = initialBookingParams.customerCode?.trim();
+            setEditingQuotation(
+              incomingCode && incomingCode !== (remoteQuote.customer?.customerCode || '').trim()
+                ? {
+                    ...remoteQuote,
+                    customer: {
+                      ...remoteQuote.customer,
+                      customerCode: incomingCode,
+                    },
+                  }
+                : remoteQuote
+            );
             return;
           }
           const remoteMergedParams = mergeBookingRecordIntoPrefill(
@@ -361,6 +602,7 @@ function AppContent() {
             remoteRecord,
             remoteQuote
           );
+          syncCustomerFromPrefillParams(remoteMergedParams);
           setEditingQuotation(buildBookingPrefillQuotation(remoteMergedParams));
         })
         .catch(() => {});
@@ -451,9 +693,28 @@ function AppContent() {
       setViewingQuotation(enrichedSaved);
     }
 
-    // 1. Immediately persist booking-linked quotation payload to localStorage
+    // 1. Immediately persist booking-linked quotation payload & customer database record to localStorage
     if (bookingRecord) {
       saveBookingQuotationToLocalStorage(bookingRecord);
+    }
+    try {
+      if (enrichedSaved.customer?.customerCode?.trim()) {
+        upsertCustomerRecord({
+          customerCode: enrichedSaved.customer.customerCode.trim(),
+          name: enrichedSaved.customer.name?.trim(),
+          taxId: enrichedSaved.customer.taxId?.trim(),
+          address: enrichedSaved.customer.address?.trim(),
+          contactPerson: enrichedSaved.customer.contactPerson?.trim(),
+          mobile: enrichedSaved.customer.mobile?.trim(),
+          phone: enrichedSaved.customer.phone?.trim(),
+          email: enrichedSaved.customer.email?.trim(),
+          department: enrichedSaved.customer.department,
+          discountRate: enrichedSaved.customer.discountRate,
+          source: effectiveBookingKey ? 'LINE OA KX / ใบเสนอราคา' : 'บันทึกจากใบเสนอราคา',
+        });
+      }
+    } catch {
+      // ignore localStorage errors
     }
 
     // 2. Persist to Server API & Cloud Firestore
@@ -887,6 +1148,7 @@ function AppContent() {
           hasAppliedBookingPrefillRef.current = true;
           setIsPublicViewActive(false);
           setActiveAppId('quotation');
+          syncCustomerFromPrefillParams(initialBookingParams);
           const prefilled = buildBookingPrefillQuotation(initialBookingParams);
           setEditingQuotation(prefilled);
           setCurrentTab('create');

@@ -536,6 +536,7 @@ async function startServer() {
           eventDate: record?.eventDate || quotation?.eventDate || quotation?.usageDate || '',
           eventTime: record?.eventTime || quotation?.eventTime || '',
           jobTitle: record?.jobTitle || quotation?.jobTitle || '',
+          customerCode: record?.customerCode || quotation?.customer?.customerCode?.trim() || undefined,
           customerName: record?.customerName || quotation?.customer?.name || '',
           customerTaxId: record?.customerTaxId || quotation?.customer?.taxId || '',
           customerEmail: record?.customerEmail || quotation?.customer?.email || '',

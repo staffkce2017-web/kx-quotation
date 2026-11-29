@@ -2096,3 +2096,69 @@ export function mergeCustomers(
   saveCustomers(merged);
   return { merged, addedCount, updatedCount };
 }
+
+/**
+ * Insert or update a single customer record in KX customer database (localStorage + event broadcast).
+ * Preserves existing non-empty fields and discountRate when incoming fields are empty/omitted.
+ */
+export function upsertCustomerRecord(
+  partial: Partial<CustomerRecord> | null | undefined
+): CustomerRecord | null {
+  if (!partial) return null;
+  const rawCode = (partial.customerCode || '').trim();
+  const rawName = (partial.name || '').trim();
+  if (!rawCode && !rawName) return null;
+
+  const existing = loadCustomers();
+  const matched =
+    (rawCode ? findCustomerByCode(rawCode, existing) : undefined) ||
+    (partial.taxId
+      ? existing.find(
+          (c) =>
+            (c.taxId || '').replace(/[^0-9]/g, '') !== '' &&
+            (c.taxId || '').replace(/[^0-9]/g, '') ===
+              (partial.taxId || '').replace(/[^0-9]/g, '')
+        )
+      : undefined) ||
+    (rawName
+      ? existing.find(
+          (c) => (c.name || '').trim().toLowerCase() === rawName.toLowerCase()
+        )
+      : undefined);
+
+  const resolvedCode = rawCode || matched?.customerCode || '';
+  if (!resolvedCode) {
+    // Do not auto-generate synthetic codes for one-off walk-ins without a customer code
+    return null;
+  }
+
+  const pickNonEmpty = (incoming?: string, prev?: string) => {
+    const cleanIncoming = (incoming || '').trim();
+    if (cleanIncoming && cleanIncoming !== 'ลูกค้าไม่ระบุชื่อ') return cleanIncoming;
+    return (prev || '').trim();
+  };
+
+  const mergedRecord = sanitizeCustomerRecord({
+    ...matched,
+    ...partial,
+    id: matched?.id || partial.id || `cust-${normalizeCustomerCode(resolvedCode) || Date.now()}`,
+    customerCode: resolvedCode,
+    name: pickNonEmpty(rawName, matched?.name),
+    taxId: pickNonEmpty(partial.taxId, matched?.taxId),
+    address: pickNonEmpty(partial.address, matched?.address),
+    contactPerson: pickNonEmpty(partial.contactPerson, matched?.contactPerson),
+    mobile: pickNonEmpty(partial.mobile || partial.phone, matched?.mobile || matched?.phone),
+    phone: pickNonEmpty(partial.phone || partial.mobile, matched?.phone || matched?.mobile),
+    email: pickNonEmpty(partial.email, matched?.email),
+    department: pickNonEmpty(partial.department, matched?.department) || 'เอกชน',
+    discountRate:
+      typeof partial.discountRate === 'number' && !isNaN(partial.discountRate)
+        ? partial.discountRate
+        : (matched?.discountRate ?? 0),
+    source: pickNonEmpty(partial.source, matched?.source) || 'LINE OA KX / ใบเสนอราคา',
+    updatedAt: new Date().toISOString(),
+  });
+
+  mergeCustomers(existing, [mergedRecord]);
+  return mergedRecord;
+}

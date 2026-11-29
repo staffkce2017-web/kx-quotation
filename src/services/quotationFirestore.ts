@@ -157,6 +157,7 @@ export function buildBookingQuotationRecord(
     eventDate: quotation.eventDate || quotation.usageDate || '',
     eventTime: quotation.eventTime || '',
     jobTitle: quotation.jobTitle || '',
+    customerCode: quotation.customer?.customerCode?.trim() || undefined,
     customerName: quotation.customer?.name || '',
     customerTaxId: quotation.customer?.taxId || '',
     customerEmail: quotation.customer?.email || '',

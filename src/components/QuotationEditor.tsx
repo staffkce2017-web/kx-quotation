@@ -48,6 +48,7 @@ import {
   normalizeCustomerCode,
   parseCustomerData,
   sanitizeCustomerRecord,
+  upsertCustomerRecord,
 } from '../utils/customerSync';
 import {
   getRememberedItems,
@@ -602,6 +603,91 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     }
     return null;
   });
+  const prevInitialCustomerRef = useRef({
+    customerCode: initialQuotation?.customer?.customerCode || '',
+    customerName: initialQuotation?.customer?.name || '',
+    taxId: initialQuotation?.customer?.taxId || '',
+    address: initialQuotation?.customer?.address || '',
+    contactPerson: initialQuotation?.customer?.contactPerson || '',
+    mobile: initialQuotation?.customer?.mobile || '',
+    phone: initialQuotation?.customer?.phone || '',
+    email: initialQuotation?.customer?.email || '',
+    jobTitle: initialQuotation?.jobTitle || '',
+    eventDate: initialQuotation?.eventDate || initialQuotation?.usageDate || '',
+    eventTime: initialQuotation?.eventTime || '',
+  });
+
+  // Sync incoming initialQuotation updates (e.g. postMessage / BroadcastChannel / remote enrichment)
+  useEffect(() => {
+    if (!initialQuotation) return;
+    const prevInit = prevInitialCustomerRef.current;
+    const nextCust = initialQuotation.customer;
+    const incomingCode = (nextCust?.customerCode || '').trim();
+    const incomingName = (nextCust?.name || '').trim();
+    const incomingTax = (nextCust?.taxId || '').trim();
+    const incomingAddress = (nextCust?.address || '').trim();
+    const incomingContact = (nextCust?.contactPerson || '').trim();
+    const incomingMobile = (nextCust?.mobile || '').trim();
+    const incomingPhone = (nextCust?.phone || '').trim();
+    const incomingEmail = (nextCust?.email || '').trim();
+    const incomingEventDate = (initialQuotation.eventDate || initialQuotation.usageDate || '').trim();
+
+    setFormData((curr) => {
+      const pickUpdated = (currentVal: string, prevInitVal: string, nextVal: string) => {
+        if (!nextVal) return currentVal;
+        if (!currentVal.trim() || currentVal === prevInitVal) return nextVal;
+        return currentVal;
+      };
+      return {
+        ...curr,
+        customerCode: pickUpdated(curr.customerCode, prevInit.customerCode, incomingCode),
+        customerName: pickUpdated(curr.customerName, prevInit.customerName, incomingName),
+        taxId: pickUpdated(curr.taxId, prevInit.taxId, incomingTax),
+        address: pickUpdated(curr.address, prevInit.address, incomingAddress),
+        contactPerson: pickUpdated(curr.contactPerson, prevInit.contactPerson, incomingContact),
+        mobile: pickUpdated(curr.mobile, prevInit.mobile, incomingMobile),
+        phone: pickUpdated(curr.phone, prevInit.phone, incomingPhone),
+        email: pickUpdated(curr.email, prevInit.email, incomingEmail),
+        eventDate: pickUpdated(curr.eventDate, prevInit.eventDate, incomingEventDate),
+        pax:
+          !curr.pax && initialQuotation.attendees
+            ? String(initialQuotation.attendees)
+            : curr.pax,
+      };
+    });
+
+    if (initialQuotation.jobTitle && (!jobTitle.trim() || jobTitle === prevInit.jobTitle)) {
+      setJobTitle(initialQuotation.jobTitle);
+    }
+    if (initialQuotation.eventTime && (!eventTime.trim() || eventTime === prevInit.eventTime)) {
+      setEventTime(initialQuotation.eventTime);
+    }
+
+    prevInitialCustomerRef.current = {
+      customerCode: incomingCode || prevInit.customerCode,
+      customerName: incomingName || prevInit.customerName,
+      taxId: incomingTax || prevInit.taxId,
+      address: incomingAddress || prevInit.address,
+      contactPerson: incomingContact || prevInit.contactPerson,
+      mobile: incomingMobile || prevInit.mobile,
+      phone: incomingPhone || prevInit.phone,
+      email: incomingEmail || prevInit.email,
+      jobTitle: initialQuotation.jobTitle || prevInit.jobTitle,
+      eventDate: incomingEventDate || prevInit.eventDate,
+      eventTime: initialQuotation.eventTime || prevInit.eventTime,
+    };
+  }, [initialQuotation]);
+
+  // Keep matchedCustomer updated if customers list refreshes or customerCode matches a DB entry
+  useEffect(() => {
+    const code = (formData.customerCode || '').trim();
+    if (!code) return;
+    const found = findCustomerByCode(code, customers);
+    if (found) {
+      setMatchedCustomer((prev) => (prev?.customerCode === found.customerCode && prev?.updatedAt === found.updatedAt ? prev : found));
+    }
+  }, [customers, formData.customerCode]);
+
   const [showCustomerDropdown, setShowCustomerDropdown] = useState(false);
   const [isQuickSyncing, setIsQuickSyncing] = useState(false);
   const [syncStatusMsg, setSyncStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -2733,6 +2819,31 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
       saveCustomerQuotationMemory(quotationToSave);
     } catch (err) {
       console.warn('Memory save error:', err);
+    }
+    // Persist customer code & details into KX customer database
+    try {
+      if (quotationToSave.customer.customerCode?.trim() || quotationToSave.customer.name?.trim()) {
+        upsertCustomerRecord({
+          customerCode: quotationToSave.customer.customerCode?.trim(),
+          name: quotationToSave.customer.name?.trim(),
+          taxId: quotationToSave.customer.taxId?.trim(),
+          address: quotationToSave.customer.address?.trim(),
+          contactPerson: quotationToSave.customer.contactPerson?.trim(),
+          mobile: quotationToSave.customer.mobile?.trim(),
+          phone: quotationToSave.customer.phone?.trim(),
+          email: quotationToSave.customer.email?.trim(),
+          department:
+            quotationToSave.customer.department ||
+            (paymentTermType === 'GOVERNMENT_30_DAYS' ? 'ราชการ' : 'เอกชน'),
+          discountRate: customerDiscountRate,
+          source:
+            quotationToSave.bookingId || quotationToSave.confirmationNumber
+              ? 'LINE OA KX / ใบเสนอราคา'
+              : 'บันทึกจากใบเสนอราคา',
+        });
+      }
+    } catch (err) {
+      console.warn('Customer DB upsert notice:', err);
     }
     onSave(quotationToSave);
   };

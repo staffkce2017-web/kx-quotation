@@ -417,6 +417,7 @@ export interface BookingQuotationRecord {
   eventDate?: string;
   eventTime?: string;
   jobTitle: string;
+  customerCode?: string;
   customerName: string;
   customerTaxId?: string;
   customerEmail?: string;
