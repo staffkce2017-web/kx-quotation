@@ -1,4 +1,18 @@
 import { Quotation, QuotationItem } from '../types';
+import { normalizeQuotationItemUnit } from './foodDeduplication';
+
+function normalizeRememberedItem(item: RememberedItem): RememberedItem {
+  const normalized = normalizeQuotationItemUnit({
+    id: item.id,
+    description: item.description,
+    quantity: 1,
+    unit: item.unit || 'รายการ',
+    unitPrice: item.unitPrice,
+    discountPercent: item.discountPercent || 0,
+    amount: item.unitPrice,
+  });
+  return normalized.unit !== item.unit ? { ...item, unit: normalized.unit } : item;
+}
 
 export interface RememberedItem {
   id: string;
@@ -35,7 +49,7 @@ export function getRememberedItems(): RememberedItem[] {
     const raw = localStorage.getItem(GLOBAL_PRICING_MEMORY_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? parsed.map(normalizeRememberedItem) : [];
   } catch {
     return [];
   }
@@ -44,10 +58,11 @@ export function getRememberedItems(): RememberedItem[] {
 // 2. Save an item to global memory
 export function saveItemToPricingMemory(item: QuotationItem, customerName?: string): void {
   if (!item.description || !item.description.trim()) return;
-  const desc = item.description.trim();
-  const price = Number(item.unitPrice) || 0;
-  const unit = (item.unit || '').trim() || 'รายการ';
-  const discount = Number(item.discountPercent) || 0;
+  const normalizedItem = normalizeQuotationItemUnit(item);
+  const desc = normalizedItem.description.trim();
+  const price = Number(normalizedItem.unitPrice) || 0;
+  const unit = (normalizedItem.unit || '').trim() || 'รายการ';
+  const discount = Number(normalizedItem.discountPercent) || 0;
 
   const items = getRememberedItems();
   const existingIndex = items.findIndex((i) => i.description.toLowerCase() === desc.toLowerCase());
@@ -102,17 +117,24 @@ export function getCustomerPreference(customerName: string): CustomerPricingPref
   const cleanName = customerName.trim().toLowerCase();
   const map = getCustomerPreferencesMap();
   
+  const normalizePref = (pref: CustomerPricingPreference): CustomerPricingPreference => ({
+    ...pref,
+    frequentItems: Array.isArray(pref.frequentItems)
+      ? pref.frequentItems.map(normalizeRememberedItem)
+      : [],
+  });
+
   // Exact match first
   for (const [key, val] of Object.entries(map)) {
     if (key.toLowerCase() === cleanName) {
-      return val;
+      return normalizePref(val);
     }
   }
 
   // Partial match
   for (const [key, val] of Object.entries(map)) {
     if (key.toLowerCase().includes(cleanName) || cleanName.includes(key.toLowerCase())) {
-      return val;
+      return normalizePref(val);
     }
   }
 
@@ -143,8 +165,9 @@ export function saveCustomerQuotationMemory(quotation: Quotation): void {
 
   // Merge items into customer's frequent items
   const custItems = existing.frequentItems || [];
-  for (const item of quotation.items) {
-    if (!item.description || !item.description.trim()) continue;
+  for (const rawItem of quotation.items) {
+    if (!rawItem.description || !rawItem.description.trim()) continue;
+    const item = normalizeQuotationItemUnit(rawItem);
     saveItemToPricingMemory(item, customerName);
 
     const desc = item.description.trim();

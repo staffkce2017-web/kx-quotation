@@ -170,6 +170,10 @@ export function isFoodOrCateringItem(
       d.includes('coffee break') ||
       d.includes('meal box') ||
       d.includes('boxed lunch') ||
+      d.includes('lunch box') ||
+      d.includes('ข้าวกล่อง') ||
+      d.includes('เบนโตะ') ||
+      d.includes('bento') ||
       d.includes('buffet') ||
       d.includes('lunch') ||
       d.includes('dinner') ||
@@ -229,6 +233,130 @@ export function isFoodOrCateringItem(
   return isFoodOrCateringItem(combinedDesc);
 }
 
+export function isMaidOvertimeItem(
+  itemOrDesc:
+    | string
+    | (Partial<QuotationItem> & {
+        category?: string;
+        type?: string;
+        name?: string;
+        title?: string;
+        label?: string;
+      })
+): boolean {
+  const text =
+    typeof itemOrDesc === 'string'
+      ? itemOrDesc
+      : [
+          itemOrDesc.description,
+          itemOrDesc.name,
+          itemOrDesc.title,
+          itemOrDesc.label,
+          itemOrDesc.category,
+          itemOrDesc.type,
+        ]
+          .filter(Boolean)
+          .join(' ');
+  const lower = (text || '').toLowerCase();
+  if (!lower) return false;
+
+  const hasMaidKeyword =
+    lower.includes('แม่บ้าน') ||
+    lower.includes('housekeep') ||
+    /\bmaid\b/i.test(lower);
+  if (!hasMaidKeyword) return false;
+
+  const hasOvertimeContext =
+    lower.includes('โอที') ||
+    lower.includes('ค่าแม่บ้าน') ||
+    lower.includes('ล่วงเวลา') ||
+    lower.includes('เกินเวลา') ||
+    lower.includes('overtime') ||
+    /(?:^|[\s(/\-:,])ot(?:$|[\s)/\-:,])/i.test(lower);
+
+  if (hasOvertimeContext) return true;
+
+  if (typeof itemOrDesc !== 'string') {
+    const unit = String(itemOrDesc.unit || '').trim().toLowerCase();
+    if (/^(?:ชั่วโมง|ชม\.?|hours?|hrs?|hour)$/.test(unit)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function isCorkageFoodItem(
+  itemOrDesc:
+    | string
+    | (Partial<QuotationItem> & {
+        option?: string;
+        bringOwnType?: string;
+        name?: string;
+        title?: string;
+        label?: string;
+      })
+): boolean {
+  if (typeof itemOrDesc === 'string') {
+    const d = itemOrDesc.toLowerCase();
+    return (
+      d.includes('นำเข้า') ||
+      d.includes('corkage') ||
+      d.includes('bring own') ||
+      d.includes('bring-own')
+    );
+  }
+  if (itemOrDesc.option === 'BRING_OWN' || Boolean(itemOrDesc.bringOwnType)) {
+    return true;
+  }
+  const combined = [
+    itemOrDesc.description,
+    itemOrDesc.name,
+    itemOrDesc.title,
+    itemOrDesc.label,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  return (
+    combined.includes('นำเข้า') ||
+    combined.includes('corkage') ||
+    combined.includes('bring own') ||
+    combined.includes('bring-own')
+  );
+}
+
+export function normalizeQuotationItemUnit(
+  item: QuotationItem,
+  meta?: Partial<UpstreamFoodMeta>
+): QuotationItem {
+  if (!item || typeof item !== 'object') return item;
+  const currentUnit = (item.unit || '').trim();
+
+  if (isMaidOvertimeItem(item)) {
+    if (
+      !currentUnit ||
+      /^(?:ชั่วโมง|ชม\.?|hours?|hrs?|hour|รายการ|item|items)$/i.test(currentUnit)
+    ) {
+      return { ...item, unit: 'งาน' };
+    }
+    return item;
+  }
+
+  const itemWithMeta = meta ? { ...meta, ...item } : item;
+  if (isFoodOrCateringItem(itemWithMeta) && !isCorkageFoodItem(itemWithMeta)) {
+    if (/^(?:กล่อง|box|boxes)$/i.test(currentUnit)) {
+      return { ...item, unit: 'ท่าน' };
+    }
+    if (!currentUnit) {
+      const inferred = inferFoodUnit(itemWithMeta, item.description || '');
+      const normalizedInferred = /^(?:กล่อง|box|boxes)$/i.test(inferred) ? 'ท่าน' : inferred;
+      return normalizedInferred ? { ...item, unit: normalizedInferred } : item;
+    }
+  }
+
+  return item;
+}
+
 export function inferFoodUnit(
   meta: Pick<
     UpstreamFoodMeta,
@@ -236,29 +364,35 @@ export function inferFoodUnit(
   >,
   description: string
 ): string {
-  const explicitUnit = (meta.unit || '').trim();
-  if (explicitUnit) return explicitUnit;
-
   const descLower = (description || '').toLowerCase();
-  const qty = meta.quantity ?? meta.qty ?? 1;
-
-  if (
+  const isCorkage =
     meta.option === 'BRING_OWN' ||
-    meta.bringOwnType ||
+    Boolean(meta.bringOwnType) ||
     descLower.includes('นำเข้า') ||
     descLower.includes('corkage') ||
     descLower.includes('bring own') ||
-    descLower.includes('bring-own')
-  ) {
+    descLower.includes('bring-own');
+
+  const explicitUnit = (meta.unit || '').trim();
+  if (explicitUnit) {
+    if (!isCorkage && /^(?:กล่อง|box|boxes)$/i.test(explicitUnit)) {
+      return 'ท่าน';
+    }
+    return explicitUnit;
+  }
+
+  const qty = meta.quantity ?? meta.qty ?? 1;
+
+  if (isCorkage) {
     return qty <= 1 ? 'วัน' : 'ชุด';
   }
 
   if (
     meta.breakStyle === 'SNACK_BOX' ||
     meta.lunchStyle === 'BOXED_LUNCH' ||
-    /snack\s*box|อาหารกล่อง|ข้าวกล่อง|meal\s*box|boxed\s*lunch/i.test(descLower)
+    /snack\s*box|อาหารกล่อง|ข้าวกล่อง|meal\s*box|boxed\s*lunch|lunch\s*box/i.test(descLower)
   ) {
-    return 'กล่อง';
+    return 'ท่าน';
   }
 
   if (
@@ -1006,7 +1140,7 @@ function pickPreferredFoodItem(a: QuotationItem, b: QuotationItem): QuotationIte
   const resolvedDate =
     primary.usageDate || primary.eventDate || secondary.usageDate || secondary.eventDate || '';
 
-  return {
+  return normalizeQuotationItemUnit({
     ...primary,
     unit:
       primary.unit && primary.unit !== 'รายการ'
@@ -1017,7 +1151,7 @@ function pickPreferredFoodItem(a: QuotationItem, b: QuotationItem): QuotationIte
     usageTime: '',
     eventTime: '',
     discountPercent: 0,
-  };
+  });
 }
 
 function areFoodItemsDuplicates(
@@ -1111,24 +1245,24 @@ export function deduplicateFoodItems(
 
     if (!isFoodOrCateringItem(rawItem)) {
       const cleanedNonFoodDesc = cleanItemDescription(rawItem.description || '');
-      result.push(
+      const baseNonFood =
         cleanedNonFoodDesc === (rawItem.description || '')
           ? rawItem
-          : { ...rawItem, description: cleanedNonFoodDesc }
-      );
+          : { ...rawItem, description: cleanedNonFoodDesc };
+      result.push(normalizeQuotationItemUnit(baseNonFood));
       continue;
     }
 
     const cleanedFoodDesc = cleanItemDescription(
       rawItem.description || 'ค่าบริการอาหารและเครื่องดื่ม'
     );
-    const normalizedFood: QuotationItem = {
+    const normalizedFood: QuotationItem = normalizeQuotationItemUnit({
       ...rawItem,
       description: cleanedFoodDesc || 'ค่าบริการอาหารและเครื่องดื่ม',
       discountPercent: 0,
       usageTime: '',
       eventTime: '',
-    };
+    });
 
     const dupPos = foodIndices.findIndex((resIdx) =>
       areFoodItemsDuplicates(result[resIdx], normalizedFood, ignoreDate)

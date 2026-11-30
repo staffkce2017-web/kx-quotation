@@ -168,7 +168,7 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
     const subtotal = qty * price;
     const finalAmount = Math.round(subtotal * 100) / 100;
 
-    const unit = snackFormat === 'break' ? 'ท่าน' : 'กล่อง';
+    const unit = 'ท่าน';
 
     const newItem: QuotationItem = {
       id: `food-snack-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -196,7 +196,7 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
     const subtotal = qty * price;
     const finalAmount = Math.round(subtotal * 100) / 100;
 
-    const unit = mealFormat === 'box' ? 'กล่อง' : 'ท่าน';
+    const unit = 'ท่าน';
 
     const newItem: QuotationItem = {
       id: `food-meal-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -229,7 +229,7 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
       id: `food-snack-${Date.now()}-1`,
       description: getSnackDescription(),
       quantity: sQty,
-      unit: snackFormat === 'break' ? 'ท่าน' : 'กล่อง',
+      unit: 'ท่าน',
       unitPrice: sPrice,
       discountPercent: disc,
       amount: sFinal,
@@ -249,7 +249,7 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
       id: `food-meal-${Date.now()}-2`,
       description: getMealDescription(),
       quantity: mQty,
-      unit: mealFormat === 'box' ? 'กล่อง' : 'ท่าน',
+      unit: 'ท่าน',
       unitPrice: mPrice,
       discountPercent: disc,
       amount: mFinal,
@@ -364,7 +364,7 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
                     <div>
                       <div className="font-bold text-xs text-neutral-900">Snack Box (ชุดกล่อง)</div>
                       <div className="text-[11px] text-neutral-500 mt-0.5">ขนมเบเกอรี่ พร้อมน้ำผลไม้/น้ำดื่ม บรรจุกล่องเดี่ยว</div>
-                      <div className="text-[11px] font-semibold text-amber-700 mt-1">เริ่มต้น ~75 บ./กล่อง</div>
+                      <div className="text-[11px] font-semibold text-amber-700 mt-1">เริ่มต้น ~75 บ./ท่าน</div>
                     </div>
                   </button>
                 </div>
@@ -434,7 +434,7 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
                 <div>
                   <label className="block font-semibold text-neutral-700 mb-1 flex items-center gap-1">
                     <Users className="w-3.5 h-3.5 text-neutral-500" />
-                    <span>จำนวน ({snackFormat === 'break' ? 'ท่าน' : 'กล่อง'}):</span>
+                    <span>จำนวน (ท่าน):</span>
                   </label>
                   <input
                     type="number"
@@ -448,7 +448,7 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
                 <div>
                   <label className="block font-semibold text-neutral-700 mb-1 flex items-center gap-1">
                     <Tag className="w-3.5 h-3.5 text-neutral-500" />
-                    <span>ราคา/{snackFormat === 'break' ? 'ท่าน' : 'กล่อง'} (บาท):</span>
+                    <span>ราคา/ท่าน (บาท):</span>
                   </label>
                   <input
                     type="number"
@@ -513,8 +513,8 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
                 </div>
                 <div className="text-neutral-800 font-semibold">{getSnackDescription()}</div>
                 <div className="text-[11px] text-neutral-600 flex gap-3">
-                  <span>จำนวน: {snackQuantity} {snackFormat === 'break' ? 'ท่าน' : 'กล่อง'}</span>
-                  <span>ราคา: ฿{formatCurrency(snackPricePerUnit)}/{snackFormat === 'break' ? 'ท่าน' : 'กล่อง'}</span>
+                  <span>จำนวน: {snackQuantity} ท่าน</span>
+                  <span>ราคา: ฿{formatCurrency(snackPricePerUnit)}/ท่าน</span>
                   <span>เวลา: {snackCustomTime}</span>
                 </div>
               </div>
@@ -548,7 +548,7 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
                       <div className="font-bold text-xs text-neutral-900">อาหารกล่อง (Meal Box)</div>
                     </div>
                     <div className="text-[11px] text-neutral-500 mt-1">ข้าวกล่อง/เบนโตะ สะดวก รวดเร็ว</div>
-                    <div className="text-[11px] font-semibold text-orange-700 mt-1">เริ่มต้น ~120 บ./กล่อง</div>
+                    <div className="text-[11px] font-semibold text-orange-700 mt-1">เริ่มต้น ~120 บ./ท่าน</div>
                   </button>
 
                   <button
@@ -625,7 +625,7 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
                 <div>
                   <label className="block font-semibold text-neutral-700 mb-1 flex items-center gap-1">
                     <Users className="w-3.5 h-3.5 text-neutral-500" />
-                    <span>จำนวน ({mealFormat === 'box' ? 'กล่อง' : 'ท่าน'}):</span>
+                    <span>จำนวน (ท่าน):</span>
                   </label>
                   <input
                     type="number"
@@ -639,7 +639,7 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
                 <div>
                   <label className="block font-semibold text-neutral-700 mb-1 flex items-center gap-1">
                     <Tag className="w-3.5 h-3.5 text-neutral-500" />
-                    <span>ราคา/{mealFormat === 'box' ? 'กล่อง' : 'ท่าน'} (บาท):</span>
+                    <span>ราคา/ท่าน (บาท):</span>
                   </label>
                   <input
                     type="number"
@@ -704,8 +704,8 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
                 </div>
                 <div className="text-neutral-800 font-semibold">{getMealDescription()}</div>
                 <div className="text-[11px] text-neutral-600 flex gap-3">
-                  <span>จำนวน: {mealQuantity} {mealFormat === 'box' ? 'กล่อง' : 'ท่าน'}</span>
-                  <span>ราคา: ฿{formatCurrency(mealPricePerUnit)}/{mealFormat === 'box' ? 'กล่อง' : 'ท่าน'}</span>
+                  <span>จำนวน: {mealQuantity} ท่าน</span>
+                  <span>ราคา: ฿{formatCurrency(mealPricePerUnit)}/ท่าน</span>
                   <span>เวลา: {mealCustomTime}</span>
                 </div>
               </div>

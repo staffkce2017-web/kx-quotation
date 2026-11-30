@@ -71,6 +71,7 @@ import {
   deduplicateFoodItems,
   isFoodOrCateringItem,
   computeItemsTotalAmount,
+  normalizeQuotationItemUnit,
 } from '../utils/foodDeduplication';
 import {
   Plus,
@@ -723,7 +724,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
           : hasExplicitTime
           ? (it.usageTime || it.eventTime || '')
           : (isNonRoom ? '' : (fallbackEventTime || ''));
-        return {
+        return normalizeQuotationItemUnit({
           ...it,
           description: desc,
           discountPercent: isNonRoom ? 0 : (it.discountPercent ?? 0),
@@ -731,7 +732,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
           eventDate: resolvedDate,
           usageTime: resolvedTime,
           eventTime: resolvedTime,
-        };
+        });
       })
     );
 
@@ -2172,6 +2173,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
               }
             }
           }
+          updated.unit = normalizeQuotationItemUnit(updated).unit;
         }
 
         // If date changes and item is tied to a catalog room, recalculate weekday/weekend rate
@@ -2527,7 +2529,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     const disc = isNoDiscountItem(desc) ? 0 : (customerDiscountRate || 0);
     const subtotal = preset.unitPrice;
     const discAmount = (subtotal * disc) / 100;
-    const newItem: QuotationItem = {
+    const newItem: QuotationItem = normalizeQuotationItemUnit({
       id: `item-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       description: desc,
       quantity: 1,
@@ -2540,7 +2542,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
       usageTime: isNoDiscountItem(desc) ? '' : (eventTime || '08:00 - 17:00'),
       eventTime: isNoDiscountItem(desc) ? '' : (eventTime || '08:00 - 17:00'),
       roomName: preset.name,
-    };
+    });
     setItems((prev) => [...prev, newItem]);
   };
 
@@ -6752,9 +6754,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         { label: 'เบรคเช้า 1 เบรค', desc: 'ค่าอาหารว่าง (Coffee Break) 1 เบรค (เช้า)', price: 85, unit: 'ท่าน' },
                         { label: 'เบรคบ่าย 1 เบรค', desc: 'ค่าอาหารว่าง (Coffee Break) 1 เบรค (บ่าย)', price: 85, unit: 'ท่าน' },
                         { label: 'เบรค เช้า+บ่าย 2 เบรค', desc: 'ค่าอาหารว่าง (Coffee Break) 2 เบรค (เช้า + บ่าย)', price: 160, unit: 'ท่าน' },
-                        { label: 'Snack Box (เช้า 1 เบรค)', desc: 'ค่าอาหารว่าง (Snack Box) 1 เบรค (เช้า)', price: 75, unit: 'กล่อง' },
-                        { label: 'Snack Box (บ่าย 1 เบรค)', desc: 'ค่าอาหารว่าง (Snack Box) 1 เบรค (บ่าย)', price: 75, unit: 'กล่อง' },
-                        { label: 'Snack Box (เช้า+บ่าย 2 เบรค)', desc: 'ค่าอาหารว่าง (Snack Box) 2 เบรค (เช้า + บ่าย)', price: 140, unit: 'กล่อง' },
+                        { label: 'Snack Box (เช้า 1 เบรค)', desc: 'ค่าอาหารว่าง (Snack Box) 1 เบรค (เช้า)', price: 75, unit: 'ท่าน' },
+                        { label: 'Snack Box (บ่าย 1 เบรค)', desc: 'ค่าอาหารว่าง (Snack Box) 1 เบรค (บ่าย)', price: 75, unit: 'ท่าน' },
+                        { label: 'Snack Box (เช้า+บ่าย 2 เบรค)', desc: 'ค่าอาหารว่าง (Snack Box) 2 เบรค (เช้า + บ่าย)', price: 140, unit: 'ท่าน' },
                       ].map((item) => (
                         <button
                           type="button"
@@ -6804,8 +6806,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {[
-                        { label: 'อาหารกล่อง มื้อกลางวัน', desc: 'ค่าอาหารกล่อง (Meal Box) มื้อกลางวัน', price: 120, unit: 'กล่อง' },
-                        { label: 'อาหารกล่อง มื้อเช้า', desc: 'ค่าอาหารกล่อง (Meal Box) มื้อเช้า', price: 100, unit: 'กล่อง' },
+                        { label: 'อาหารกล่อง มื้อกลางวัน', desc: 'ค่าอาหารกล่อง (Meal Box) มื้อกลางวัน', price: 120, unit: 'ท่าน' },
+                        { label: 'อาหารกล่อง มื้อเช้า', desc: 'ค่าอาหารกล่อง (Meal Box) มื้อเช้า', price: 100, unit: 'ท่าน' },
                         { label: 'บุฟเฟ่ต์ มื้อกลางวัน', desc: 'ค่าอาหารจัดเลี้ยง (บุฟเฟ่ต์ / Buffet) มื้อกลางวัน', price: 280, unit: 'ท่าน' },
                         { label: 'บุฟเฟ่ต์ มื้อเย็น', desc: 'ค่าอาหารจัดเลี้ยง (บุฟเฟ่ต์ / Buffet) มื้อเย็น', price: 320, unit: 'ท่าน' },
                         { label: 'ค็อกเทล มื้อเย็น', desc: 'ค่าอาหารจัดเลี้ยง (ค็อกเทล / Cocktail) มื้อเย็น', price: 350, unit: 'ท่าน' },
@@ -6996,7 +6998,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                 : (customerDiscountRate || 0);
                             const subtotal = fi.unitPrice;
                             const discAmt = (subtotal * disc) / 100;
-                            const newItem: QuotationItem = {
+                            const newItem: QuotationItem = normalizeQuotationItemUnit({
                               id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
                               description: fi.description,
                               quantity: 1,
@@ -7008,7 +7010,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                               eventDate: formData.eventDate || '',
                               usageTime: isFood ? '' : undefined,
                               eventTime: isFood ? '' : undefined,
-                            };
+                            });
                             setItems((prev) => deduplicateFoodItems([...prev, newItem]));
                             setSyncStatusMsg({
                               type: 'success',

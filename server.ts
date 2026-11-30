@@ -128,10 +128,26 @@ function parseFirestoreDoc(docJson: any): any | null {
   return result;
 }
 
+function isSafeQueryValue(val: unknown): val is string {
+  return (
+    typeof val === 'string' &&
+    val.trim().length > 0 &&
+    val.length <= 200 &&
+    !FORBIDDEN_KEYS.has(val.trim()) &&
+    !val.includes('..') &&
+    !/[\x00-\x1f]/.test(val)
+  );
+}
+
+function sanitizeDocIdServer(rawId: string): string {
+  return rawId.trim().replace(/[/\\]/g, '_');
+}
+
 async function fetchFirestoreDocument(collectionName: string, docId: string): Promise<any | null> {
   if (!isSafeId(docId)) return null;
+  const safeDocId = sanitizeDocIdServer(docId);
   try {
-    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/${encodeURIComponent(FIREBASE_DATABASE_ID)}/documents/${encodeURIComponent(collectionName)}/${encodeURIComponent(docId)}`;
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/${encodeURIComponent(FIREBASE_DATABASE_ID)}/documents/${encodeURIComponent(collectionName)}/${encodeURIComponent(safeDocId)}`;
     const resp = await fetch(url, { method: 'GET' });
     if (!resp.ok) return null;
     const json = await resp.json();
@@ -139,6 +155,239 @@ async function fetchFirestoreDocument(collectionName: string, docId: string): Pr
   } catch {
     return null;
   }
+}
+
+async function runFirestoreStructuredQuery(
+  collectionId: string,
+  fieldPath: string,
+  value: string,
+  maxLimit = 10
+): Promise<any[]> {
+  if (!value || !value.trim()) return [];
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/${encodeURIComponent(FIREBASE_DATABASE_ID)}/documents:runQuery`;
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId }],
+          where: {
+            fieldFilter: {
+              field: { fieldPath },
+              op: 'EQUAL',
+              value: { stringValue: value.trim() },
+            },
+          },
+          limit: maxLimit,
+        },
+      }),
+    });
+    if (!resp.ok) return [];
+    const rows = await resp.json();
+    if (!Array.isArray(rows)) return [];
+    const out: any[] = [];
+    for (const row of rows) {
+      const parsed = parseFirestoreDoc(row?.document);
+      if (parsed) out.push(parsed);
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+async function listFirestoreDocuments(collectionId: string, pageSize = 80): Promise<any[]> {
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/${encodeURIComponent(FIREBASE_DATABASE_ID)}/documents/${encodeURIComponent(collectionId)}?pageSize=${pageSize}`;
+    const resp = await fetch(url, { method: 'GET' });
+    if (!resp.ok) return [];
+    const json = await resp.json();
+    if (!Array.isArray(json?.documents)) return [];
+    const out: any[] = [];
+    for (const docJson of json.documents) {
+      const parsed = parseFirestoreDoc(docJson);
+      if (parsed) out.push(parsed);
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+interface ServerLookupCriteria {
+  quoteId?: string;
+  bookingId?: string;
+  confirmationNumber?: string;
+  quotationNumber?: string;
+  customerCode?: string;
+}
+
+function normToken(v?: unknown): string {
+  return typeof v === 'string' ? v.trim().toLowerCase() : '';
+}
+
+function normQuoteNum(v?: unknown): string {
+  return typeof v === 'string'
+    ? v.trim().toLowerCase().replace(/[\s_]+/g, '').replace(/-/g, '/')
+    : '';
+}
+
+function scoreEntryMatch(
+  quotation: any,
+  record: any,
+  criteria: ServerLookupCriteria
+): number {
+  let score = 0;
+  const targetQuoteId = normToken(criteria.quoteId);
+  const targetBookingId = normToken(criteria.bookingId);
+  const targetConfirm = normToken(criteria.confirmationNumber);
+  const targetQuoteNum = normQuoteNum(criteria.quotationNumber);
+  const targetCustomerCode = normToken(criteria.customerCode);
+
+  const qId = normToken(quotation?.id || record?.quotationId);
+  const qNum = normQuoteNum(quotation?.quoteNumber || record?.quotationNumber || record?.quoteNumber);
+  const bId = normToken(quotation?.bookingId || record?.bookingId);
+  const cNo = normToken(quotation?.confirmationNumber || record?.confirmationNumber);
+  const cCode = normToken(quotation?.customer?.customerCode || record?.customerCode);
+
+  if (targetQuoteId && (qId === targetQuoteId || qNum === normQuoteNum(criteria.quoteId))) score += 100;
+  if (targetQuoteNum && qNum && qNum === targetQuoteNum) score += 95;
+  if (targetBookingId && bId && bId === targetBookingId) score += 90;
+  else if (targetBookingId && cNo && cNo === targetBookingId) score += 80;
+  if (targetConfirm && cNo && cNo === targetConfirm) score += 85;
+  else if (targetConfirm && bId && bId === targetConfirm) score += 75;
+  if (targetCustomerCode && cCode && cCode === targetCustomerCode) score += 40;
+  return score;
+}
+
+async function resolveBookingOrQuotationAcrossServerAndFirestore(
+  store: StoredData,
+  criteria: ServerLookupCriteria
+): Promise<{ quotation: any | null; record: any | null } | null> {
+  const candidates: Array<{ quotation: any | null; record: any | null; score: number; time: number }> = [];
+  const addCandidate = (quotation: any | null, record: any | null) => {
+    const score = scoreEntryMatch(quotation, record, criteria);
+    if (score <= 0) return;
+    const ts =
+      new Date(
+        quotation?.updatedAt ||
+          record?.updatedAt ||
+          quotation?.issuedAt ||
+          record?.issuedAt ||
+          quotation?.createdAt ||
+          record?.createdAt ||
+          0
+      ).getTime() || 0;
+    candidates.push({ quotation, record, score, time: ts });
+  };
+
+  // 1. Check local runtime store
+  for (const q of Object.values(store.byQuotationId)) {
+    if (!q || typeof q !== 'object') continue;
+    const linkedRec = q.bookingId ? store.byBookingId[q.bookingId]?.record || null : null;
+    addCandidate(q, linkedRec);
+  }
+  for (const entry of Object.values(store.byBookingId)) {
+    if (!entry || typeof entry !== 'object') continue;
+    const rec = entry.record || entry;
+    const q = entry.quotation || rec?.quotationData || null;
+    addCandidate(q, rec);
+  }
+
+  // 2. Check Firestore REST (parallel direct & indexed queries)
+  const promises: Promise<void>[] = [];
+
+  if (criteria.quoteId && isSafeId(criteria.quoteId)) {
+    promises.push(
+      fetchFirestoreDocument('quotations', criteria.quoteId).then((q) => {
+        if (q) addCandidate(q, null);
+      })
+    );
+  }
+
+  const bookingKeys = Array.from(
+    new Set([criteria.bookingId, criteria.confirmationNumber].filter((v): v is string => Boolean(v && v.trim())))
+  );
+  for (const bk of bookingKeys) {
+    if (isSafeId(bk)) {
+      promises.push(
+        fetchFirestoreDocument('bookingQuotations', bk).then(async (rec) => {
+          if (!rec) return;
+          const q = rec.quotationData || (rec.quotationId ? await fetchFirestoreDocument('quotations', rec.quotationId) : null);
+          addCandidate(q, rec);
+        })
+      );
+    }
+    promises.push(
+      runFirestoreStructuredQuery('quotations', 'bookingId', bk, 5).then((list) =>
+        list.forEach((q) => addCandidate(q, null))
+      ),
+      runFirestoreStructuredQuery('quotations', 'confirmationNumber', bk, 5).then((list) =>
+        list.forEach((q) => addCandidate(q, null))
+      ),
+      runFirestoreStructuredQuery('bookingQuotations', 'bookingId', bk, 5).then((list) =>
+        list.forEach((rec) => addCandidate(rec?.quotationData || null, rec))
+      ),
+      runFirestoreStructuredQuery('bookingQuotations', 'confirmationNumber', bk, 5).then((list) =>
+        list.forEach((rec) => addCandidate(rec?.quotationData || null, rec))
+      )
+    );
+  }
+
+  if (criteria.quotationNumber) {
+    const qn = criteria.quotationNumber.trim();
+    promises.push(
+      runFirestoreStructuredQuery('quotations', 'quoteNumber', qn, 5).then((list) =>
+        list.forEach((q) => addCandidate(q, null))
+      ),
+      runFirestoreStructuredQuery('bookingQuotations', 'quoteNumber', qn, 5).then((list) =>
+        list.forEach((rec) => addCandidate(rec?.quotationData || null, rec))
+      ),
+      runFirestoreStructuredQuery('bookingQuotations', 'quotationNumber', qn, 5).then((list) =>
+        list.forEach((rec) => addCandidate(rec?.quotationData || null, rec))
+      )
+    );
+  }
+
+  if (criteria.customerCode) {
+    const cc = criteria.customerCode.trim();
+    promises.push(
+      runFirestoreStructuredQuery('quotations', 'customer.customerCode', cc, 10).then((list) =>
+        list.forEach((q) => addCandidate(q, null))
+      ),
+      runFirestoreStructuredQuery('bookingQuotations', 'customerCode', cc, 10).then((list) =>
+        list.forEach((rec) => addCandidate(rec?.quotationData || null, rec))
+      )
+    );
+  }
+
+  await Promise.all(promises);
+
+  // 3. If still no exact match found, scan recent Firestore documents for case-insensitive / slash-dash normalized matching
+  if (candidates.length === 0) {
+    const [fsQuotes, fsBookings] = await Promise.all([
+      listFirestoreDocuments('quotations', 100),
+      listFirestoreDocuments('bookingQuotations', 100),
+    ]);
+    fsQuotes.forEach((q) => addCandidate(q, null));
+    fsBookings.forEach((rec) => addCandidate(rec?.quotationData || null, rec));
+  }
+
+  if (candidates.length === 0) return null;
+
+  candidates.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    return b.time - a.time;
+  });
+
+  const best = candidates[0];
+  let quotation = best.quotation;
+  const record = best.record;
+  if (!quotation && record?.quotationId) {
+    quotation = store.byQuotationId[record.quotationId] || (await fetchFirestoreDocument('quotations', record.quotationId));
+  }
+  return { quotation: quotation || null, record: record || null };
 }
 
 function getRequestBaseUrl(req: express.Request): string {
@@ -238,10 +487,54 @@ async function startServer() {
     return res.status(204).end();
   });
 
-  // List all saved quotations from runtime store
-  app.get('/api/quotations', (_req, res) => {
+  // List or query saved quotations from runtime store + Cloud Firestore REST
+  app.get('/api/quotations', async (req, res) => {
     setReadOnlyCors(res);
     const store = readStore();
+
+    const quoteIdParam = typeof req.query.quoteId === 'string' ? req.query.quoteId.trim() : typeof req.query.quotationId === 'string' ? req.query.quotationId.trim() : '';
+    const bookingIdParam = typeof req.query.bookingId === 'string' ? req.query.bookingId.trim() : '';
+    const confirmParam = typeof req.query.confirmationNumber === 'string' ? req.query.confirmationNumber.trim() : '';
+    const quoteNumberParam =
+      typeof req.query.quotationNumber === 'string'
+        ? req.query.quotationNumber.trim()
+        : typeof req.query.quoteNumber === 'string'
+        ? req.query.quoteNumber.trim()
+        : '';
+    const customerCodeParam = typeof req.query.customerCode === 'string' ? req.query.customerCode.trim() : '';
+
+    const hasFilters = Boolean(quoteIdParam || bookingIdParam || confirmParam || quoteNumberParam || customerCodeParam);
+    if (hasFilters) {
+      if (
+        (quoteIdParam && !isSafeQueryValue(quoteIdParam)) ||
+        (bookingIdParam && !isSafeQueryValue(bookingIdParam)) ||
+        (confirmParam && !isSafeQueryValue(confirmParam)) ||
+        (quoteNumberParam && !isSafeQueryValue(quoteNumberParam)) ||
+        (customerCodeParam && !isSafeQueryValue(customerCodeParam))
+      ) {
+        return res.status(400).json({ success: false, error: 'Invalid query parameter' });
+      }
+      const resolved = await resolveBookingOrQuotationAcrossServerAndFirestore(store, {
+        quoteId: quoteIdParam || undefined,
+        bookingId: bookingIdParam || undefined,
+        confirmationNumber: confirmParam || undefined,
+        quotationNumber: quoteNumberParam || undefined,
+        customerCode: customerCodeParam || undefined,
+      });
+      if (!resolved) {
+        return res.json({ success: true, found: false, count: 0, items: [], quotation: null, record: null });
+      }
+      const items = resolved.quotation ? [resolved.quotation] : [];
+      return res.json({
+        success: true,
+        found: true,
+        count: items.length,
+        items,
+        quotation: resolved.quotation,
+        record: resolved.record,
+      });
+    }
+
     const map = new Map<string, any>();
     for (const [id, q] of Object.entries(store.byQuotationId)) {
       if (q && typeof q === 'object') {
@@ -254,6 +547,13 @@ async function startServer() {
         map.set(q.id, q);
       }
     }
+    // Also merge Cloud Firestore quotations so fresh mobile/cloud environments have full data
+    const fsQuotes = await listFirestoreDocuments('quotations', 100);
+    for (const fq of fsQuotes) {
+      if (fq?.id && !map.has(fq.id)) {
+        map.set(fq.id, fq);
+      }
+    }
     const items = Array.from(map.values()).sort((a: any, b: any) =>
       String(b?.updatedAt || b?.createdAt || '').localeCompare(
         String(a?.updatedAt || a?.createdAt || '')
@@ -262,95 +562,67 @@ async function startServer() {
     return res.json({ success: true, count: items.length, items });
   });
 
-  // List or filter booking-linked quotations
+  // List or filter booking-linked quotations across runtime store and Cloud Firestore
   app.get('/api/booking-quotations', async (req, res) => {
     setReadOnlyCors(res);
     const store = readStore();
+    const quoteIdParam = typeof req.query.quoteId === 'string' ? req.query.quoteId.trim() : typeof req.query.quotationId === 'string' ? req.query.quotationId.trim() : '';
     const bookingIdParam = typeof req.query.bookingId === 'string' ? req.query.bookingId.trim() : '';
     const confirmParam = typeof req.query.confirmationNumber === 'string' ? req.query.confirmationNumber.trim() : '';
-    const quoteNumberParam = typeof req.query.quoteNumber === 'string' ? req.query.quoteNumber.trim() : '';
+    const quoteNumberParam =
+      typeof req.query.quotationNumber === 'string'
+        ? req.query.quotationNumber.trim()
+        : typeof req.query.quoteNumber === 'string'
+        ? req.query.quoteNumber.trim()
+        : '';
+    const customerCodeParam = typeof req.query.customerCode === 'string' ? req.query.customerCode.trim() : '';
 
-    if (bookingIdParam) {
-      if (!isSafeId(bookingIdParam)) {
-        return res.status(400).json({ success: false, error: 'Invalid bookingId' });
+    if (quoteIdParam || bookingIdParam || confirmParam || quoteNumberParam || customerCodeParam) {
+      if (
+        (quoteIdParam && !isSafeQueryValue(quoteIdParam)) ||
+        (bookingIdParam && !isSafeQueryValue(bookingIdParam)) ||
+        (confirmParam && !isSafeQueryValue(confirmParam)) ||
+        (quoteNumberParam && !isSafeQueryValue(quoteNumberParam)) ||
+        (customerCodeParam && !isSafeQueryValue(customerCodeParam))
+      ) {
+        return res.status(400).json({ success: false, found: false, error: 'Invalid lookup parameter' });
       }
-      const mappedBookingId = store.confirmationIndex[bookingIdParam] || bookingIdParam;
-      const entry = store.byBookingId[mappedBookingId] || store.byBookingId[bookingIdParam];
-      if (entry) {
-        const quotationData = entry.record?.quotationData || entry.quotation || null;
-        return res.json({
-          success: true,
-          found: true,
-          ...entry.record,
-          record: entry.record,
-          quotationData,
-          quotation: entry.quotation || quotationData,
-        });
-      }
-      const fsRecord = await fetchFirestoreDocument('bookingQuotations', bookingIdParam);
-      if (fsRecord) {
-        const fsQuote = fsRecord.quotationId ? await fetchFirestoreDocument('quotations', fsRecord.quotationId) : null;
-        const quotationData = fsRecord.quotationData || fsQuote || null;
-        return res.json({
-          success: true,
-          found: true,
-          ...fsRecord,
-          record: { ...fsRecord, quotationData },
-          quotationData,
-          quotation: fsQuote || quotationData,
-        });
-      }
-      return res.status(404).json({ success: false, found: false, error: 'Not found' });
-    }
 
-    if (confirmParam) {
-      if (!isSafeId(confirmParam)) {
-        return res.status(400).json({ success: false, error: 'Invalid confirmationNumber' });
-      }
-      const mappedBookingId = store.confirmationIndex[confirmParam] || confirmParam;
-      if (mappedBookingId && store.byBookingId[mappedBookingId]) {
-        const entry = store.byBookingId[mappedBookingId];
-        const quotationData = entry.record?.quotationData || entry.quotation || null;
+      const resolved = await resolveBookingOrQuotationAcrossServerAndFirestore(store, {
+        quoteId: quoteIdParam || undefined,
+        bookingId: bookingIdParam || undefined,
+        confirmationNumber: confirmParam || undefined,
+        quotationNumber: quoteNumberParam || undefined,
+        customerCode: customerCodeParam || undefined,
+      });
+
+      if (resolved && (resolved.quotation || resolved.record)) {
+        const quotationData = resolved.record?.quotationData || resolved.quotation || null;
         return res.json({
           success: true,
           found: true,
-          ...entry.record,
-          record: entry.record,
+          ...(resolved.record || {}),
+          record: resolved.record ? { ...resolved.record, quotationData } : null,
           quotationData,
-          quotation: entry.quotation || quotationData,
-        });
-      }
-      const fsRecord = await fetchFirestoreDocument('bookingQuotations', confirmParam);
-      if (fsRecord) {
-        const fsQuote = fsRecord.quotationId ? await fetchFirestoreDocument('quotations', fsRecord.quotationId) : null;
-        const quotationData = fsRecord.quotationData || fsQuote || null;
-        return res.json({
-          success: true,
-          found: true,
-          ...fsRecord,
-          record: { ...fsRecord, quotationData },
-          quotationData,
-          quotation: fsQuote || quotationData,
+          quotation: resolved.quotation || quotationData,
         });
       }
       return res.status(404).json({ success: false, found: false, error: 'Not found' });
     }
 
     let items = Object.values(store.byBookingId).map((e: any) => e.record || e);
-    if (quoteNumberParam) {
-      items = items.filter(
-        (r: any) => r.quoteNumber === quoteNumberParam || r.quotationNumber === quoteNumberParam
-      );
+    if (items.length === 0) {
+      items = await listFirestoreDocuments('bookingQuotations', 80);
     }
     items.sort((a: any, b: any) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
     return res.json({ success: true, count: items.length, items });
   });
 
-  // Lookup quotation by bookingId (or confirmationNumber)
+  // Lookup quotation by bookingId (or confirmationNumber / quoteNumber / customerCode)
   const handleGetByBookingId = async (req: express.Request, res: express.Response) => {
     setReadOnlyCors(res);
     const rawId = req.params.bookingId;
-    if (!isSafeId(rawId)) {
+    if (!isSafeQueryValue(rawId)) {
       return res.status(400).json({ success: false, found: false, error: 'Invalid bookingId parameter' });
     }
 
@@ -369,20 +641,20 @@ async function startServer() {
       });
     }
 
-    // Firestore REST fallback (so reads survive container restarts)
-    const fsRecord = await fetchFirestoreDocument('bookingQuotations', rawId);
-    if (fsRecord) {
-      const fsQuote = fsRecord.quotationId
-        ? await fetchFirestoreDocument('quotations', fsRecord.quotationId)
-        : null;
-      const quotationData = fsRecord.quotationData || fsQuote || null;
+    const resolved = await resolveBookingOrQuotationAcrossServerAndFirestore(store, {
+      bookingId: rawId,
+      confirmationNumber: rawId,
+      quotationNumber: rawId,
+    });
+    if (resolved && (resolved.quotation || resolved.record)) {
+      const quotationData = resolved.record?.quotationData || resolved.quotation || null;
       return res.json({
         success: true,
         found: true,
-        ...fsRecord,
-        record: { ...fsRecord, quotationData },
+        ...(resolved.record || {}),
+        record: resolved.record ? { ...resolved.record, quotationData } : null,
         quotationData,
-        quotation: fsQuote || quotationData,
+        quotation: resolved.quotation || quotationData,
       });
     }
 
@@ -397,11 +669,11 @@ async function startServer() {
   app.get('/api/booking-quotations/:bookingId', handleGetByBookingId);
   app.get('/api/quotations/by-booking/:bookingId', handleGetByBookingId);
 
-  // Lookup quotation by quotationId (or bookingId fallback)
+  // Lookup quotation by quotationId (or bookingId / confirmationNumber / quotationNumber fallback)
   app.get('/api/quotations/:id', async (req, res) => {
     setReadOnlyCors(res);
     const rawId = req.params.id;
-    if (!isSafeId(rawId)) {
+    if (!isSafeQueryValue(rawId)) {
       return res.status(400).json({ success: false, found: false, error: 'Invalid quotation id' });
     }
 
@@ -427,14 +699,18 @@ async function startServer() {
       });
     }
 
-    // Firestore REST fallback
-    const fsQuote = await fetchFirestoreDocument('quotations', rawId);
-    if (fsQuote) {
+    const resolved = await resolveBookingOrQuotationAcrossServerAndFirestore(store, {
+      quoteId: rawId,
+      bookingId: rawId,
+      confirmationNumber: rawId,
+      quotationNumber: rawId,
+    });
+    if (resolved && resolved.quotation) {
       return res.json({
         success: true,
         found: true,
-        quotation: fsQuote,
-        record: null,
+        quotation: resolved.quotation,
+        record: resolved.record || null,
       });
     }
 

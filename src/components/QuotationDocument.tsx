@@ -33,6 +33,7 @@ import {
   normalizeComparableDate,
   computeItemsTotalAmount,
   cleanItemDescription,
+  normalizeQuotationItemUnit,
 } from '../utils/foodDeduplication';
 
 function ProcessedSignatureImg({ src, alt, height, className }: { src: string; alt: string; height: number; className: string }) {
@@ -102,15 +103,19 @@ export function consolidateDocumentItems(items: QuotationItem[]): QuotationItem[
     }
 
     cleanDesc = cleanItemDescription(cleanDesc);
+    const normalizedItem = normalizeQuotationItemUnit({
+      ...item,
+      description: cleanDesc || item.description,
+    });
 
-    const isFood = isFoodOrCateringItem(item) || isFoodOrCateringItem(cleanDesc);
-    const time = isFood ? '' : (item.usageTime || item.eventTime || '').trim();
-    const unitPrice = Number(item.unitPrice) || 0;
-    const discountPercent = isFood ? 0 : (Number(item.discountPercent) || 0);
-    const unit = (item.unit || '').trim();
-    const itemDate = (item.usageDate || item.eventDate || '').trim();
+    const isFood = isFoodOrCateringItem(normalizedItem) || isFoodOrCateringItem(cleanDesc);
+    const time = isFood ? '' : (normalizedItem.usageTime || normalizedItem.eventTime || '').trim();
+    const unitPrice = Number(normalizedItem.unitPrice) || 0;
+    const discountPercent = isFood ? 0 : (Number(normalizedItem.discountPercent) || 0);
+    const unit = (normalizedItem.unit || '').trim();
+    const itemDate = (normalizedItem.usageDate || normalizedItem.eventDate || '').trim();
     const normItemDate = normalizeComparableDate(itemDate);
-    const itemJobTitle = (item.jobTitle || '').trim();
+    const itemJobTitle = (normalizedItem.jobTitle || '').trim();
 
     const existingIndex = result.findIndex(
       (r) =>
@@ -140,7 +145,7 @@ export function consolidateDocumentItems(items: QuotationItem[]): QuotationItem[
         ? Array.from(new Set([...existingNormDates, normItemDate]))
         : existingNormDates;
 
-      const mergedQty = (Number(existing.quantity) || 1) + (Number(item.quantity) || 1);
+      const mergedQty = (Number(existing.quantity) || 1) + (Number(normalizedItem.quantity) || 1);
       const subtotal = mergedQty * unitPrice;
       const discountAmount = (subtotal * discountPercent) / 100;
       const mergedAmount = Math.max(0, Math.round((subtotal - discountAmount) * 100) / 100);
@@ -160,13 +165,14 @@ export function consolidateDocumentItems(items: QuotationItem[]): QuotationItem[
       const dates = itemDate ? [itemDate] : [];
       const formattedDate = itemDate ? formatThaiDateSmart(itemDate) : '';
       result.push({
-        ...item,
-        description: cleanDesc || item.description,
+        ...normalizedItem,
+        description: cleanDesc || normalizedItem.description,
+        unit,
         discountPercent,
         usageDate: formattedDate || itemDate,
         eventDate: formattedDate || itemDate,
-        usageTime: isFood ? '' : (item.usageTime || ''),
-        eventTime: isFood ? '' : (item.eventTime || ''),
+        usageTime: isFood ? '' : (normalizedItem.usageTime || ''),
+        eventTime: isFood ? '' : (normalizedItem.eventTime || ''),
         jobTitle: itemJobTitle,
         _dates: dates,
         _normDates: normItemDate ? [normItemDate] : [],

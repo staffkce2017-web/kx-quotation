@@ -21,10 +21,13 @@ import { isNoDiscountItem } from './thaiBahtText';
 import {
   UpstreamFoodMeta,
   isFoodOrCateringItem,
+  isMaidOvertimeItem,
   inferFoodUnit,
   buildUpstreamFoodDescription,
   deduplicateFoodItems,
   cleanItemDescription,
+  normalizeQuotationItemUnit,
+  sanitizeQuotationFoodItems,
 } from './foodDeduplication';
 
 export interface BookingIncomingLineItem {
@@ -376,11 +379,147 @@ function parseBooleanValue(val: unknown): boolean | undefined {
   return undefined;
 }
 
-/**
- * Parse URL query parameters from window.location.search (or a search string).
- */
-export function parseBookingParamsFromSearch(search: string): BookingPrefillParams {
+function decodeUtf8Base64(b64: string): string | null {
+  try {
+    let normalized = b64.trim().replace(/-/g, '+').replace(/_/g, '/');
+    while (normalized.length % 4 !== 0) normalized += '=';
+    if (!/^[A-Za-z0-9+/=]+$/.test(normalized)) return null;
+    const binary = atob(normalized);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    if (typeof TextDecoder !== 'undefined') {
+      return new TextDecoder('utf-8').decode(bytes);
+    }
+    return decodeURIComponent(escape(binary));
+  } catch {
+    return null;
+  }
+}
+
+function tryParseEmbeddedJsonOrBase64(rawVal: string | null): unknown {
+  if (!rawVal) return null;
+  const trimmed = rawVal.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    try {
+      return JSON.parse(trimmed);
+    } catch {
+      // fallback to base64
+    }
+  }
+  if (trimmed.length >= 16) {
+    const decoded = decodeUtf8Base64(trimmed);
+    if (decoded && (decoded.trim().startsWith('{') || decoded.trim().startsWith('['))) {
+      try {
+        return JSON.parse(decoded);
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
+function buildSearchParamsWithHash(search: string, hash?: string): URLSearchParams {
   const sp = new URLSearchParams(search || '');
+  const rawHash = (hash || '').trim();
+  if (!rawHash) return sp;
+  const qIdx = rawHash.indexOf('?');
+  const hashQuery = qIdx >= 0 ? rawHash.slice(qIdx + 1) : rawHash.replace(/^#\/?/, '');
+  if (hashQuery && hashQuery.includes('=')) {
+    try {
+      const hp = new URLSearchParams(hashQuery);
+      hp.forEach((val, key) => {
+        if (!sp.has(key) && val) {
+          sp.set(key, val);
+        }
+      });
+    } catch {
+      // ignore invalid hash query
+    }
+  }
+  return sp;
+}
+
+function looksLikeFullQuotationObject(obj: unknown): obj is Partial<Quotation> {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return false;
+  const rec = obj as Record<string, any>;
+  return Boolean(
+    Array.isArray(rec.items) &&
+      rec.items.length > 0 &&
+      rec.customer &&
+      typeof rec.customer === 'object' &&
+      (rec.quoteNumber || rec.quotationNumber || rec.bookingId || rec.confirmationNumber || rec.id || rec.customer?.name)
+  );
+}
+
+/**
+ * Extract a complete Quotation snapshot attached directly inside URL query/hash params
+ * (e.g., ?quotation=... or ?snapshot=... or ?data=...), supporting JSON and UTF-8 Base64/Base64URL.
+ */
+export function extractAttachedQuotationFromLocation(
+  search: string,
+  hash?: string
+): Quotation | null {
+  const sp = buildSearchParamsWithHash(search, hash);
+  const payloadKeys = ['quotation', 'quotationData', 'snapshot', 'data', 'payload', 'quote', 'q', 'encoded', 'fallback'];
+  for (const key of payloadKeys) {
+    const raw = sp.get(key);
+    if (!raw) continue;
+    const parsed = tryParseEmbeddedJsonOrBase64(raw);
+    if (!parsed || typeof parsed !== 'object') continue;
+    const candidates = [
+      parsed,
+      (parsed as any).quotation,
+      (parsed as any).quotationData,
+      (parsed as any).record?.quotationData,
+      (parsed as any).data,
+    ];
+    for (const c of candidates) {
+      if (looksLikeFullQuotationObject(c)) {
+        const qNum = String((c as any).quoteNumber || (c as any).quotationNumber || '').trim();
+        const normalized: Quotation = sanitizeQuotationFoodItems({
+          ...(c as Quotation),
+          id: String((c as any).id || `url-${Date.now()}`),
+          quoteNumber: qNum || String((c as any).confirmationNumber || (c as any).bookingId || 'DRAFT'),
+          issueDate: (c as any).issueDate || new Date().toISOString().split('T')[0],
+          jobTitle: (c as any).jobTitle || '',
+          customer: {
+            name: (c as any).customer?.name || '',
+            taxId: (c as any).customer?.taxId || '',
+            address: (c as any).customer?.address || '',
+            customerCode: (c as any).customer?.customerCode || (c as any).customerCode || '',
+            contactPerson: (c as any).customer?.contactPerson || '',
+            mobile: (c as any).customer?.mobile || (c as any).customer?.phone || '',
+            phone: (c as any).customer?.phone || (c as any).customer?.mobile || '',
+            email: (c as any).customer?.email || '',
+            department: (c as any).customer?.department,
+            discountRate: (c as any).customer?.discountRate ?? 0,
+          },
+          items: (c as any).items || [],
+          totalAmount: Number((c as any).totalAmount) || 0,
+          paymentTermType: (c as any).paymentTermType || 'PRIVATE_7_DAYS',
+          paymentDueDate: (c as any).paymentDueDate || new Date().toISOString().split('T')[0],
+          cancellationNoticeDate: (c as any).cancellationNoticeDate || new Date().toISOString().split('T')[0],
+          status: (c as any).status || 'DRAFT',
+          statusLogs: Array.isArray((c as any).statusLogs) ? (c as any).statusLogs : [],
+          createdAt: (c as any).createdAt || new Date().toISOString(),
+          updatedAt: (c as any).updatedAt || new Date().toISOString(),
+        });
+        return normalized;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Parse URL query parameters from window.location.search (and optional window.location.hash).
+ */
+export function parseBookingParamsFromSearch(search: string, hash?: string): BookingPrefillParams {
+  const sp = buildSearchParamsWithHash(search, hash);
 
   const getFirst = (keys: string[], maxLen = 500): string | undefined => {
     for (const k of keys) {
@@ -413,7 +552,14 @@ export function parseBookingParamsFromSearch(search: string): BookingPrefillPara
 
   const rawMode = getFirst(['mode', 'action', 'view'], 32)?.toLowerCase();
   let mode: BookingPrefillParams['mode'];
-  if (rawMode === 'view' || rawMode === 'quotation' || rawMode === 'preview') {
+  if (
+    rawMode === 'view' ||
+    rawMode === 'quotation' ||
+    rawMode === 'preview' ||
+    rawMode === '1' ||
+    rawMode === 'true' ||
+    rawMode === 'yes'
+  ) {
     mode = 'view';
   } else if (rawMode === 'edit') {
     mode = 'edit';
@@ -532,7 +678,7 @@ export function parseBookingParamsFromSearch(search: string): BookingPrefillPara
   const cateringRequestedVal =
     parseBooleanValue(sp.get('cateringRequested') ?? sp.get('catering_requested') ?? cateringObj?.requested);
 
-  return {
+  const directParams: BookingPrefillParams = {
     bookingId: getFirst(['bookingId', 'booking_id'], 128),
     confirmationNumber: getFirst(
       ['confirmationNumber', 'confirmation_number', 'confirmNo', 'bookingNo', 'bookingNumber'],
@@ -662,7 +808,7 @@ export function parseBookingParamsFromSearch(search: string): BookingPrefillPara
       128
     ),
     mode,
-    viewQuoteId: getFirst(['viewQuote', 'quoteId', 'quotationId'], 128),
+    viewQuoteId: getFirst(['viewQuote', 'view_quote', 'quoteId', 'quote_id', 'quotationId', 'quotation_id'], 128),
     callbackUrl: sanitizeSafeHttpUrl(rawCallback),
 
     // Room pricing
@@ -946,6 +1092,24 @@ export function parseBookingParamsFromSearch(search: string): BookingPrefillPara
     items: parsedItems,
     foodItems: foodItemsArr,
   };
+
+  // Merge any attached JSON/Base64 fallback payload in query/hash params (data/payload/booking/quotation/snapshot/q)
+  let attachedPrefill: BookingPrefillParams | null = null;
+  for (const key of ['data', 'payload', 'booking', 'bookingData', 'quotation', 'quotationData', 'snapshot', 'quote', 'q', 'encoded', 'fallback']) {
+    const rawEmbedded = sp.get(key);
+    if (!rawEmbedded) continue;
+    const decoded = tryParseEmbeddedJsonOrBase64(rawEmbedded);
+    if (decoded && typeof decoded === 'object') {
+      const parsedEmbedded = parseBookingPrefillFromObject(decoded);
+      if (parsedEmbedded) {
+        attachedPrefill = attachedPrefill
+          ? mergeBookingPrefillParams(attachedPrefill, parsedEmbedded)
+          : parsedEmbedded;
+      }
+    }
+  }
+
+  return attachedPrefill ? mergeBookingPrefillParams(directParams, attachedPrefill) : directParams;
 }
 
 export function hasBookingPricingOrItems(params: BookingPrefillParams): boolean {
@@ -2298,7 +2462,7 @@ function buildLineFromFee(opts: {
     unitPrice = totalFee;
   }
 
-  return {
+  return normalizeQuotationItemUnit({
     id: `${opts.idPrefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     description: cleanItemDescription(opts.description),
     quantity: qty,
@@ -2310,7 +2474,7 @@ function buildLineFromFee(opts: {
     eventDate: opts.usageDate,
     usageTime: opts.usageTime || '',
     eventTime: opts.usageTime || '',
-  };
+  });
 }
 
 /**
@@ -2466,19 +2630,22 @@ export function buildBookingPrefillQuotation(
       desc
     );
 
-    return {
-      id: rawFood.id || `food-${baseTs}-${idx}`,
-      description: desc,
-      quantity: qty,
-      unit,
-      unitPrice,
-      discountPercent: 0,
-      amount,
-      usageDate: itemDate,
-      eventDate: itemDate,
-      usageTime: '',
-      eventTime: '',
-    };
+    return normalizeQuotationItemUnit(
+      {
+        id: rawFood.id || `food-${baseTs}-${idx}`,
+        description: desc,
+        quantity: qty,
+        unit,
+        unitPrice,
+        discountPercent: 0,
+        amount,
+        usageDate: itemDate,
+        eventDate: itemDate,
+        usageTime: '',
+        eventTime: '',
+      },
+      meta
+    );
   };
 
   // 2. Collect explicit incoming items (preferring authoritative foodItems over duplicate FOOD rows in lineItems)
@@ -2575,23 +2742,37 @@ export function buildBookingPrefillQuotation(
           ? findMatchingCatalogRoom(inc.roomName || desc, catalog, resolvedFloor)
           : undefined;
 
-      items.push({
-        id: inc.id || `item-${baseTs}-${idx}`,
+      const rawIncUnit = (inc.unit || '').trim();
+      const isMaidOt = isMaidOvertimeItem({
         description: desc,
-        quantity: qty,
-        unit: (inc.unit || (isOt ? 'ชั่วโมง' : isRoom ? 'ห้อง' : 'รายการ')).trim(),
-        unitPrice: round2(unitPrice),
-        discountPercent: discPct,
-        amount,
-        usageDate: itemDate,
-        eventDate: itemDate,
-        usageTime: itemTime,
-        eventTime: itemTime,
-        roomName: inc.roomName || itemMatchedRoom?.name || (isRoom ? resolvedRoomDisplay || undefined : undefined),
-        roomId: inc.roomId || itemMatchedRoom?.id || (isRoom ? matchedRoom?.id || params.roomCode : undefined),
-        jobTitle: inc.jobTitle || (isRoom ? resolvedJobTitle || undefined : undefined),
-        rateType: isRoom ? 'custom' : undefined,
+        category: inc.category || inc.type,
+        unit: rawIncUnit,
       });
+      const resolvedUnit = isMaidOt
+        ? !rawIncUnit || /^(?:ชั่วโมง|ชม\.?|hours?|hrs?|hour|รายการ|item|items)$/i.test(rawIncUnit)
+          ? 'งาน'
+          : rawIncUnit
+        : rawIncUnit || (isOt ? 'ชั่วโมง' : isRoom ? 'ห้อง' : 'รายการ');
+
+      items.push(
+        normalizeQuotationItemUnit({
+          id: inc.id || `item-${baseTs}-${idx}`,
+          description: desc,
+          quantity: qty,
+          unit: resolvedUnit,
+          unitPrice: round2(unitPrice),
+          discountPercent: discPct,
+          amount,
+          usageDate: itemDate,
+          eventDate: itemDate,
+          usageTime: itemTime,
+          eventTime: itemTime,
+          roomName: inc.roomName || itemMatchedRoom?.name || (isRoom ? resolvedRoomDisplay || undefined : undefined),
+          roomId: inc.roomId || itemMatchedRoom?.id || (isRoom ? matchedRoom?.id || params.roomCode : undefined),
+          jobTitle: inc.jobTitle || (isRoom ? resolvedJobTitle || undefined : undefined),
+          rateType: isRoom ? 'custom' : undefined,
+        })
+      );
     });
   }
 
@@ -2754,15 +2935,16 @@ export function buildBookingPrefillQuotation(
         : 0;
     if (otFee > 0) {
       const baseOtDesc = (params.overtimeDescription || 'ค่าบริการล่วงเวลา (OT / ค่าบริการเกินเวลา)').trim();
+      const isMaidOt = isMaidOvertimeItem(baseOtDesc);
       extraOtItems.push(
         buildLineFromFee({
           idPrefix: 'ot-item',
           description: baseOtDesc,
           fee: otFee,
           quantity: params.overtimeHours,
-          unit: params.overtimeHours ? 'ชั่วโมง' : 'รายการ',
+          unit: isMaidOt ? 'งาน' : params.overtimeHours ? 'ชั่วโมง' : 'รายการ',
           unitPrice: params.overtimeRate,
-          defaultUnit: 'รายการ',
+          defaultUnit: isMaidOt ? 'งาน' : 'รายการ',
           usageDate: eventDate,
           usageTime: params.overtimeTimeRange || '',
         })
@@ -3414,3 +3596,356 @@ export function appendQuotationInfoToCallbackUrl(
     return callbackUrl;
   }
 }
+
+export interface QuotationLookupCriteria {
+  quoteId?: string;
+  bookingId?: string;
+  confirmationNumber?: string;
+  quotationNumber?: string;
+  customerCode?: string;
+}
+
+export function normalizeLookupToken(val?: string): string {
+  return (val || '').trim().toLowerCase();
+}
+
+export function normalizeQuoteNumberToken(val?: string): string {
+  return (val || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_]+/g, '')
+    .replace(/-/g, '/');
+}
+
+export function scoreQuotationMatch(
+  q: Partial<Quotation> | null | undefined,
+  criteria: QuotationLookupCriteria
+): number {
+  if (!q) return 0;
+  let score = 0;
+
+  const targetQuoteId = normalizeLookupToken(criteria.quoteId);
+  const targetBookingId = normalizeLookupToken(criteria.bookingId);
+  const targetConfirm = normalizeLookupToken(criteria.confirmationNumber);
+  const targetQuoteNum = normalizeQuoteNumberToken(criteria.quotationNumber);
+  const targetCustomerCode = normalizeLookupToken(criteria.customerCode);
+
+  const qId = normalizeLookupToken(q.id);
+  const qNum = normalizeQuoteNumberToken(q.quoteNumber);
+  const qBookingId = normalizeLookupToken(q.bookingId);
+  const qConfirm = normalizeLookupToken(q.confirmationNumber);
+  const qCustomerCode = normalizeLookupToken(q.customer?.customerCode);
+
+  if (targetQuoteId && (qId === targetQuoteId || qNum === normalizeQuoteNumberToken(criteria.quoteId))) {
+    score += 100;
+  }
+  if (targetQuoteNum && qNum && qNum === targetQuoteNum) {
+    score += 95;
+  }
+  if (targetBookingId && qBookingId && qBookingId === targetBookingId) {
+    score += 90;
+  } else if (targetBookingId && qConfirm && qConfirm === targetBookingId) {
+    score += 80;
+  }
+  if (targetConfirm && qConfirm && qConfirm === targetConfirm) {
+    score += 85;
+  } else if (targetConfirm && qBookingId && qBookingId === targetConfirm) {
+    score += 75;
+  }
+  if (targetCustomerCode && qCustomerCode && qCustomerCode === targetCustomerCode) {
+    score += 40;
+  }
+
+  return score;
+}
+
+export function pickBestMatchingQuotation(
+  candidates: Quotation[],
+  criteria: QuotationLookupCriteria
+): Quotation | null {
+  if (!candidates || candidates.length === 0) return null;
+  let best: Quotation | null = null;
+  let bestScore = 0;
+  let bestTime = -1;
+
+  for (const cand of candidates) {
+    if (!cand) continue;
+    const s = scoreQuotationMatch(cand, criteria);
+    if (s <= 0) continue;
+    const t =
+      new Date(cand.updatedAt || cand.issuedAt || cand.createdAt || cand.issueDate || 0).getTime() || 0;
+    if (s > bestScore || (s === bestScore && t > bestTime)) {
+      best = cand;
+      bestScore = s;
+      bestTime = t;
+    }
+  }
+
+  return best ? sanitizeQuotationFoodItems(best) : null;
+}
+
+export function buildQuotationFromBookingRecord(
+  record: BookingQuotationRecord,
+  fallbackParams?: BookingPrefillParams
+): Quotation | null {
+  if (!record) return null;
+  if (record.quotationData && Array.isArray(record.quotationData.items) && record.quotationData.items.length > 0) {
+    return sanitizeQuotationFoodItems({
+      ...record.quotationData,
+      bookingId: record.quotationData.bookingId || record.bookingId,
+      confirmationNumber: record.quotationData.confirmationNumber || record.confirmationNumber,
+      quoteNumber: record.quotationData.quoteNumber || record.quoteNumber || record.quotationNumber || '',
+    });
+  }
+
+  const mergedParams = mergeBookingRecordIntoPrefill(fallbackParams || {}, record, record.quotationData || null);
+  const built = buildBookingPrefillQuotation(mergedParams);
+  const nowIso = new Date().toISOString();
+  const quoteNumber =
+    (record.quotationNumber || record.quoteNumber || built.quoteNumber || record.confirmationNumber || record.bookingId || '').trim() ||
+    'ใบเสนอราคา';
+
+  return sanitizeQuotationFoodItems({
+    id: record.quotationId || `rec-${record.bookingId || Date.now()}`,
+    quoteNumber,
+    issueDate: record.issueDate || built.issueDate || nowIso.split('T')[0],
+    issuedAt: record.issuedAt || built.issuedAt,
+    jobTitle: record.jobTitle || built.jobTitle || '',
+    eventDate: record.eventDate || built.eventDate,
+    usageDate: record.eventDate || built.usageDate,
+    eventTime: record.eventTime || built.eventTime,
+    customer: {
+      name: record.customerName || built.customer?.name || '',
+      taxId: record.customerTaxId || built.customer?.taxId || '',
+      address: built.customer?.address || '',
+      customerCode: record.customerCode || built.customer?.customerCode || '',
+      contactPerson: built.customer?.contactPerson || '',
+      mobile: record.customerPhone || built.customer?.mobile || '',
+      phone: record.customerPhone || built.customer?.phone || '',
+      email: record.customerEmail || built.customer?.email || '',
+      department: built.customer?.department,
+      discountRate: built.customer?.discountRate ?? 0,
+    },
+    items: (built.items && built.items.length > 0 ? built.items : []) as QuotationItem[],
+    totalAmount: record.totalAmount ?? built.totalAmount ?? 0,
+    paymentTermType: built.paymentTermType || 'PRIVATE_7_DAYS',
+    paymentDueDate: record.summary?.paymentDueDate || built.paymentDueDate || nowIso.split('T')[0],
+    cancellationNoticeDate:
+      record.summary?.cancellationNoticeDate || built.cancellationNoticeDate || nowIso.split('T')[0],
+    overtimeNote: built.overtimeNote || 'กรณีใช้งานเกิน 18.00 จะมีค่าบริการจัดสถานที่',
+    specialRemarks: record.summary?.specialRemarks || built.specialRemarks || '',
+    bankInfo: {
+      bankName: 'ธนาคารกรุงเทพ',
+      branch: 'สาขา ม.เทคโนโลยีพระจอมเกล้าธนบุรี',
+      accountName: 'มจธ.สำนักเคเอกซ์',
+      accountNumber: '037-7-14212-0',
+      qrPromptPayCode: '0994000160097',
+    },
+    signatures: {
+      receivedBy: { name: '', date: '' },
+      preparedBy: { name: record.preparedBy || 'พจนา', date: record.issueDate || built.issueDate || nowIso.split('T')[0] },
+      approvedBy: { name: 'ศิริวรรณ', date: record.issueDate || built.issueDate || nowIso.split('T')[0] },
+      authorizedSignature: { name: 'ดร.ภัทร บุณยรัตพันธุ์', date: record.issueDate || built.issueDate || nowIso.split('T')[0] },
+    },
+    status: record.status || 'DRAFT',
+    statusLogs: [],
+    bookingId: record.bookingId || built.bookingId,
+    confirmationNumber: record.confirmationNumber || built.confirmationNumber,
+    attendees: record.attendees ?? built.attendees,
+    bookingRoomName: record.roomName || built.bookingRoomName,
+    bookingRoomCode: record.roomCode || built.bookingRoomCode,
+    bookingRoomLabel: record.roomLabel || built.bookingRoomLabel,
+    bookingFloor: record.floor || built.bookingFloor,
+    documentUrl: record.documentUrl,
+    quotationUrl: record.quotationUrl,
+    fileUrl: record.fileUrl,
+    pdfUrl: record.pdfUrl,
+    fileName: record.fileName,
+    viewUrl: record.viewUrl,
+    printUrl: record.printUrl,
+    createdAt: record.createdAt || nowIso,
+    updatedAt: record.updatedAt || nowIso,
+  });
+}
+
+export function buildFallbackQuotationFromPrefill(
+  params?: BookingPrefillParams | null
+): Quotation | null {
+  if (!params || !hasBookingPrefillParams(params)) return null;
+  const hasMeaningfulContent = Boolean(
+    params.customerName ||
+      params.customerCode ||
+      params.roomName ||
+      params.roomCode ||
+      params.jobTitle ||
+      params.eventTitle ||
+      params.quoteNumber ||
+      params.bookingId ||
+      params.confirmationNumber ||
+      hasBookingPricingOrItems(params)
+  );
+  if (!hasMeaningfulContent) return null;
+
+  const built = buildBookingPrefillQuotation(params);
+  const nowIso = new Date().toISOString();
+  const displayQuoteNum =
+    (
+      built.quoteNumber ||
+      params.quoteNumber ||
+      params.confirmationNumber ||
+      params.bookingId ||
+      params.customerCode ||
+      'ใบเสนอราคา'
+    ).trim();
+
+  return sanitizeQuotationFoodItems({
+    id: params.viewQuoteId || `url-${params.bookingId || params.confirmationNumber || Date.now()}`,
+    quoteNumber: displayQuoteNum,
+    issueDate: built.issueDate || nowIso.split('T')[0],
+    jobTitle: built.jobTitle || '',
+    eventDate: built.eventDate,
+    usageDate: built.usageDate,
+    eventTime: built.eventTime,
+    customer: {
+      name: built.customer?.name || params.customerName || '-',
+      taxId: built.customer?.taxId || '',
+      address: built.customer?.address || '',
+      customerCode: built.customer?.customerCode || params.customerCode || '',
+      contactPerson: built.customer?.contactPerson || '',
+      mobile: built.customer?.mobile || '',
+      phone: built.customer?.phone || '',
+      email: built.customer?.email || '',
+      department: built.customer?.department,
+      discountRate: built.customer?.discountRate ?? 0,
+    },
+    items: (built.items || []) as QuotationItem[],
+    totalAmount: built.totalAmount ?? params.totalAmount ?? 0,
+    paymentTermType: built.paymentTermType || 'PRIVATE_7_DAYS',
+    paymentDueDate: built.paymentDueDate || nowIso.split('T')[0],
+    cancellationNoticeDate: built.cancellationNoticeDate || nowIso.split('T')[0],
+    overtimeNote: built.overtimeNote || 'กรณีใช้งานเกิน 18.00 จะมีค่าบริการจัดสถานที่',
+    specialRemarks: built.specialRemarks || '',
+    bankInfo: {
+      bankName: 'ธนาคารกรุงเทพ',
+      branch: 'สาขา ม.เทคโนโลยีพระจอมเกล้าธนบุรี',
+      accountName: 'มจธ.สำนักเคเอกซ์',
+      accountNumber: '037-7-14212-0',
+      qrPromptPayCode: '0994000160097',
+    },
+    signatures: {
+      receivedBy: { name: '', date: '' },
+      preparedBy: { name: 'พจนา', date: built.issueDate || nowIso.split('T')[0] },
+      approvedBy: { name: 'ศิริวรรณ', date: built.issueDate || nowIso.split('T')[0] },
+      authorizedSignature: { name: 'ดร.ภัทร บุณยรัตพันธุ์', date: built.issueDate || nowIso.split('T')[0] },
+    },
+    status: 'DRAFT',
+    statusLogs: [],
+    bookingId: built.bookingId,
+    confirmationNumber: built.confirmationNumber,
+    attendees: built.attendees,
+    bookingNotes: built.bookingNotes,
+    bookingRoomName: built.bookingRoomName,
+    bookingRoomCode: built.bookingRoomCode,
+    bookingRoomLabel: built.bookingRoomLabel,
+    bookingFloor: built.bookingFloor,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  });
+}
+
+/**
+ * Scan all known localStorage stores (quotations cache, bookingQuotations map/keys, print cache, LINE OA prefill)
+ * and return the best matching Quotation across quoteId, bookingId, confirmationNumber, quotationNumber, and customerCode.
+ */
+export function findQuotationInLocalStorage(
+  criteria: QuotationLookupCriteria
+): Quotation | null {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+
+  const candidates: Quotation[] = [];
+  const pushQuote = (q: unknown) => {
+    if (q && typeof q === 'object' && Array.isArray((q as any).items)) {
+      candidates.push(q as Quotation);
+    }
+  };
+  const pushRecord = (rec: unknown) => {
+    if (!rec || typeof rec !== 'object') return;
+    const r = rec as BookingQuotationRecord;
+    const built = buildQuotationFromBookingRecord(r);
+    if (built) candidates.push(built);
+  };
+
+  try {
+    const rawCache = window.localStorage.getItem('kx_quotations_fallback_cache_v1');
+    if (rawCache) {
+      const parsed = JSON.parse(rawCache);
+      if (Array.isArray(parsed)) parsed.forEach(pushQuote);
+    }
+  } catch {
+    // ignore
+  }
+
+  for (const singleKey of [
+    'print_quotation_data',
+    KX_LATEST_BOOKING_QUOTATION_KEY,
+    LINE_OA_KX_QUOTATION_KEY,
+  ]) {
+    try {
+      const raw = window.localStorage.getItem(singleKey);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw);
+      pushQuote(parsed);
+      pushQuote(parsed?.quotation);
+      pushQuote(parsed?.quotationData);
+      pushRecord(parsed?.record || parsed);
+    } catch {
+      // ignore
+    }
+  }
+
+  for (const key of [criteria.bookingId, criteria.confirmationNumber, criteria.quotationNumber, criteria.customerCode]) {
+    if (key && key.trim()) {
+      const rec = loadBookingQuotationFromLocalStorage(key.trim());
+      if (rec) pushRecord(rec);
+    }
+  }
+
+  try {
+    const rawMap = window.localStorage.getItem(KX_BOOKING_QUOTATIONS_MAP_KEY);
+    if (rawMap) {
+      const map = JSON.parse(rawMap);
+      if (map && typeof map === 'object') {
+        Object.values(map).forEach(pushRecord);
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  try {
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (!k) continue;
+      if (
+        k.startsWith(KX_BOOKING_QUOTATION_PREFIX) ||
+        k === 'kx_quotations_app_v1' ||
+        k === 'kx_quotations_data_v2' ||
+        k === 'kx_quotations_realtime_cache'
+      ) {
+        const raw = window.localStorage.getItem(k);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) parsed.forEach(pushQuote);
+        else {
+          pushQuote(parsed);
+          pushRecord(parsed);
+        }
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  return pickBestMatchingQuotation(candidates, criteria);
+}
+

@@ -17,6 +17,7 @@ import { getNextQuotationNumber } from './utils/numberGenerator';
 import {
   BookingPrefillParams,
   parseBookingParamsFromSearch,
+  extractAttachedQuotationFromLocation,
   hasBookingPrefillParams,
   hasBookingPricingOrItems,
   buildBookingPrefillQuotation,
@@ -158,14 +159,19 @@ function AppContent() {
   const [currentTab, setCurrentTab] = useState<'list' | 'analytics' | 'create'>('list');
   const [editingQuotation, setEditingQuotation] = useState<Partial<Quotation> | null>(null);
 
-  // URL Query Parameter + localStorage Handoff Integration (LINE OA KX)
+  // URL Query Parameter + Hash + Attached Snapshot + localStorage Handoff Integration (LINE OA KX)
+  const attachedUrlQuotation = useMemo<Quotation | null>(() => {
+    if (typeof window === 'undefined') return null;
+    return extractAttachedQuotationFromLocation(window.location.search, window.location.hash);
+  }, []);
+
   const initialBookingParams = useMemo<BookingPrefillParams>(() => {
     if (typeof window === 'undefined') return {};
-    const fromUrl = parseBookingParamsFromSearch(window.location.search);
+    const fromUrl = parseBookingParamsFromSearch(window.location.search, window.location.hash);
     const hasUrlPrefill = hasBookingPrefillParams(fromUrl);
-    if (hasUrlPrefill) {
+    if (hasUrlPrefill || fromUrl.viewQuoteId || fromUrl.mode) {
       const fromStorage = loadPendingBookingPrefillFromLocalStorage(
-        fromUrl.bookingId || fromUrl.confirmationNumber
+        fromUrl.bookingId || fromUrl.confirmationNumber || fromUrl.quoteNumber || fromUrl.customerCode
       );
       return mergeBookingPrefillParams(fromUrl, fromStorage);
     }
@@ -175,7 +181,11 @@ function AppContent() {
   const [isPublicViewActive, setIsPublicViewActive] = useState<boolean>(() =>
     Boolean(
       initialBookingParams.mode === 'view' ||
-        initialBookingParams.viewQuoteId
+        initialBookingParams.viewQuoteId ||
+        (attachedUrlQuotation &&
+          initialBookingParams.mode !== 'create' &&
+          initialBookingParams.mode !== 'edit' &&
+          initialBookingParams.mode !== 'print')
     )
   );
   const [activeCallbackUrl, setActiveCallbackUrl] = useState<string | undefined>(
@@ -1168,7 +1178,11 @@ function AppContent() {
         quotations={quotations}
         bookingId={initialBookingParams.bookingId}
         confirmationNumber={initialBookingParams.confirmationNumber}
+        quotationNumber={initialBookingParams.quoteNumber}
+        customerCode={initialBookingParams.customerCode}
         quoteId={initialBookingParams.viewQuoteId}
+        prefillParams={initialBookingParams}
+        attachedQuotation={attachedUrlQuotation}
         callbackUrl={activeCallbackUrl}
         onOpenInApp={(q) => {
           hasAppliedBookingPrefillRef.current = true;

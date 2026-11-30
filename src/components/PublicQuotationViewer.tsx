@@ -3,10 +3,21 @@ import { Quotation } from '../types';
 import { QuotationDocument } from './QuotationDocument';
 import { AnnexDocument } from './AnnexDocument';
 import {
-  fetchQuotationByBookingId,
-  fetchQuotationById,
+  findQuotationAcrossAllSources,
 } from '../services/quotationFirestore';
-import { buildQuotationLinks, appendQuotationInfoToCallbackUrl } from '../utils/bookingParams';
+import {
+  BookingPrefillParams,
+  QuotationLookupCriteria,
+  buildQuotationLinks,
+  appendQuotationInfoToCallbackUrl,
+  pickBestMatchingQuotation,
+  findQuotationInLocalStorage,
+  extractAttachedQuotationFromLocation,
+  buildFallbackQuotationFromPrefill,
+  loadPendingBookingPrefillFromLocalStorage,
+  mergeBookingPrefillParams,
+} from '../utils/bookingParams';
+import { sanitizeQuotationFoodItems } from '../utils/foodDeduplication';
 import { generateAndDownloadPDF, PDFPageSelection } from '../utils/pdfExport';
 import {
   Printer,
@@ -26,7 +37,11 @@ interface PublicQuotationViewerProps {
   quotations: Quotation[];
   bookingId?: string;
   confirmationNumber?: string;
+  quotationNumber?: string;
+  customerCode?: string;
   quoteId?: string;
+  prefillParams?: BookingPrefillParams;
+  attachedQuotation?: Quotation | null;
   callbackUrl?: string;
   onOpenInApp: (quotation: Quotation) => void;
   onCreateFromBooking?: () => void;
@@ -37,7 +52,11 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
   quotations,
   bookingId,
   confirmationNumber,
+  quotationNumber,
+  customerCode,
   quoteId,
+  prefillParams,
+  attachedQuotation,
   callbackUrl,
   onOpenInApp,
   onCreateFromBooking,
@@ -59,55 +78,85 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
     return fmt === 'pdf' || dl === 'pdf' || dl === '1' || dl === 'true' || act === 'download';
   })();
 
-  // Resolve quotation from live state, Firestore, or Server API
+  // Resolve quotation across ALL sources:
+  // 1) In-memory state  2) localStorage  3) Cloud Firestore & Express Server API
+  // 4) Attached quotation payload in URL  5) URL query parameter prefill fallback
   useEffect(() => {
     let cancelled = false;
 
-    const findInMemory = (): Quotation | undefined => {
-      if (quoteId) {
-        const byId = quotations.find((q) => q.id === quoteId || q.quoteNumber === quoteId);
-        if (byId) return byId;
-      }
-      if (bookingId) {
-        const byBooking = quotations.find(
-          (q) => q.bookingId === bookingId || q.confirmationNumber === bookingId
-        );
-        if (byBooking) return byBooking;
-      }
-      if (confirmationNumber) {
-        const byConfirm = quotations.find(
-          (q) =>
-            q.confirmationNumber === confirmationNumber ||
-            q.bookingId === confirmationNumber
-        );
-        if (byConfirm) return byConfirm;
-      }
-      return undefined;
+    const criteria: QuotationLookupCriteria = {
+      quoteId: quoteId?.trim() || prefillParams?.viewQuoteId?.trim() || undefined,
+      bookingId: bookingId?.trim() || prefillParams?.bookingId?.trim() || undefined,
+      confirmationNumber: confirmationNumber?.trim() || prefillParams?.confirmationNumber?.trim() || undefined,
+      quotationNumber: quotationNumber?.trim() || prefillParams?.quoteNumber?.trim() || undefined,
+      customerCode: customerCode?.trim() || prefillParams?.customerCode?.trim() || undefined,
     };
 
-    const mem = findInMemory();
+    const mem = pickBestMatchingQuotation(quotations, criteria);
     if (mem) {
-      setResolvedQuotation(mem);
+      setResolvedQuotation(sanitizeQuotationFoodItems(mem));
       setIsLoading(false);
       return;
     }
 
-    const resolveRemote = async () => {
+    const resolveAll = async () => {
       setIsLoading(true);
       try {
-        let found: Quotation | null = null;
-        if (quoteId) {
-          found = await fetchQuotationById(quoteId);
+        // Check localStorage synchronously first
+        const localHit = findQuotationInLocalStorage(criteria);
+        if (localHit) {
+          if (!cancelled) {
+            setResolvedQuotation(sanitizeQuotationFoodItems(localHit));
+            setIsLoading(false);
+          }
+          return;
         }
-        if (!found && (bookingId || confirmationNumber)) {
-          const res = await fetchQuotationByBookingId(bookingId || confirmationNumber || '');
-          found = res.quotation;
+
+        // Check Cloud Firestore & Express Server API across all identifiers
+        const remote = await findQuotationAcrossAllSources(criteria, prefillParams);
+        if (remote.quotation) {
+          if (!cancelled) {
+            setResolvedQuotation(sanitizeQuotationFoodItems(remote.quotation));
+          }
+          return;
         }
+
+        // Fallback 1: attached quotation JSON/Base64 snapshot in URL
+        const fromUrlSnapshot =
+          attachedQuotation ||
+          (typeof window !== 'undefined'
+            ? extractAttachedQuotationFromLocation(window.location.search, window.location.hash)
+            : null);
+        if (fromUrlSnapshot) {
+          if (!cancelled) {
+            setResolvedQuotation(sanitizeQuotationFoodItems(fromUrlSnapshot));
+          }
+          return;
+        }
+
+        // Fallback 2: renderable quotation constructed from URL query parameters + pending localStorage prefill
+        const pendingLocal = loadPendingBookingPrefillFromLocalStorage(
+          criteria.bookingId || criteria.confirmationNumber || criteria.quotationNumber || criteria.customerCode
+        );
+        const mergedPrefill = prefillParams
+          ? mergeBookingPrefillParams(prefillParams, pendingLocal)
+          : pendingLocal;
+        const fromPrefillFallback = buildFallbackQuotationFromPrefill(mergedPrefill);
+
         if (!cancelled) {
-          setResolvedQuotation(found);
+          setResolvedQuotation(
+            fromPrefillFallback ? sanitizeQuotationFoodItems(fromPrefillFallback) : null
+          );
         }
       } catch (err) {
         console.warn('Error resolving public quotation view:', err);
+        if (!cancelled) {
+          const emergencyFallback =
+            attachedQuotation || buildFallbackQuotationFromPrefill(prefillParams);
+          setResolvedQuotation(
+            emergencyFallback ? sanitizeQuotationFoodItems(emergencyFallback) : null
+          );
+        }
       } finally {
         if (!cancelled) {
           setIsLoading(false);
@@ -115,12 +164,21 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
       }
     };
 
-    resolveRemote();
+    resolveAll();
 
     return () => {
       cancelled = true;
     };
-  }, [quotations, bookingId, confirmationNumber, quoteId]);
+  }, [
+    quotations,
+    bookingId,
+    confirmationNumber,
+    quotationNumber,
+    customerCode,
+    quoteId,
+    prefillParams,
+    attachedQuotation,
+  ]);
 
   const handleCopyDocumentLink = async () => {
     if (!resolvedQuotation) return;
@@ -229,9 +287,9 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
           <p className="text-xs text-neutral-300 font-medium">
             กำลังเปิดเอกสารใบเสนอราคา...
           </p>
-          {(bookingId || confirmationNumber) && (
+          {(bookingId || confirmationNumber || quotationNumber || customerCode) && (
             <p className="text-[11px] font-mono text-amber-400">
-              Booking: {bookingId || confirmationNumber}
+              {bookingId || confirmationNumber || quotationNumber || customerCode}
             </p>
           )}
         </div>
@@ -250,9 +308,17 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
             <h2 className="text-base font-bold text-neutral-900">
               ยังไม่พบใบเสนอราคาสำหรับรายการนี้
             </h2>
-            {(bookingId || confirmationNumber || quoteId) && (
+            {(bookingId || confirmationNumber || quotationNumber || customerCode || quoteId) && (
               <p className="text-xs font-mono text-neutral-500 bg-neutral-100 px-3 py-1 rounded-md inline-block">
-                {bookingId ? `Booking ID: ${bookingId}` : confirmationNumber ? `Confirm No: ${confirmationNumber}` : `Quote ID: ${quoteId}`}
+                {bookingId
+                  ? `Booking ID: ${bookingId}`
+                  : confirmationNumber
+                  ? `Confirm No: ${confirmationNumber}`
+                  : quotationNumber
+                  ? `Quotation No: ${quotationNumber}`
+                  : customerCode
+                  ? `Customer Code: ${customerCode}`
+                  : `Quote ID: ${quoteId}`}
               </p>
             )}
             <p className="text-xs text-neutral-500">
