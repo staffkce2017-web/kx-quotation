@@ -8,7 +8,8 @@ import {
 import {
   BookingPrefillParams,
   QuotationLookupCriteria,
-  buildQuotationLinks,
+  buildCompactQuotationSearch,
+  sanitizeShortQuotationUrl,
   appendQuotationInfoToCallbackUrl,
   pickBestMatchingQuotation,
   findQuotationInLocalStorage,
@@ -31,6 +32,7 @@ import {
   BookmarkCheck,
   ExternalLink,
   Plus,
+  Link2,
 } from 'lucide-react';
 
 interface PublicQuotationViewerProps {
@@ -67,6 +69,7 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
   const [activePage, setActivePage] = useState<'quotation' | 'annex' | 'both'>('both');
   const [isGeneratingPdf, setIsGeneratingPdf] = useState<boolean>(false);
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
+  const [resolvedFromPersistentSource, setResolvedFromPersistentSource] = useState<boolean>(false);
   const hasTriggeredAutoPdfRef = useRef<boolean>(false);
 
   const shouldAutoDownloadPdf = (() => {
@@ -94,6 +97,7 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
 
     const mem = pickBestMatchingQuotation(quotations, criteria);
     if (mem) {
+      setResolvedFromPersistentSource(true);
       setResolvedQuotation(sanitizeQuotationFoodItems(mem));
       setIsLoading(false);
       return;
@@ -106,6 +110,7 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
         const localHit = findQuotationInLocalStorage(criteria);
         if (localHit) {
           if (!cancelled) {
+            setResolvedFromPersistentSource(true);
             setResolvedQuotation(sanitizeQuotationFoodItems(localHit));
             setIsLoading(false);
           }
@@ -116,6 +121,7 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
         const remote = await findQuotationAcrossAllSources(criteria, prefillParams);
         if (remote.quotation) {
           if (!cancelled) {
+            setResolvedFromPersistentSource(true);
             setResolvedQuotation(sanitizeQuotationFoodItems(remote.quotation));
           }
           return;
@@ -180,16 +186,55 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
     attachedQuotation,
   ]);
 
-  const handleCopyDocumentLink = async () => {
-    if (!resolvedQuotation) return;
-    const links = buildQuotationLinks(
-      resolvedQuotation.id,
-      resolvedQuotation.bookingId || bookingId || resolvedQuotation.confirmationNumber || confirmationNumber,
-      resolvedQuotation.quoteNumber,
-      resolvedQuotation.issueDate
-    );
+  const shortDocumentUrl = resolvedQuotation
+    ? sanitizeShortQuotationUrl(resolvedQuotation.documentUrl, {
+        id: resolvedQuotation.id,
+        bookingId: resolvedQuotation.bookingId || bookingId,
+        confirmationNumber: resolvedQuotation.confirmationNumber || confirmationNumber,
+        quoteNumber: resolvedQuotation.quoteNumber || quotationNumber,
+      })
+    : '';
+
+  // Clean bloated query parameters from browser URL once persistent quotation data is loaded
+  useEffect(() => {
+    if (!resolvedQuotation || !resolvedFromPersistentSource || typeof window === 'undefined') {
+      return;
+    }
+    const currentSearch = window.location.search || '';
+    const hasBloatedParams =
+      currentSearch.length > 90 ||
+      /(?:^|[?&])(items|lineItems|foodItems|cateringItems|data|payload|quotationData|bookingData|snapshot|customerName|customerAddress|foodDetails|cateringFormulaNote|notes)=/i.test(
+        currentSearch
+      );
+    if (!hasBloatedParams && !window.location.hash) return;
+
     try {
-      await navigator.clipboard.writeText(links.documentUrl);
+      const compactSearch = buildCompactQuotationSearch({
+        id: resolvedQuotation.id,
+        bookingId: resolvedQuotation.bookingId || bookingId,
+        confirmationNumber: resolvedQuotation.confirmationNumber || confirmationNumber,
+        quoteNumber: resolvedQuotation.quoteNumber || quotationNumber,
+        formatPdf: shouldAutoDownloadPdf,
+      });
+      if (compactSearch && compactSearch !== currentSearch) {
+        window.history.replaceState({}, '', `${window.location.pathname}${compactSearch}`);
+      }
+    } catch {
+      // ignore history errors
+    }
+  }, [
+    resolvedQuotation,
+    resolvedFromPersistentSource,
+    bookingId,
+    confirmationNumber,
+    quotationNumber,
+    shouldAutoDownloadPdf,
+  ]);
+
+  const handleCopyDocumentLink = async () => {
+    if (!shortDocumentUrl) return;
+    try {
+      await navigator.clipboard.writeText(shortDocumentUrl);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
     } catch {
@@ -495,7 +540,51 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
       </div>
 
       {/* Document Pages */}
-      <div className="w-full max-w-4xl pt-20 pb-16 px-2 sm:px-4 flex flex-col items-center space-y-8 print:p-0 print:m-0 print:max-w-none print:space-y-0">
+      <div className="w-full max-w-4xl pt-24 sm:pt-20 pb-16 px-2 sm:px-4 flex flex-col items-center space-y-5 print:p-0 print:m-0 print:max-w-none print:space-y-0">
+        {shortDocumentUrl && (
+          <div className="w-full max-w-[820px] bg-neutral-900/90 border border-neutral-700/80 text-neutral-100 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center gap-2.5 shadow-md no-print">
+            <div className="flex items-start sm:items-center gap-2 min-w-0 flex-1">
+              <Link2 className="w-4 h-4 text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
+              <div className="min-w-0 flex-1">
+                <div className="text-[11px] font-semibold text-neutral-300 mb-0.5">
+                  ลิงก์ที่เชื่อมกับใบเสนอราคานี้:
+                </div>
+                <div className="font-mono text-[11px] sm:text-xs text-amber-300 break-all leading-relaxed select-all">
+                  {shortDocumentUrl}
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+              <button
+                type="button"
+                onClick={handleCopyDocumentLink}
+                className="px-2.5 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-100 border border-neutral-700 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {copiedLink ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    <span className="text-emerald-300">คัดลอกแล้ว</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>คัดลอกลิงก์</span>
+                  </>
+                )}
+              </button>
+              <a
+                href={shortDocumentUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-neutral-950 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors no-underline whitespace-nowrap"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>เปิดดูใบเสนอราคา</span>
+              </a>
+            </div>
+          </div>
+        )}
+
         {(activePage === 'quotation' || activePage === 'both') && (
           <div className="w-full bg-white shadow-2xl rounded-xs border border-neutral-300 print:shadow-none print:border-none print:m-0 quotation-page">
             <QuotationDocument quotation={resolvedQuotation} />

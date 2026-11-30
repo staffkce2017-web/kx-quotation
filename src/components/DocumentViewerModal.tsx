@@ -26,12 +26,16 @@ import {
   Copy,
   BookmarkCheck,
   ExternalLink,
+  Link2,
 } from 'lucide-react';
 import { PDFPageSelection, generateAndDownloadPDF } from '../utils/pdfExport';
 import { QRCodeCanvas } from './QRCodeCanvas';
 import { generatePromptPayPayload } from '../utils/promptpay';
 import { formatCurrency } from '../utils/thaiBahtText';
-import { buildQuotationLinks, appendQuotationInfoToCallbackUrl } from '../utils/bookingParams';
+import {
+  appendQuotationInfoToCallbackUrl,
+  sanitizeShortQuotationUrl,
+} from '../utils/bookingParams';
 
 
 interface DocumentViewerModalProps {
@@ -95,6 +99,23 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
   const [qrSaveSuccess, setQrSaveSuccess] = useState(false);
 
   if (!isOpen || !quotation || !docQuotation) return null;
+
+  const shortDocumentUrl = sanitizeShortQuotationUrl(docQuotation.documentUrl, {
+    id: docQuotation.id,
+    bookingId: docQuotation.bookingId,
+    confirmationNumber: docQuotation.confirmationNumber,
+    quoteNumber: docQuotation.quoteNumber,
+  });
+
+  const handleCopyShortLink = async () => {
+    try {
+      await navigator.clipboard.writeText(shortDocumentUrl);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      // ignore clipboard failure
+    }
+  };
 
   const totalAmount = computeItemsTotalAmount(consolidateDocumentItems(docQuotation.items));
 
@@ -356,18 +377,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
           {/* Copy Shareable Document Link */}
           <button
             type="button"
-            onClick={async () => {
-              const link =
-                docQuotation.documentUrl ||
-                buildQuotationLinks(docQuotation.id, docQuotation.bookingId).documentUrl;
-              try {
-                await navigator.clipboard.writeText(link);
-                setCopiedLink(true);
-                setTimeout(() => setCopiedLink(false), 2000);
-              } catch {
-                // ignore clipboard failure
-              }
-            }}
+            onClick={handleCopyShortLink}
             className="px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
             title="คัดลอกลิงก์เปิดดูใบเสนอราคา (สำหรับ LINE OA KX หรือส่งลูกค้า)"
           >
@@ -877,7 +887,50 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
       )}
 
       {/* Main Document Scroll Viewport (On-screen Preview) */}
-      <div id="printable-modal-content" className="w-full max-w-4xl pt-16 sm:pt-18 pb-16 px-1 sm:px-3 flex flex-col items-center space-y-8 print:p-0 print:m-0 print:max-w-none print:space-y-0">
+      <div id="printable-modal-content" className="w-full max-w-4xl pt-20 sm:pt-20 pb-16 px-2 sm:px-3 flex flex-col items-center space-y-5 print:p-0 print:m-0 print:max-w-none print:space-y-0">
+        {/* Compact Linked Quotation URL Bar */}
+        <div className="w-full max-w-[820px] bg-neutral-900/90 border border-neutral-700/80 text-neutral-100 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center gap-2.5 shadow-md no-print">
+          <div className="flex items-start sm:items-center gap-2 min-w-0 flex-1">
+            <Link2 className="w-4 h-4 text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] font-semibold text-neutral-300 mb-0.5">
+                ลิงก์ที่เชื่อมกับใบเสนอราคานี้:
+              </div>
+              <div className="font-mono text-[11px] sm:text-xs text-amber-300 break-all leading-relaxed select-all">
+                {shortDocumentUrl}
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+            <button
+              type="button"
+              onClick={handleCopyShortLink}
+              className="px-2.5 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-100 border border-neutral-700 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              {copiedLink ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  <span className="text-emerald-300">คัดลอกแล้ว</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>คัดลอกลิงก์</span>
+                </>
+              )}
+            </button>
+            <a
+              href={shortDocumentUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-neutral-950 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors no-underline whitespace-nowrap"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>เปิดดูใบเสนอราคา</span>
+            </a>
+          </div>
+        </div>
+
         {(activePage === 'quotation' || activePage === 'both') && (
           <div className="w-full bg-white shadow-2xl rounded-xs border border-neutral-300 print:shadow-none print:border-none print:m-0 quotation-page">
             <QuotationDocument quotation={docQuotation} />

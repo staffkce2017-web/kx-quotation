@@ -3222,35 +3222,246 @@ export function buildBookingPrefillQuotation(
   };
 }
 
+const BLOATED_URL_PARAM_KEYS = new Set([
+  'items',
+  'lineItems',
+  'line_items',
+  'foodItems',
+  'food_items',
+  'cateringItems',
+  'catering_items',
+  'meals',
+  'charges',
+  'expenses',
+  'fees',
+  'breakdown',
+  'data',
+  'payload',
+  'booking',
+  'bookingData',
+  'booking_data',
+  'quotation',
+  'quotationData',
+  'quotation_data',
+  'snapshot',
+  'quote',
+  'q',
+  'encoded',
+  'fallback',
+  'catering',
+  'snackBox',
+  'snack_box',
+  'lunchBox',
+  'lunch_box',
+  'customerName',
+  'customer_name',
+  'companyName',
+  'company_name',
+  'customerAddress',
+  'customer_address',
+  'address',
+  'companyAddress',
+  'company_address',
+  'billingAddress',
+  'billing_address',
+  'foodDetails',
+  'food_details',
+  'cateringFormulaNote',
+  'catering_formula_note',
+  'notes',
+  'note',
+  'remark',
+  'remarks',
+  'specialRemarks',
+  'detail',
+  'details',
+  'description',
+]);
+
+function isRealQuotationNumberToken(val?: string): boolean {
+  const clean = (val || '').trim();
+  if (!clean) return false;
+  const lower = clean.toLowerCase();
+  return !['ใบเสนอราคา', 'draft', '-', 'n/a', 'auto', 'pending', 'none', 'null', 'undefined'].includes(lower);
+}
+
+export interface CompactQuotationUrlTarget {
+  id?: string;
+  quotationId?: string;
+  bookingId?: string;
+  confirmationNumber?: string;
+  quoteNumber?: string;
+  quotationNumber?: string;
+  formatPdf?: boolean;
+}
+
+function getNormalizedOriginBase(origin?: string, rawUrl?: string): string {
+  if (origin && /^https?:\/\//i.test(origin)) {
+    return origin.replace(/\/+$/, '');
+  }
+  if (rawUrl && /^https?:\/\//i.test(rawUrl)) {
+    try {
+      const parsed = new URL(rawUrl);
+      const cleanPath = parsed.pathname === '/' ? '' : parsed.pathname.replace(/\/+$/, '');
+      return `${parsed.origin}${cleanPath}`;
+    } catch {
+      // fall through
+    }
+  }
+  const baseOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+  const basePath = typeof window !== 'undefined' ? window.location.pathname : '/';
+  return `${baseOrigin}${basePath === '/' ? '' : basePath}`.replace(/\/+$/, '');
+}
+
 /**
- * Build standard external links for viewing, printing, PDF downloading, and querying a quotation.
+ * Build only the minimal query string (?mode=view&bookingId=... / confirmationNumber=... / quotationNumber=... or ?viewQuote=...).
+ */
+export function buildCompactQuotationSearch(target: CompactQuotationUrlTarget): string {
+  const sp = new URLSearchParams();
+  const bookingId = target.bookingId?.trim();
+  const confirmationNumber = target.confirmationNumber?.trim();
+  const quoteNum = (target.quoteNumber || target.quotationNumber || '').trim();
+  const qId = (target.id || target.quotationId || '').trim();
+
+  if (bookingId) {
+    sp.set('mode', 'view');
+    sp.set('bookingId', bookingId);
+  } else if (confirmationNumber) {
+    sp.set('mode', 'view');
+    sp.set('confirmationNumber', confirmationNumber);
+  } else if (isRealQuotationNumberToken(quoteNum)) {
+    sp.set('mode', 'view');
+    sp.set('quotationNumber', quoteNum);
+  } else if (qId) {
+    sp.set('viewQuote', qId);
+  } else {
+    sp.set('mode', 'view');
+  }
+
+  if (target.formatPdf) {
+    sp.set('format', 'pdf');
+  }
+
+  const qs = sp.toString();
+  return qs ? `?${qs}` : '';
+}
+
+/**
+ * Strip oversized raw prefill/data query parameters from any legacy URL and return a short canonical quotation URL.
+ */
+export function sanitizeShortQuotationUrl(
+  rawUrl?: string,
+  fallbackTarget?: CompactQuotationUrlTarget,
+  origin?: string
+): string {
+  let parsedBookingId = fallbackTarget?.bookingId?.trim();
+  let parsedConfirmNo = fallbackTarget?.confirmationNumber?.trim();
+  let parsedQuoteNum = (fallbackTarget?.quoteNumber || fallbackTarget?.quotationNumber || '').trim();
+  let parsedId = (fallbackTarget?.id || fallbackTarget?.quotationId || '').trim();
+  let parsedFormatPdf = Boolean(fallbackTarget?.formatPdf);
+
+  if (rawUrl && rawUrl.trim()) {
+    try {
+      const candidate = /^https?:\/\//i.test(rawUrl.trim())
+        ? new URL(rawUrl.trim())
+        : new URL(rawUrl.trim(), typeof window !== 'undefined' ? window.location.origin : 'https://localhost');
+      if (!parsedBookingId) {
+        parsedBookingId = (candidate.searchParams.get('bookingId') || candidate.searchParams.get('booking_id') || '').trim() || undefined;
+      }
+      if (!parsedConfirmNo) {
+        parsedConfirmNo = (
+          candidate.searchParams.get('confirmationNumber') ||
+          candidate.searchParams.get('confirmation_number') ||
+          candidate.searchParams.get('confirmNo') ||
+          ''
+        ).trim() || undefined;
+      }
+      if (!isRealQuotationNumberToken(parsedQuoteNum)) {
+        const candidateQuoteNum = (
+          candidate.searchParams.get('quotationNumber') ||
+          candidate.searchParams.get('quoteNumber') ||
+          candidate.searchParams.get('quotation_number') ||
+          candidate.searchParams.get('quote_number') ||
+          ''
+        ).trim();
+        if (isRealQuotationNumberToken(candidateQuoteNum)) {
+          parsedQuoteNum = candidateQuoteNum;
+        }
+      }
+      if (!parsedId) {
+        parsedId = (
+          candidate.searchParams.get('viewQuote') ||
+          candidate.searchParams.get('quoteId') ||
+          candidate.searchParams.get('quotationId') ||
+          ''
+        ).trim();
+      }
+      if (!parsedFormatPdf) {
+        const fmt = (candidate.searchParams.get('format') || '').toLowerCase();
+        parsedFormatPdf = fmt === 'pdf';
+      }
+    } catch {
+      // ignore invalid URL syntax
+    }
+  }
+
+  const normalizedBase = getNormalizedOriginBase(origin, rawUrl);
+  const compactSearch = buildCompactQuotationSearch({
+    id: parsedId,
+    bookingId: parsedBookingId,
+    confirmationNumber: parsedConfirmNo,
+    quoteNumber: parsedQuoteNum,
+    formatPdf: parsedFormatPdf,
+  });
+
+  return normalizedBase ? `${normalizedBase}/${compactSearch}` : `/${compactSearch}`;
+}
+
+/**
+ * Build standard external links for viewing, printing, PDF downloading, and querying a quotation
+ * using short, minimal lookup parameters rather than embedded raw payloads.
  */
 export function buildQuotationLinks(
   quotationId: string,
   bookingIdOrConfirm?: string,
   quoteNumber?: string,
   issueDate?: string,
-  origin?: string
+  origin?: string,
+  options?: { confirmationNumber?: string }
 ) {
-  const baseOrigin =
-    origin ||
-    (typeof window !== 'undefined' ? window.location.origin : '');
-  const basePath =
-    typeof window !== 'undefined' ? window.location.pathname : '/';
-  const normalizedBase = `${baseOrigin}${basePath === '/' ? '' : basePath}`.replace(/\/+$/, '');
+  const normalizedBase = getNormalizedOriginBase(origin);
+  const cleanBookingKey = bookingIdOrConfirm?.trim() || undefined;
+  const cleanConfirmNo = options?.confirmationNumber?.trim() || undefined;
+  const cleanQuoteNum = quoteNumber?.trim() || undefined;
 
-  const viewUrl = `${normalizedBase}/?viewQuote=${encodeURIComponent(quotationId)}`;
-  const documentUrl = bookingIdOrConfirm
-    ? `${normalizedBase}/?mode=view&bookingId=${encodeURIComponent(bookingIdOrConfirm)}`
-    : viewUrl;
+  const compactViewSearch = buildCompactQuotationSearch({
+    id: quotationId,
+    bookingId: cleanBookingKey,
+    confirmationNumber: cleanConfirmNo,
+    quoteNumber: cleanQuoteNum,
+  });
+
+  const documentUrl = normalizedBase
+    ? `${normalizedBase}/${compactViewSearch}`
+    : `/${compactViewSearch}`;
+  const viewUrl = documentUrl;
   const quotationUrl = documentUrl;
   const fileUrl = documentUrl;
-  const pdfUrl = bookingIdOrConfirm
-    ? `${normalizedBase}/?mode=view&bookingId=${encodeURIComponent(bookingIdOrConfirm)}&format=pdf`
-    : `${normalizedBase}/?print=${encodeURIComponent(quotationId)}&page=both&download=pdf`;
+  const pdfSearch = buildCompactQuotationSearch({
+    id: quotationId,
+    bookingId: cleanBookingKey,
+    confirmationNumber: cleanConfirmNo,
+    quoteNumber: cleanQuoteNum,
+    formatPdf: true,
+  });
+  const pdfUrl =
+    cleanBookingKey || cleanConfirmNo || isRealQuotationNumberToken(cleanQuoteNum)
+      ? `${normalizedBase}/${pdfSearch}`
+      : `${normalizedBase}/?print=${encodeURIComponent(quotationId)}&page=both&download=pdf`;
   const printUrl = `${normalizedBase}/?print=${encodeURIComponent(quotationId)}&page=both`;
-  const apiUrl = bookingIdOrConfirm
-    ? `${normalizedBase}/api/booking-quotations/${encodeURIComponent(bookingIdOrConfirm)}`
+  const lookupApiKey = cleanBookingKey || cleanConfirmNo;
+  const apiUrl = lookupApiKey
+    ? `${normalizedBase}/api/booking-quotations/${encodeURIComponent(lookupApiKey)}`
     : `${normalizedBase}/api/quotations/${encodeURIComponent(quotationId)}`;
   const fileName = buildQuotationPdfFileName(quoteNumber || 'Quotation', 'both', issueDate);
 
@@ -3568,10 +3779,17 @@ export function appendQuotationInfoToCallbackUrl(
   try {
     const url = new URL(callbackUrl);
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return callbackUrl;
+
+    // Strip any bloated raw payload params previously attached to callbackUrl
+    for (const bloatedKey of Array.from(url.searchParams.keys())) {
+      if (BLOATED_URL_PARAM_KEYS.has(bloatedKey)) {
+        url.searchParams.delete(bloatedKey);
+      }
+    }
+
     const realNumber = (quotation.quoteNumber || '').trim();
     if (realNumber) {
       url.searchParams.set('quotationNumber', realNumber);
-      url.searchParams.set('quoteNumber', realNumber);
     }
     if (quotation.id) {
       url.searchParams.set('quotationId', quotation.id);
@@ -3588,8 +3806,9 @@ export function appendQuotationInfoToCallbackUrl(
     if (quotation.customer?.customerCode?.trim()) {
       url.searchParams.set('customerCode', quotation.customer.customerCode.trim());
     }
-    if (quotation.documentUrl) {
-      url.searchParams.set('documentUrl', quotation.documentUrl);
+    const shortDocUrl = sanitizeShortQuotationUrl(quotation.documentUrl, quotation);
+    if (shortDocUrl) {
+      url.searchParams.set('documentUrl', shortDocUrl);
     }
     return url.toString();
   } catch {
@@ -3690,11 +3909,24 @@ export function buildQuotationFromBookingRecord(
 ): Quotation | null {
   if (!record) return null;
   if (record.quotationData && Array.isArray(record.quotationData.items) && record.quotationData.items.length > 0) {
+    const resolvedBookingId = record.quotationData.bookingId || record.bookingId;
+    const resolvedConfirmNo = record.quotationData.confirmationNumber || record.confirmationNumber;
+    const resolvedQuoteNo = record.quotationData.quoteNumber || record.quoteNumber || record.quotationNumber || '';
+    const shortUrl = sanitizeShortQuotationUrl(record.quotationData.documentUrl || record.documentUrl, {
+      id: record.quotationData.id || record.quotationId,
+      bookingId: resolvedBookingId,
+      confirmationNumber: resolvedConfirmNo,
+      quoteNumber: resolvedQuoteNo,
+    });
     return sanitizeQuotationFoodItems({
       ...record.quotationData,
-      bookingId: record.quotationData.bookingId || record.bookingId,
-      confirmationNumber: record.quotationData.confirmationNumber || record.confirmationNumber,
-      quoteNumber: record.quotationData.quoteNumber || record.quoteNumber || record.quotationNumber || '',
+      bookingId: resolvedBookingId,
+      confirmationNumber: resolvedConfirmNo,
+      quoteNumber: resolvedQuoteNo,
+      documentUrl: shortUrl,
+      quotationUrl: shortUrl,
+      fileUrl: shortUrl,
+      viewUrl: shortUrl,
     });
   }
 
@@ -3704,9 +3936,20 @@ export function buildQuotationFromBookingRecord(
   const quoteNumber =
     (record.quotationNumber || record.quoteNumber || built.quoteNumber || record.confirmationNumber || record.bookingId || '').trim() ||
     'ใบเสนอราคา';
+  const resolvedId = record.quotationId || `rec-${record.bookingId || Date.now()}`;
+  const resolvedBookingId = record.bookingId || built.bookingId;
+  const resolvedConfirmNo = record.confirmationNumber || built.confirmationNumber;
+  const shortLinks = buildQuotationLinks(
+    resolvedId,
+    resolvedBookingId,
+    quoteNumber,
+    record.issueDate || built.issueDate || nowIso.split('T')[0],
+    undefined,
+    { confirmationNumber: resolvedConfirmNo }
+  );
 
   return sanitizeQuotationFoodItems({
-    id: record.quotationId || `rec-${record.bookingId || Date.now()}`,
+    id: resolvedId,
     quoteNumber,
     issueDate: record.issueDate || built.issueDate || nowIso.split('T')[0],
     issuedAt: record.issuedAt || built.issuedAt,
@@ -3749,20 +3992,20 @@ export function buildQuotationFromBookingRecord(
     },
     status: record.status || 'DRAFT',
     statusLogs: [],
-    bookingId: record.bookingId || built.bookingId,
-    confirmationNumber: record.confirmationNumber || built.confirmationNumber,
+    bookingId: resolvedBookingId,
+    confirmationNumber: resolvedConfirmNo,
     attendees: record.attendees ?? built.attendees,
     bookingRoomName: record.roomName || built.bookingRoomName,
     bookingRoomCode: record.roomCode || built.bookingRoomCode,
     bookingRoomLabel: record.roomLabel || built.bookingRoomLabel,
     bookingFloor: record.floor || built.bookingFloor,
-    documentUrl: record.documentUrl,
-    quotationUrl: record.quotationUrl,
-    fileUrl: record.fileUrl,
-    pdfUrl: record.pdfUrl,
-    fileName: record.fileName,
-    viewUrl: record.viewUrl,
-    printUrl: record.printUrl,
+    documentUrl: shortLinks.documentUrl,
+    quotationUrl: shortLinks.quotationUrl,
+    fileUrl: shortLinks.fileUrl,
+    pdfUrl: shortLinks.pdfUrl,
+    fileName: record.fileName || shortLinks.fileName,
+    viewUrl: shortLinks.viewUrl,
+    printUrl: shortLinks.printUrl,
     createdAt: record.createdAt || nowIso,
     updatedAt: record.updatedAt || nowIso,
   });

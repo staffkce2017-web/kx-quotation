@@ -692,9 +692,11 @@ function AppContent() {
       saved.quoteNumber?.trim() || getNextQuotationNumber(quotations, saved.issueDate);
     const links = buildQuotationLinks(
       saved.id,
-      effectiveBookingKey,
+      saved.bookingId?.trim() || undefined,
       normalizedQuoteNumber,
-      saved.issueDate
+      saved.issueDate,
+      undefined,
+      { confirmationNumber: saved.confirmationNumber?.trim() || undefined }
     );
     const cleanedItems = deduplicateFoodItems(saved.items || []);
     const totalAmount = computeItemsTotalAmount(cleanedItems);

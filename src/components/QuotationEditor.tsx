@@ -73,6 +73,7 @@ import {
   computeItemsTotalAmount,
   normalizeQuotationItemUnit,
 } from '../utils/foodDeduplication';
+import { sanitizeShortQuotationUrl } from '../utils/bookingParams';
 import {
   Plus,
   Trash2,
@@ -139,6 +140,7 @@ import {
   QrCode,
   CreditCard,
   BookmarkCheck,
+  ExternalLink,
 } from 'lucide-react';
 
 const HEADER_BRANDING_STORAGE_KEY = 'kx_quotation_header_branding_v1';
@@ -547,6 +549,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
   const [hasManuallyEditedQuoteNumber, setHasManuallyEditedQuoteNumber] = useState(hasPresetQuoteNumber);
   const [formValidationError, setFormValidationError] = useState<string | null>(null);
   const [pendingDuplicateConfirm, setPendingDuplicateConfirm] = useState<boolean>(false);
+  const [copiedLinkedUrl, setCopiedLinkedUrl] = useState<boolean>(false);
 
   // Form State
   const [quoteNumber, setQuoteNumber] = useState(() => {
@@ -3061,66 +3064,187 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
       </div>
 
       {/* Booking Prefill Integration Banner */}
-      {(initialQuotation?.bookingId || initialQuotation?.confirmationNumber) && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-950 px-4 py-3 rounded-xl text-xs flex flex-col gap-2 shadow-2xs">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                <BookmarkCheck className="w-4 h-4" />
-              </div>
-              <div>
-                <div className="font-bold text-emerald-950 flex flex-wrap items-center gap-2">
-                  <span>เติมข้อมูลอัตโนมัติจากรายการจอง (LINE OA KX)</span>
-                  {initialQuotation.bookingId && (
-                    <span className="font-mono text-[11px] bg-white px-2 py-0.5 rounded border border-emerald-200 text-emerald-800">
-                      Booking ID: {initialQuotation.bookingId}
-                    </span>
-                  )}
-                  {initialQuotation.confirmationNumber && (
-                    <span className="font-mono text-[11px] bg-white px-2 py-0.5 rounded border border-emerald-200 text-emerald-800">
-                      Confirm: {initialQuotation.confirmationNumber}
-                    </span>
-                  )}
-                </div>
-                <div className="text-[11px] text-emerald-800 flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5">
-                  {initialQuotation.bookingRoomName && (
-                    <span>ห้อง: <strong>{initialQuotation.bookingRoomName}</strong></span>
-                  )}
-                  {initialQuotation.attendees && (
-                    <span>ผู้เข้าร่วม: <strong>{initialQuotation.attendees} ท่าน</strong></span>
-                  )}
-                  {initialQuotation.bookingNotes && (
-                    <span>หมายเหตุ: <strong>{initialQuotation.bookingNotes}</strong></span>
-                  )}
-                </div>
-              </div>
-            </div>
-            <span className="text-[10.5px] font-semibold text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-lg border border-emerald-200">
-              บันทึกแล้วจะเชื่อมโยงกลับไปที่ LINE OA KX อัตโนมัติ
-            </span>
-          </div>
-
-          {existingBookingQuotation && (
-            <div className="bg-amber-50 border border-amber-300 text-amber-950 px-3 py-2 rounded-lg flex flex-wrap items-center justify-between gap-2">
+      {(initialQuotation?.bookingId || initialQuotation?.confirmationNumber) && (() => {
+        const linkSource = existingBookingQuotation || initialQuotation;
+        const bookingShortUrl = sanitizeShortQuotationUrl(linkSource?.documentUrl, {
+          id: linkSource?.id,
+          bookingId: linkSource?.bookingId,
+          confirmationNumber: linkSource?.confirmationNumber,
+          quoteNumber: linkSource?.quoteNumber || (isEditing ? quoteNumber : undefined),
+        });
+        return (
+          <div className="bg-emerald-50 border border-emerald-200 text-emerald-950 px-4 py-3 rounded-xl text-xs flex flex-col gap-2.5 shadow-2xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>
-                  พบใบเสนอราคาที่เคยออกไว้แล้วสำหรับ Booking นี้: <strong className="font-mono">{existingBookingQuotation.quoteNumber}</strong> ({existingBookingQuotation.customer.name})
-                </span>
+                <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                  <BookmarkCheck className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="font-bold text-emerald-950 flex flex-wrap items-center gap-2">
+                    <span>เติมข้อมูลอัตโนมัติจากรายการจอง (LINE OA KX)</span>
+                    {initialQuotation.bookingId && (
+                      <span className="font-mono text-[11px] bg-white px-2 py-0.5 rounded border border-emerald-200 text-emerald-800">
+                        Booking ID: {initialQuotation.bookingId}
+                      </span>
+                    )}
+                    {initialQuotation.confirmationNumber && (
+                      <span className="font-mono text-[11px] bg-white px-2 py-0.5 rounded border border-emerald-200 text-emerald-800">
+                        Confirm: {initialQuotation.confirmationNumber}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-emerald-800 flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5">
+                    {initialQuotation.bookingRoomName && (
+                      <span>ห้อง: <strong>{initialQuotation.bookingRoomName}</strong></span>
+                    )}
+                    {initialQuotation.attendees && (
+                      <span>ผู้เข้าร่วม: <strong>{initialQuotation.attendees} ท่าน</strong></span>
+                    )}
+                    {initialQuotation.bookingNotes && (
+                      <span>หมายเหตุ: <strong>{initialQuotation.bookingNotes}</strong></span>
+                    )}
+                  </div>
+                </div>
               </div>
-              {onOpenExistingQuotation && (
+              <span className="text-[10.5px] font-semibold text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-lg border border-emerald-200">
+                บันทึกแล้วจะเชื่อมโยงกลับไปที่ LINE OA KX อัตโนมัติ
+              </span>
+            </div>
+
+            {existingBookingQuotation && (
+              <div className="bg-amber-50 border border-amber-300 text-amber-950 px-3 py-2 rounded-lg flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span>
+                    พบใบเสนอราคาที่เคยออกไว้แล้วสำหรับ Booking นี้: <strong className="font-mono">{existingBookingQuotation.quoteNumber}</strong> ({existingBookingQuotation.customer.name})
+                  </span>
+                </div>
+                {onOpenExistingQuotation && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenExistingQuotation(existingBookingQuotation)}
+                    className="px-3 py-1 bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold rounded-md text-[11px] cursor-pointer"
+                  >
+                    เปิดดู / แก้ไขใบเสนอราคาเดิม
+                  </button>
+                )}
+              </div>
+            )}
+
+            <div className="bg-white/90 border border-emerald-200 rounded-lg px-3 py-2 flex flex-col sm:flex-row sm:items-center gap-2">
+              <div className="flex items-start sm:items-center gap-2 min-w-0 flex-1">
+                <Link2 className="w-3.5 h-3.5 text-emerald-700 shrink-0 mt-0.5 sm:mt-0" />
+                <div className="min-w-0 flex-1">
+                  <span className="text-[11px] font-semibold text-emerald-900 mr-1.5">
+                    ลิงก์ที่เชื่อมกับใบเสนอราคานี้:
+                  </span>
+                  <span className="font-mono text-[11px] text-emerald-700 break-all select-all">
+                    {bookingShortUrl}
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
                 <button
                   type="button"
-                  onClick={() => onOpenExistingQuotation(existingBookingQuotation)}
-                  className="px-3 py-1 bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold rounded-md text-[11px] cursor-pointer"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(bookingShortUrl);
+                      setCopiedLinkedUrl(true);
+                      setTimeout(() => setCopiedLinkedUrl(false), 2000);
+                    } catch {
+                      // ignore clipboard error
+                    }
+                  }}
+                  className="px-2.5 py-1 bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 rounded-md text-[11px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap"
                 >
-                  เปิดดู / แก้ไขใบเสนอราคาเดิม
+                  {copiedLinkedUrl ? (
+                    <>
+                      <Check className="w-3 h-3 text-emerald-600" />
+                      <span>คัดลอกแล้ว</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3 h-3" />
+                      <span>คัดลอกลิงก์</span>
+                    </>
+                  )}
                 </button>
-              )}
+                <a
+                  href={bookingShortUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-md text-[11px] font-bold flex items-center gap-1 no-underline whitespace-nowrap"
+                >
+                  <ExternalLink className="w-3 h-3" />
+                  <span>เปิดดูใบเสนอราคา</span>
+                </a>
+              </div>
             </div>
-          )}
-        </div>
-      )}
+          </div>
+        );
+      })()}
+
+      {/* Linked Quotation URL Banner when editing an existing standalone quotation */}
+      {isEditing &&
+        initialQuotation?.id &&
+        !initialQuotation?.bookingId &&
+        !initialQuotation?.confirmationNumber && (() => {
+          const standaloneShortUrl = sanitizeShortQuotationUrl(initialQuotation.documentUrl, {
+            id: initialQuotation.id,
+            quoteNumber: quoteNumber || initialQuotation.quoteNumber,
+          });
+          return (
+            <div className="bg-white border border-neutral-200 text-neutral-900 px-3.5 py-2.5 rounded-xl text-xs flex flex-col sm:flex-row sm:items-center gap-2 shadow-2xs">
+              <div className="flex items-start sm:items-center gap-2 min-w-0 flex-1">
+                <Link2 className="w-4 h-4 text-neutral-600 shrink-0 mt-0.5 sm:mt-0" />
+                <div className="min-w-0 flex-1">
+                  <span className="text-[11px] font-semibold text-neutral-600 mr-1.5">
+                    ลิงก์ที่เชื่อมกับใบเสนอราคานี้:
+                  </span>
+                  <span className="font-mono text-[11px] text-neutral-900 break-all select-all">
+                    {standaloneShortUrl}
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(standaloneShortUrl);
+                      setCopiedLinkedUrl(true);
+                      setTimeout(() => setCopiedLinkedUrl(false), 2000);
+                    } catch {
+                      // ignore clipboard error
+                    }
+                  }}
+                  className="px-2.5 py-1 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 border border-neutral-300 rounded-md text-[11px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                >
+                  {copiedLinkedUrl ? (
+                    <>
+                      <Check className="w-3 h-3 text-emerald-600" />
+                      <span>คัดลอกแล้ว</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3 h-3" />
+                      <span>คัดลอกลิงก์</span>
+                    </>
+                  )}
+                </button>
+                <a
+                  href={standaloneShortUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-2.5 py-1 bg-neutral-900 hover:bg-neutral-800 text-white rounded-md text-[11px] font-bold flex items-center gap-1 no-underline whitespace-nowrap"
+                >
+                  <ExternalLink className="w-3 h-3" />
+                  <span>เปิดดูใบเสนอราคา</span>
+                </a>
+              </div>
+            </div>
+          );
+        })()}
 
       {/* Inline Validation / Duplicate Number Banner */}
       {formValidationError && (

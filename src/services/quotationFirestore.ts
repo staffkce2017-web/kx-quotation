@@ -135,9 +135,11 @@ export function buildBookingQuotationRecord(
   const totalAmount = computeItemsTotalAmount(cleanedItems);
   const links = buildQuotationLinks(
     quotation.id,
-    effectiveBookingId,
+    quotation.bookingId?.trim() || undefined,
     quotation.quoteNumber,
-    quotation.issueDate
+    quotation.issueDate,
+    undefined,
+    { confirmationNumber: quotation.confirmationNumber?.trim() || undefined }
   );
   const nowIso = new Date().toISOString();
   const issuedAt = quotation.issuedAt || quotation.updatedAt || quotation.createdAt || nowIso;
@@ -145,13 +147,13 @@ export function buildBookingQuotationRecord(
     ...quotation,
     items: cleanedItems,
     bookingId: quotation.bookingId?.trim() || effectiveBookingId,
-    documentUrl: quotation.documentUrl || links.documentUrl,
-    quotationUrl: quotation.quotationUrl || links.quotationUrl,
-    fileUrl: quotation.fileUrl || links.fileUrl,
-    pdfUrl: quotation.pdfUrl || links.pdfUrl,
+    documentUrl: links.documentUrl,
+    quotationUrl: links.quotationUrl,
+    fileUrl: links.fileUrl,
+    pdfUrl: links.pdfUrl,
     fileName: quotation.fileName || links.fileName,
-    viewUrl: quotation.viewUrl || links.viewUrl,
-    printUrl: quotation.printUrl || links.printUrl,
+    viewUrl: links.viewUrl,
+    printUrl: links.printUrl,
     issuedAt,
     totalAmount,
   });
@@ -181,13 +183,13 @@ export function buildBookingQuotationRecord(
     totalAmount,
     currency: 'THB',
     preparedBy: quotation.signatures?.preparedBy?.name || '',
-    documentUrl: quotation.documentUrl || links.documentUrl,
-    quotationUrl: quotation.quotationUrl || links.quotationUrl,
-    fileUrl: quotation.fileUrl || links.fileUrl,
-    pdfUrl: quotation.pdfUrl || links.pdfUrl,
+    documentUrl: links.documentUrl,
+    quotationUrl: links.quotationUrl,
+    fileUrl: links.fileUrl,
+    pdfUrl: links.pdfUrl,
     fileName: quotation.fileName || links.fileName,
-    viewUrl: quotation.viewUrl || links.viewUrl,
-    printUrl: quotation.printUrl || links.printUrl,
+    viewUrl: links.viewUrl,
+    printUrl: links.printUrl,
     apiUrl: links.apiUrl,
     quotationData: compactSnapshot,
     summary: {
@@ -429,14 +431,14 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
     );
   }
 
-  const effectiveBookingKey =
-    quotation.bookingId?.trim() || quotation.confirmationNumber?.trim();
   const normalizedQuoteNumber = (quotation.quoteNumber || '').trim();
   const links = buildQuotationLinks(
     quotation.id,
-    effectiveBookingKey,
+    quotation.bookingId?.trim() || undefined,
     normalizedQuoteNumber,
-    quotation.issueDate
+    quotation.issueDate,
+    undefined,
+    { confirmationNumber: quotation.confirmationNumber?.trim() || undefined }
   );
   const cleanedItems = deduplicateFoodItems(quotation.items || []);
   const totalAmount = computeItemsTotalAmount(cleanedItems);

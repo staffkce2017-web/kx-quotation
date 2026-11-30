@@ -439,26 +439,54 @@ function buildPdfFileNameServer(quoteNumber?: string, issueDate?: string, fallba
   return `KX${dd}${mm}${yyyy}-${seq}.pdf`;
 }
 
+function isRealQuoteNumberServer(val?: string): boolean {
+  const clean = (val || '').trim();
+  if (!clean) return false;
+  const lower = clean.toLowerCase();
+  return !['ใบเสนอราคา', 'draft', '-', 'n/a', 'auto', 'pending', 'none', 'null', 'undefined'].includes(lower);
+}
+
 function buildLinksForRecord(
   req: express.Request,
   quotationId: string,
   bookingKey?: string,
   quoteNumber?: string,
-  issueDate?: string
+  issueDate?: string,
+  confirmationNumber?: string
 ) {
   const base = getRequestBaseUrl(req);
-  const viewUrl = `${base}/?viewQuote=${encodeURIComponent(quotationId)}`;
-  const documentUrl = bookingKey
-    ? `${base}/?mode=view&bookingId=${encodeURIComponent(bookingKey)}`
-    : viewUrl;
+  const sp = new URLSearchParams();
+  const cleanBookingKey = bookingKey?.trim();
+  const cleanConfirmNo = confirmationNumber?.trim();
+  const cleanQuoteNo = quoteNumber?.trim();
+
+  if (cleanBookingKey) {
+    sp.set('mode', 'view');
+    sp.set('bookingId', cleanBookingKey);
+  } else if (cleanConfirmNo) {
+    sp.set('mode', 'view');
+    sp.set('confirmationNumber', cleanConfirmNo);
+  } else if (isRealQuoteNumberServer(cleanQuoteNo)) {
+    sp.set('mode', 'view');
+    sp.set('quotationNumber', cleanQuoteNo!);
+  } else {
+    sp.set('viewQuote', quotationId);
+  }
+
+  const documentUrl = `${base}/?${sp.toString()}`;
+  const viewUrl = documentUrl;
   const quotationUrl = documentUrl;
   const fileUrl = documentUrl;
-  const pdfUrl = bookingKey
-    ? `${base}/?mode=view&bookingId=${encodeURIComponent(bookingKey)}&format=pdf`
-    : `${base}/?print=${encodeURIComponent(quotationId)}&page=both&download=pdf`;
+  const pdfParams = new URLSearchParams(sp);
+  pdfParams.set('format', 'pdf');
+  const pdfUrl =
+    cleanBookingKey || cleanConfirmNo || isRealQuoteNumberServer(cleanQuoteNo)
+      ? `${base}/?${pdfParams.toString()}`
+      : `${base}/?print=${encodeURIComponent(quotationId)}&page=both&download=pdf`;
   const printUrl = `${base}/?print=${encodeURIComponent(quotationId)}&page=both`;
-  const apiUrl = bookingKey
-    ? `${base}/api/booking-quotations/${encodeURIComponent(bookingKey)}`
+  const apiLookupKey = cleanBookingKey || cleanConfirmNo;
+  const apiUrl = apiLookupKey
+    ? `${base}/api/booking-quotations/${encodeURIComponent(apiLookupKey)}`
     : `${base}/api/quotations/${encodeURIComponent(quotationId)}`;
   const fileName = buildPdfFileNameServer(quoteNumber, issueDate, quotationId);
   return { documentUrl, quotationUrl, fileUrl, pdfUrl, fileName, viewUrl, printUrl, apiUrl };
@@ -756,9 +784,10 @@ async function startServer() {
       const links = buildLinksForRecord(
         req,
         quotationId,
-        effectiveBookingId || undefined,
+        rawBookingId || undefined,
         resolvedQuoteNumber,
-        resolvedIssueDate
+        resolvedIssueDate,
+        rawConfirmNo || undefined
       );
       const totalAmount =
         typeof record?.totalAmount === 'number'
@@ -776,13 +805,13 @@ async function startServer() {
             quoteNumber: resolvedQuoteNumber || quotation.quoteNumber || '',
             bookingId: rawBookingId || quotation.bookingId || effectiveBookingId || undefined,
             confirmationNumber: rawConfirmNo || quotation.confirmationNumber || undefined,
-            documentUrl: quotation.documentUrl || links.documentUrl,
-            quotationUrl: quotation.quotationUrl || links.quotationUrl,
-            fileUrl: quotation.fileUrl || links.fileUrl,
-            pdfUrl: quotation.pdfUrl || links.pdfUrl,
+            documentUrl: links.documentUrl,
+            quotationUrl: links.quotationUrl,
+            fileUrl: links.fileUrl,
+            pdfUrl: links.pdfUrl,
             fileName: links.fileName || quotation.fileName,
-            viewUrl: quotation.viewUrl || links.viewUrl,
-            printUrl: quotation.printUrl || links.printUrl,
+            viewUrl: links.viewUrl,
+            printUrl: links.printUrl,
             issuedAt,
             totalAmount,
             updatedAt: nowIso,
@@ -790,7 +819,18 @@ async function startServer() {
         : null;
 
       if (effectiveBookingId) {
-        const quotationData = record?.quotationData || normalizedQuotation || undefined;
+        const rawQuotationData = record?.quotationData || normalizedQuotation || undefined;
+        const quotationData = rawQuotationData
+          ? {
+              ...rawQuotationData,
+              documentUrl: links.documentUrl,
+              quotationUrl: links.quotationUrl,
+              fileUrl: links.fileUrl,
+              pdfUrl: links.pdfUrl,
+              viewUrl: links.viewUrl,
+              printUrl: links.printUrl,
+            }
+          : undefined;
         record = {
           bookingId: effectiveBookingId,
           confirmationNumber: rawConfirmNo || undefined,
@@ -813,14 +853,14 @@ async function startServer() {
           totalAmount,
           currency: 'THB',
           preparedBy: record?.preparedBy || quotation?.signatures?.preparedBy?.name || '',
-          documentUrl: record?.documentUrl || links.documentUrl,
-          quotationUrl: record?.quotationUrl || links.quotationUrl,
-          fileUrl: record?.fileUrl || links.fileUrl,
-          pdfUrl: record?.pdfUrl || links.pdfUrl,
+          documentUrl: links.documentUrl,
+          quotationUrl: links.quotationUrl,
+          fileUrl: links.fileUrl,
+          pdfUrl: links.pdfUrl,
           fileName: record?.fileName || links.fileName,
-          viewUrl: record?.viewUrl || links.viewUrl,
-          printUrl: record?.printUrl || links.printUrl,
-          apiUrl: record?.apiUrl || links.apiUrl,
+          viewUrl: links.viewUrl,
+          printUrl: links.printUrl,
+          apiUrl: links.apiUrl,
           quotationData,
           summary: record?.summary || {
             itemCount: Array.isArray(quotation?.items) ? quotation.items.length : 0,
