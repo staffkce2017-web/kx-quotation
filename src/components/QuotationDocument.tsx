@@ -194,6 +194,7 @@ function cleanDisplay(val?: string): string {
 
 interface QuotationDocumentProps {
   quotation: Quotation;
+  id?: string;
   showSignatures?: boolean;
   logoUrl?: string;
   headerTitle?: string;
@@ -203,6 +204,7 @@ interface QuotationDocumentProps {
 
 export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
   quotation,
+  id = 'printable-quotation',
   showSignatures = true,
   logoUrl,
   headerTitle,
@@ -429,7 +431,7 @@ export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
 
   return (
     <div
-      id="printable-quotation"
+      id={id || undefined}
       className={`quotation-page bg-white text-neutral-900 mx-auto ${fontClass.page} leading-snug select-text print:p-0 print:m-0`}
       style={{
         fontFamily: headerFontFamilyStyle,

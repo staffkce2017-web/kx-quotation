@@ -72,9 +72,10 @@ interface AnnexDocumentProps {
   customerName?: string;
   config?: AnnexConfig;
   language?: 'th' | 'en';
+  id?: string;
 }
 
-export const AnnexDocument: React.FC<AnnexDocumentProps> = ({ customerName, config, language = 'th' }) => {
+export const AnnexDocument: React.FC<AnnexDocumentProps> = ({ customerName, config, language = 'th', id = 'printable-annex' }) => {
   const isEn = language === 'en';
   const title = config?.title 
     ? (isEn && config.title === 'การให้บริการห้องประชุมอาคารเคเอกซ์' ? 'Rules & Terms for KX Conference Room and Venue Usage' : config.title)
@@ -159,7 +160,7 @@ export const AnnexDocument: React.FC<AnnexDocumentProps> = ({ customerName, conf
 
   return (
     <div
-      id="printable-annex"
+      id={id || undefined}
       className="annex-page bg-white text-neutral-900 mx-auto select-text print:p-0 print:m-0"
       style={{
         fontFamily: bodyFontFamilyStyle,

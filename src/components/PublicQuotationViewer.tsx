@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Quotation } from '../types';
 import { QuotationDocument } from './QuotationDocument';
 import { AnnexDocument } from './AnnexDocument';
+import { ScaledDocumentFrame } from './ScaledDocumentFrame';
 import {
   findQuotationAcrossAllSources,
 } from '../services/quotationFirestore';
@@ -20,6 +21,7 @@ import {
   doesBookingPrefillMatchCriteria,
   hasSyncableBookingContent,
   buildFallbackQuotationFromPrefill,
+  loadPendingBookingPrefillFromLocalStorage,
 } from '../utils/bookingParams';
 import { sanitizeQuotationFoodItems, computeItemsTotalAmount } from '../utils/foodDeduplication';
 import { generateAndDownloadPDF, PDFPageSelection } from '../utils/pdfExport';
@@ -75,6 +77,7 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [activePage, setActivePage] = useState<'quotation' | 'annex' | 'both'>('both');
   const [isGeneratingPdf, setIsGeneratingPdf] = useState<boolean>(false);
+  const [pdfError, setPdfError] = useState<string>('');
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [resolvedFromPersistentSource, setResolvedFromPersistentSource] = useState<boolean>(false);
   const hasTriggeredAutoPdfRef = useRef<boolean>(false);
@@ -141,10 +144,26 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
           ? apiPrefill
           : null;
 
-      const combined =
-        apiPrefillValid && urlPrefillValid
-          ? mergeBookingPrefillParams(apiPrefillValid, urlPrefillValid)
-          : apiPrefillValid || urlPrefillValid;
+      const localPendingRaw = hasPrimaryCriteria
+        ? loadPendingBookingPrefillFromLocalStorage(
+            criteria.bookingId ||
+              criteria.bookingCode ||
+              criteria.confirmationNumber ||
+              criteria.quotationNumber
+          )
+        : null;
+      const localPendingValid =
+        localPendingRaw && (!hasPrimaryCriteria || doesBookingPrefillMatchCriteria(localPendingRaw, criteria))
+          ? localPendingRaw
+          : null;
+
+      let combined: BookingPrefillParams | null = apiPrefillValid || urlPrefillValid || localPendingValid || null;
+      if (apiPrefillValid && urlPrefillValid) {
+        combined = mergeBookingPrefillParams(apiPrefillValid, urlPrefillValid);
+      }
+      if (combined && localPendingValid) {
+        combined = mergeBookingPrefillParams(combined, localPendingValid);
+      }
 
       if (!combined || !hasSyncableBookingContent(combined)) {
         return null;
@@ -351,6 +370,7 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
   const handleDownloadPDF = async () => {
     if (!resolvedQuotation) return;
     setIsGeneratingPdf(true);
+    setPdfError('');
     try {
       const selection: PDFPageSelection = activePage;
       await generateAndDownloadPDF({
@@ -361,6 +381,7 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
       });
     } catch (err) {
       console.error('Public PDF generation error:', err);
+      setPdfError('ไม่สามารถสร้างไฟล์ PDF ได้โดยตรงบนเบราว์เซอร์นี้ กรุณากดปุ่ม "พิมพ์" แล้วเลือกบันทึกเป็น PDF');
     } finally {
       setIsGeneratingPdf(false);
     }
@@ -406,9 +427,19 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
 
   const getPrintUrl = () => {
     if (!resolvedQuotation) return '#';
-    return `${window.location.origin}${window.location.pathname}?print=${encodeURIComponent(
-      resolvedQuotation.id
-    )}&page=${activePage}`;
+    const sp = new URLSearchParams();
+    sp.set('print', resolvedQuotation.id);
+    sp.set('page', activePage);
+    const bId = resolvedQuotation.bookingId || bookingId;
+    const bCode = resolvedQuotation.bookingCode || bookingCode;
+    const cNo = resolvedQuotation.confirmationNumber || confirmationNumber;
+    const qNo = resolvedQuotation.quoteNumber || quotationNumber;
+    if (bId) sp.set('bookingId', bId);
+    if (bCode) sp.set('bookingCode', bCode);
+    if (cNo) sp.set('confirmationNumber', cNo);
+    if (qNo && isRealQuotationNumberToken(qNo)) sp.set('quotationNumber', qNo);
+    if (apiUrl) sp.set('apiUrl', apiUrl);
+    return `${window.location.origin}${window.location.pathname}?${sp.toString()}`;
   };
 
   const handlePrintClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -539,7 +570,7 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
               {(resolvedQuotation.bookingId ||
                 resolvedQuotation.bookingCode ||
                 resolvedQuotation.confirmationNumber) && (
-                <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-mono text-[10px]">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-mono text-[10px]">
                   <BookmarkCheck className="w-3 h-3" />
                   {resolvedQuotation.confirmationNumber ||
                     resolvedQuotation.bookingCode ||
@@ -702,17 +733,30 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
           </div>
         )}
 
+        {pdfError && (
+          <div className="w-full max-w-[820px] bg-red-950/90 border border-red-500/40 text-red-100 rounded-xl px-3.5 py-2.5 text-xs flex items-center justify-between gap-2 no-print">
+            <span>{pdfError}</span>
+            <button
+              type="button"
+              onClick={() => setPdfError('')}
+              className="text-red-300 hover:text-white underline shrink-0 cursor-pointer"
+            >
+              ปิด
+            </button>
+          </div>
+        )}
+
         {(activePage === 'quotation' || activePage === 'both') && (
-          <div className="w-full overflow-x-auto bg-white shadow-2xl rounded-xs border border-neutral-300 print:shadow-none print:border-none print:m-0 quotation-page">
+          <ScaledDocumentFrame>
             <QuotationDocument
               key={`${resolvedQuotation.id}-${resolvedQuotation.updatedAt || ''}`}
               quotation={resolvedQuotation}
             />
-          </div>
+          </ScaledDocumentFrame>
         )}
 
         {(activePage === 'annex' || activePage === 'both') && (
-          <div className="w-full overflow-x-auto bg-white shadow-2xl rounded-xs border border-neutral-300 print:shadow-none print:border-none print:m-0 annex-page">
+          <ScaledDocumentFrame>
             <AnnexDocument
               key={`annex-${resolvedQuotation.id}-${resolvedQuotation.updatedAt || ''}`}
               customerName={
@@ -731,7 +775,7 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
               }}
               language={resolvedQuotation.language}
             />
-          </div>
+          </ScaledDocumentFrame>
         )}
       </div>
 
@@ -751,12 +795,14 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
       >
         <div id="export-page-quotation" className="bg-white">
           <QuotationDocument
+            id=""
             key={`export-${resolvedQuotation.id}-${resolvedQuotation.updatedAt || ''}`}
             quotation={resolvedQuotation}
           />
         </div>
         <div id="export-page-annex" className="bg-white">
           <AnnexDocument
+            id=""
             key={`export-annex-${resolvedQuotation.id}-${resolvedQuotation.updatedAt || ''}`}
             customerName={
               resolvedQuotation.customer.contactPerson || resolvedQuotation.customer.name

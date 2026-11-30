@@ -153,14 +153,26 @@ function withFirebaseApiKey(url: string): string {
   return `${url}${sep}key=${encodeURIComponent(FIREBASE_API_KEY)}`;
 }
 
-async function fetchFirestoreDocument(collectionName: string, docId: string): Promise<any | null> {
+function isFirestoreAuthDeniedStatus(status: number): boolean {
+  return status === 401 || status === 403;
+}
+
+async function fetchFirestoreDocument(
+  collectionName: string,
+  docId: string,
+  onAuthDenied?: () => void
+): Promise<any | null> {
   if (!isSafeId(docId)) return null;
   const safeDocId = sanitizeDocIdServer(docId);
   try {
     const url = withFirebaseApiKey(
       `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/${encodeURIComponent(FIREBASE_DATABASE_ID)}/documents/${encodeURIComponent(collectionName)}/${encodeURIComponent(safeDocId)}`
     );
-    const resp = await fetch(url, { method: 'GET' });
+    const resp = await fetch(url, { method: 'GET', signal: AbortSignal.timeout(2500) });
+    if (isFirestoreAuthDeniedStatus(resp.status)) {
+      onAuthDenied?.();
+      return null;
+    }
     if (!resp.ok) return null;
     const json = await resp.json();
     return parseFirestoreDoc(json);
@@ -173,7 +185,8 @@ async function runFirestoreStructuredQuery(
   collectionId: string,
   fieldPath: string,
   value: string,
-  maxLimit = 10
+  maxLimit = 10,
+  onAuthDenied?: () => void
 ): Promise<any[]> {
   if (!value || !value.trim()) return [];
   try {
@@ -183,6 +196,7 @@ async function runFirestoreStructuredQuery(
     const resp = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(2500),
       body: JSON.stringify({
         structuredQuery: {
           from: [{ collectionId }],
@@ -197,6 +211,10 @@ async function runFirestoreStructuredQuery(
         },
       }),
     });
+    if (isFirestoreAuthDeniedStatus(resp.status)) {
+      onAuthDenied?.();
+      return [];
+    }
     if (!resp.ok) return [];
     const rows = await resp.json();
     if (!Array.isArray(rows)) return [];
@@ -216,7 +234,7 @@ async function listFirestoreDocuments(collectionId: string, pageSize = 80): Prom
     const url = withFirebaseApiKey(
       `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/${encodeURIComponent(FIREBASE_DATABASE_ID)}/documents/${encodeURIComponent(collectionId)}?pageSize=${pageSize}`
     );
-    const resp = await fetch(url, { method: 'GET' });
+    const resp = await fetch(url, { method: 'GET', signal: AbortSignal.timeout(2500) });
     if (!resp.ok) return [];
     const json = await resp.json();
     if (!Array.isArray(json?.documents)) return [];
@@ -280,26 +298,56 @@ function scoreEntryMatch(
   );
   if (!hasPrimaryCriteria) return 0;
 
-  const qId = normToken(quotation?.id || record?.quotationId);
+  const qId = normToken(
+    quotation?.id ||
+      record?.quotationId ||
+      record?.quotation_id ||
+      record?.quoteId ||
+      record?.quote_id
+  );
   const rawQNum = String(
-    quotation?.quoteNumber || record?.quotationNumber || record?.quoteNumber || ''
+    quotation?.quoteNumber ||
+      quotation?.quotationNumber ||
+      record?.quotationNumber ||
+      record?.quotation_number ||
+      record?.quoteNumber ||
+      record?.quote_number ||
+      record?.quotationNo ||
+      record?.quoteNo ||
+      record?.docNo ||
+      ''
   ).trim();
   const qNum = isRealQuoteNumberServer(rawQNum) ? normQuoteNum(rawQNum) : '';
-  const bId = normToken(quotation?.bookingId || record?.bookingId);
-  const bCode = normToken(quotation?.bookingCode || record?.bookingCode);
-  const cNo = normToken(quotation?.confirmationNumber || record?.confirmationNumber);
-  const cCode = normToken(quotation?.customer?.customerCode || record?.customerCode);
+  const bId = normToken(
+    quotation?.bookingId || quotation?.booking_id || record?.bookingId || record?.booking_id
+  );
+  const bCode = normToken(
+    quotation?.bookingCode ||
+      quotation?.booking_code ||
+      record?.bookingCode ||
+      record?.booking_code ||
+      record?.bookingRef ||
+      record?.booking_ref
+  );
+  const cNo = normToken(
+    quotation?.confirmationNumber ||
+      quotation?.confirmation_number ||
+      record?.confirmationNumber ||
+      record?.confirmation_number ||
+      record?.confirmNo ||
+      record?.confirm_no ||
+      record?.referenceNumber
+  );
+  const cCode = normToken(
+    quotation?.customer?.customerCode || record?.customerCode || record?.customer_code
+  );
 
-  // Strict conflict rejection across explicitly specified primary fields
+  // Strict conflict rejection across explicitly specified primary booking fields
   if (targetQuoteId) {
     const matchesIdOrNum =
       (qId && qId === targetQuoteId) ||
       (qNum && qNum === normQuoteNum(criteria.quoteId));
     if (qId && !matchesIdOrNum) return 0;
-  }
-
-  if (targetQuoteNum) {
-    if (!qNum || qNum !== targetQuoteNum) return 0;
   }
 
   if (targetBookingId) {
@@ -331,31 +379,55 @@ function scoreEntryMatch(
   }
 
   let score = 0;
+  let hasBookingKeyMatch = false;
 
   if (
     targetQuoteId &&
     ((qId && qId === targetQuoteId) || (qNum && qNum === normQuoteNum(criteria.quoteId)))
   ) {
     score += 100;
-  }
-  if (targetQuoteNum && qNum && qNum === targetQuoteNum) {
-    score += 95;
+    hasBookingKeyMatch = true;
   }
   if (targetBookingId) {
-    if (bId && bId === targetBookingId) score += 90;
-    else if (!bId && ((bCode && bCode === targetBookingId) || (cNo && cNo === targetBookingId))) {
+    if (bId && bId === targetBookingId) {
+      score += 90;
+      hasBookingKeyMatch = true;
+    } else if (!bId && ((bCode && bCode === targetBookingId) || (cNo && cNo === targetBookingId))) {
       score += 65;
+      hasBookingKeyMatch = true;
     }
   }
   if (targetBookingCode) {
-    if (bCode && bCode === targetBookingCode) score += 88;
-    else if (!bCode && cNo && cNo === targetBookingCode) score += 78;
-    else if (!bCode && bId && bId === targetBookingCode) score += 72;
+    if (bCode && bCode === targetBookingCode) {
+      score += 88;
+      hasBookingKeyMatch = true;
+    } else if (!bCode && cNo && cNo === targetBookingCode) {
+      score += 78;
+      hasBookingKeyMatch = true;
+    } else if (!bCode && bId && bId === targetBookingCode) {
+      score += 72;
+      hasBookingKeyMatch = true;
+    }
   }
   if (targetConfirm) {
-    if (cNo && cNo === targetConfirm) score += 85;
-    else if (!cNo && bCode && bCode === targetConfirm) score += 76;
-    else if (!cNo && bId && bId === targetConfirm) score += 70;
+    if (cNo && cNo === targetConfirm) {
+      score += 85;
+      hasBookingKeyMatch = true;
+    } else if (!cNo && bCode && bCode === targetConfirm) {
+      score += 76;
+      hasBookingKeyMatch = true;
+    } else if (!cNo && bId && bId === targetConfirm) {
+      score += 70;
+      hasBookingKeyMatch = true;
+    }
+  }
+
+  if (targetQuoteNum) {
+    if (qNum && qNum === targetQuoteNum) {
+      score += 95;
+    } else if (!hasBookingKeyMatch) {
+      return 0;
+    }
   }
 
   if (targetAnyBookingKey) {
@@ -430,11 +502,15 @@ async function resolveBookingOrQuotationAcrossServerAndFirestore(
 
   // 2. Check Firestore REST (parallel direct & indexed queries)
   const promises: Promise<void>[] = [];
+  let firestoreAuthDenied = false;
+  const markFirestoreAuthDenied = () => {
+    firestoreAuthDenied = true;
+  };
 
   const directQuoteKey = criteria.quoteId || criteria.anyKey;
   if (directQuoteKey && isSafeId(directQuoteKey)) {
     promises.push(
-      fetchFirestoreDocument('quotations', directQuoteKey).then((q) => {
+      fetchFirestoreDocument('quotations', directQuoteKey, markFirestoreAuthDenied).then((q) => {
         if (q) addCandidate(q, null, true);
       })
     );
@@ -454,30 +530,32 @@ async function resolveBookingOrQuotationAcrossServerAndFirestore(
   for (const bk of bookingKeys) {
     if (isSafeId(bk)) {
       promises.push(
-        fetchFirestoreDocument('bookingQuotations', bk).then(async (rec) => {
+        fetchFirestoreDocument('bookingQuotations', bk, markFirestoreAuthDenied).then(async (rec) => {
           if (!rec) return;
-          const fullDoc = rec.quotationId ? await fetchFirestoreDocument('quotations', rec.quotationId) : null;
+          const fullDoc = rec.quotationId
+            ? await fetchFirestoreDocument('quotations', rec.quotationId, markFirestoreAuthDenied)
+            : null;
           addCandidate(fullDoc || rec.quotationData || null, rec, Boolean(fullDoc));
         })
       );
     }
     promises.push(
-      runFirestoreStructuredQuery('quotations', 'bookingId', bk, 5).then((list) =>
+      runFirestoreStructuredQuery('quotations', 'bookingId', bk, 5, markFirestoreAuthDenied).then((list) =>
         list.forEach((q) => addCandidate(q, null, true))
       ),
-      runFirestoreStructuredQuery('quotations', 'bookingCode', bk, 5).then((list) =>
+      runFirestoreStructuredQuery('quotations', 'bookingCode', bk, 5, markFirestoreAuthDenied).then((list) =>
         list.forEach((q) => addCandidate(q, null, true))
       ),
-      runFirestoreStructuredQuery('quotations', 'confirmationNumber', bk, 5).then((list) =>
+      runFirestoreStructuredQuery('quotations', 'confirmationNumber', bk, 5, markFirestoreAuthDenied).then((list) =>
         list.forEach((q) => addCandidate(q, null, true))
       ),
-      runFirestoreStructuredQuery('bookingQuotations', 'bookingId', bk, 5).then((list) =>
+      runFirestoreStructuredQuery('bookingQuotations', 'bookingId', bk, 5, markFirestoreAuthDenied).then((list) =>
         list.forEach((rec) => addCandidate(rec?.quotationData || null, rec, false))
       ),
-      runFirestoreStructuredQuery('bookingQuotations', 'bookingCode', bk, 5).then((list) =>
+      runFirestoreStructuredQuery('bookingQuotations', 'bookingCode', bk, 5, markFirestoreAuthDenied).then((list) =>
         list.forEach((rec) => addCandidate(rec?.quotationData || null, rec, false))
       ),
-      runFirestoreStructuredQuery('bookingQuotations', 'confirmationNumber', bk, 5).then((list) =>
+      runFirestoreStructuredQuery('bookingQuotations', 'confirmationNumber', bk, 5, markFirestoreAuthDenied).then((list) =>
         list.forEach((rec) => addCandidate(rec?.quotationData || null, rec, false))
       )
     );
@@ -492,13 +570,13 @@ async function resolveBookingOrQuotationAcrossServerAndFirestore(
   );
   for (const qn of quoteNumKeys) {
     promises.push(
-      runFirestoreStructuredQuery('quotations', 'quoteNumber', qn, 5).then((list) =>
+      runFirestoreStructuredQuery('quotations', 'quoteNumber', qn, 5, markFirestoreAuthDenied).then((list) =>
         list.forEach((q) => addCandidate(q, null, true))
       ),
-      runFirestoreStructuredQuery('bookingQuotations', 'quoteNumber', qn, 5).then((list) =>
+      runFirestoreStructuredQuery('bookingQuotations', 'quoteNumber', qn, 5, markFirestoreAuthDenied).then((list) =>
         list.forEach((rec) => addCandidate(rec?.quotationData || null, rec, false))
       ),
-      runFirestoreStructuredQuery('bookingQuotations', 'quotationNumber', qn, 5).then((list) =>
+      runFirestoreStructuredQuery('bookingQuotations', 'quotationNumber', qn, 5, markFirestoreAuthDenied).then((list) =>
         list.forEach((rec) => addCandidate(rec?.quotationData || null, rec, false))
       )
     );
@@ -506,8 +584,8 @@ async function resolveBookingOrQuotationAcrossServerAndFirestore(
 
   await Promise.all(promises);
 
-  // 3. If still no exact match found, scan recent Firestore documents for case-insensitive / slash-dash normalized matching
-  if (candidates.length === 0) {
+  // 3. If still no exact match found and Firestore isn't permission-denied, scan recent Firestore documents
+  if (candidates.length === 0 && !firestoreAuthDenied) {
     const [fsQuotes, fsBookings] = await Promise.all([
       listFirestoreDocuments('quotations', 120),
       listFirestoreDocuments('bookingQuotations', 120),
@@ -737,16 +815,43 @@ function filterExternalPayloadByCriteria(payload: any, criteria: ServerLookupCri
   );
   if (!hasPrimary) return payload;
 
+  const looksLikeSingleRecord = Boolean(
+    !Array.isArray(payload) &&
+      (payload.bookingId ||
+        payload.booking_id ||
+        payload.bookingCode ||
+        payload.booking_code ||
+        payload.bookingRef ||
+        payload.booking_ref ||
+        payload.confirmationNumber ||
+        payload.confirmation_number ||
+        payload.confirmNo ||
+        payload.quoteNumber ||
+        payload.quotationNumber ||
+        payload.quotation_number ||
+        payload.customer ||
+        payload.customerName ||
+        payload.customer_name ||
+        payload.roomName ||
+        payload.room_name ||
+        payload.totalAmount !== undefined ||
+        payload.total_amount !== undefined)
+  );
+
   const listCandidates = Array.isArray(payload)
     ? payload
-    : Array.isArray(payload.items)
-    ? payload.items
     : Array.isArray(payload.bookings)
     ? payload.bookings
     : Array.isArray(payload.records)
     ? payload.records
+    : Array.isArray(payload.rows)
+    ? payload.rows
+    : Array.isArray(payload.list)
+    ? payload.list
     : Array.isArray(payload.data)
     ? payload.data
+    : !looksLikeSingleRecord && Array.isArray(payload.items)
+    ? payload.items
     : null;
 
   if (listCandidates) {
@@ -770,20 +875,52 @@ function filterExternalPayloadByCriteria(payload: any, criteria: ServerLookupCri
     payload.record ||
     payload.booking ||
     payload.bookingData ||
+    payload.bookingInfo ||
+    payload.bookingDetail ||
+    payload.data?.quotation ||
+    payload.data?.booking ||
+    payload.data?.record ||
     payload.data ||
+    payload.result?.quotation ||
+    payload.result?.booking ||
     payload.result ||
     payload;
 
   if (singleObj && typeof singleObj === 'object' && !Array.isArray(singleObj)) {
-    const qId = normToken(singleObj.id || singleObj.quotationId);
-    const bId = normToken(singleObj.bookingId || singleObj.booking_id);
-    const bCode = normToken(singleObj.bookingCode || singleObj.booking_code || singleObj.bookingRef);
-    const cNo = normToken(singleObj.confirmationNumber || singleObj.confirmation_number || singleObj.confirmNo);
-    const qNum = normQuoteNum(singleObj.quotationNumber || singleObj.quoteNumber);
+    const qId = normToken(singleObj.id || singleObj.quotationId || singleObj.quotation_id);
+    const bId = normToken(singleObj.bookingId || singleObj.booking_id || payload.bookingId || payload.booking_id);
+    const bCode = normToken(
+      singleObj.bookingCode ||
+        singleObj.booking_code ||
+        singleObj.bookingRef ||
+        singleObj.booking_ref ||
+        payload.bookingCode ||
+        payload.booking_code
+    );
+    const cNo = normToken(
+      singleObj.confirmationNumber ||
+        singleObj.confirmation_number ||
+        singleObj.confirmNo ||
+        singleObj.confirm_no ||
+        payload.confirmationNumber ||
+        payload.confirmation_number
+    );
+    const qNum = normQuoteNum(
+      singleObj.quotationNumber ||
+        singleObj.quotation_number ||
+        singleObj.quoteNumber ||
+        singleObj.quote_number ||
+        payload.quotationNumber ||
+        payload.quoteNumber
+    );
     const hasAnyId = Boolean(qId || bId || bCode || cNo || qNum);
     if (hasAnyId) {
       const score = scoreEntryMatch(
-        payload.quotation || payload.quotationData || (singleObj.customer ? singleObj : null),
+        payload.quotation ||
+          payload.quotationData ||
+          payload.data?.quotation ||
+          payload.result?.quotation ||
+          (singleObj.customer ? singleObj : null),
         singleObj,
         criteria
       );

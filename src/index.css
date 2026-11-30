@@ -36,6 +36,21 @@
       display: none !important;
     }
 
+    /* Reset mobile scale wrapper during print so A4 renders at 100% width */
+    .scaled-doc-outer,
+    .scaled-doc-inner {
+      width: 100% !important;
+      max-width: 100% !important;
+      height: auto !important;
+      min-height: 0 !important;
+      transform: none !important;
+      overflow: visible !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      box-shadow: none !important;
+      border: none !important;
+    }
+
     /* Ensure print containers are visible, sharp and clean */
     .quotation-page, .annex-page {
       display: block !important;

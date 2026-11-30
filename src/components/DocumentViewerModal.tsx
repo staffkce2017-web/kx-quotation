@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Quotation } from '../types';
 import { QuotationDocument, consolidateDocumentItems } from './QuotationDocument';
 import { AnnexDocument } from './AnnexDocument';
+import { ScaledDocumentFrame } from './ScaledDocumentFrame';
 import { sanitizeQuotationFoodItems, computeItemsTotalAmount } from '../utils/foodDeduplication';
 import {
   X,
@@ -35,6 +36,7 @@ import { formatCurrency } from '../utils/thaiBahtText';
 import {
   appendQuotationInfoToCallbackUrl,
   sanitizeShortQuotationUrl,
+  isRealQuotationNumberToken,
 } from '../utils/bookingParams';
 
 
@@ -186,12 +188,14 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
   const handleDownloadPDF = async () => {
     setIsGeneratingPdf(true);
     setPdfError('');
+    setPdfProgress('');
     try {
       await generateAndDownloadPDF({
         selection: pdfSelection,
         quoteNumber: docQuotation.quoteNumber,
         customerName: docQuotation.customer.name,
         issueDate: docQuotation.issueDate,
+        onProgress: setPdfProgress,
       });
       setIsGeneratingPdf(false);
       setIsPdfModalOpen(false);
@@ -205,7 +209,16 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
   // Handle Print / "Save as PDF"
   const getPrintUrl = (customSelection?: PDFPageSelection) => {
     const targetPage = customSelection || (activePage === 'quotation' ? 'quotation' : activePage === 'annex' ? 'annex' : 'both');
-    return `${window.location.origin}${window.location.pathname}?print=${encodeURIComponent(docQuotation.id)}&page=${targetPage}`;
+    const sp = new URLSearchParams();
+    sp.set('print', docQuotation.id);
+    sp.set('page', targetPage);
+    if (docQuotation.bookingId) sp.set('bookingId', docQuotation.bookingId);
+    if (docQuotation.bookingCode) sp.set('bookingCode', docQuotation.bookingCode);
+    if (docQuotation.confirmationNumber) sp.set('confirmationNumber', docQuotation.confirmationNumber);
+    if (docQuotation.quoteNumber && isRealQuotationNumberToken(docQuotation.quoteNumber)) {
+      sp.set('quotationNumber', docQuotation.quoteNumber);
+    }
+    return `${window.location.origin}${window.location.pathname}?${sp.toString()}`;
   };
 
   const handlePreparePrint = (customSelection?: PDFPageSelection) => {
@@ -252,9 +265,9 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-xs flex justify-center items-start p-2 sm:p-4 print:p-0 print:m-0 print:static print:bg-white print:overflow-visible">
-      {/* Top Floating Control Bar (Hidden on Print) */}
-      <div className="fixed top-0 left-0 right-0 z-50 bg-neutral-900/95 backdrop-blur-md text-white px-4 py-2.5 shadow-md flex flex-wrap items-center justify-between gap-3 no-print">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-xs flex flex-col items-center p-0 print:p-0 print:m-0 print:static print:bg-white print:overflow-visible">
+      {/* Top Sticky Control Bar (Hidden on Print, never overlaps document) */}
+      <div className="sticky top-0 left-0 right-0 w-full z-50 bg-neutral-900/95 backdrop-blur-md text-white px-3 sm:px-4 py-2.5 shadow-md flex flex-wrap items-center justify-between gap-2.5 no-print">
         <div className="flex items-center gap-3">
           <button
             onClick={onClose}
@@ -888,7 +901,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
       )}
 
       {/* Main Document Scroll Viewport (On-screen Preview) */}
-      <div id="printable-modal-content" className="w-full max-w-4xl pt-20 sm:pt-20 pb-16 px-2 sm:px-3 flex flex-col items-center space-y-5 print:p-0 print:m-0 print:max-w-none print:space-y-0">
+      <div id="printable-modal-content" className="w-full max-w-4xl pt-4 sm:pt-6 pb-16 px-2 sm:px-3 flex flex-col items-center space-y-5 print:p-0 print:m-0 print:max-w-none print:space-y-0">
         {/* Compact Linked Quotation URL Bar */}
         <div className="w-full max-w-[820px] bg-neutral-900/90 border border-neutral-700/80 text-neutral-100 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center gap-2.5 shadow-md no-print">
           <div className="flex items-start sm:items-center gap-2 min-w-0 flex-1">
@@ -933,13 +946,13 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
         </div>
 
         {(activePage === 'quotation' || activePage === 'both') && (
-          <div className="w-full bg-white shadow-2xl rounded-xs border border-neutral-300 print:shadow-none print:border-none print:m-0 quotation-page">
+          <ScaledDocumentFrame>
             <QuotationDocument quotation={docQuotation} />
-          </div>
+          </ScaledDocumentFrame>
         )}
 
         {(activePage === 'annex' || activePage === 'both') && (
-          <div className="w-full bg-white shadow-2xl rounded-xs border border-neutral-300 print:shadow-none print:border-none print:m-0 annex-page">
+          <ScaledDocumentFrame>
             <AnnexDocument
               customerName={docQuotation.customer.contactPerson || docQuotation.customer.name}
               config={{
@@ -951,7 +964,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
               }}
               language={docQuotation.language}
             />
-          </div>
+          </ScaledDocumentFrame>
         )}
       </div>
 
@@ -970,10 +983,11 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
         className="no-print"
       >
         <div id="export-page-quotation" className="bg-white">
-          <QuotationDocument quotation={docQuotation} />
+          <QuotationDocument id="" quotation={docQuotation} />
         </div>
         <div id="export-page-annex" className="bg-white">
           <AnnexDocument
+            id=""
             customerName={docQuotation.customer.contactPerson || docQuotation.customer.name}
             config={{
               ...docQuotation.annexConfig,

@@ -16,12 +16,15 @@ import { PublicQuotationViewer } from './components/PublicQuotationViewer';
 import { getNextQuotationNumber } from './utils/numberGenerator';
 import {
   BookingPrefillParams,
+  QuotationLookupCriteria,
   parseBookingParamsFromSearch,
   buildSearchParamsWithHash,
   extractAttachedQuotationFromLocation,
   hasBookingPrefillParams,
+  hasSyncableBookingContent,
   hasBookingPricingOrItems,
   buildBookingPrefillQuotation,
+  buildFallbackQuotationFromPrefill,
   mergeBookingRecordIntoPrefill,
   mergeBookingPrefillParams,
   parseBookingPrefillFromObject,
@@ -31,6 +34,10 @@ import {
   buildQuotationLinks,
   saveBookingQuotationToLocalStorage,
   notifyBookingQuotationSaved,
+  pickBestMatchingQuotation,
+  isRealQuotationNumberToken,
+  doesBookingPrefillMatchCriteria,
+  scoreQuotationMatch,
 } from './utils/bookingParams';
 import { upsertCustomerRecord } from './utils/customerSync';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -46,6 +53,7 @@ import {
   fetchQuotationById,
   fetchQuotationByBookingId,
   fetchAllQuotationsFromServerApi,
+  findQuotationAcrossAllSources,
   mergeQuotationLists,
   buildBookingQuotationRecord,
   loadQuotationsLocalCache,
@@ -209,12 +217,13 @@ function AppContent() {
       initialBookingParams.bookingCode ||
       initialBookingParams.confirmationNumber ||
       initialBookingParams.quoteNumber ||
-      initialBookingParams.apiUrl
+      initialBookingParams.viewQuoteId ||
+      initialBookingParams.apiUrl ||
+      hasSyncableBookingContent(initialBookingParams)
   );
   const showPublicBookingViewer = Boolean(
     isPublicViewActive ||
-      (!loading &&
-        !userProfile &&
+      (!userProfile &&
         !hasDismissedPublicView &&
         hasExplicitBookingTarget &&
         initialBookingParams.mode !== 'create' &&
@@ -721,30 +730,98 @@ function AppContent() {
     }
   }, [userProfile, isPublicViewActive, initialBookingParams, isLoadingQuotations, quotations]);
 
-  // Remote fallback fetch when opened directly with ?print=QUOTE_ID
+  // Remote fallback fetch when opened directly with ?print=QUOTE_ID or ?mode=print
   useEffect(() => {
-    const sp = new URLSearchParams(window.location.search);
-    const pid = sp.get('print');
-    if (!pid) return;
-    const existsInState = quotations.some((q) => q.id === pid);
-    if (existsInState) return;
+    const sp = buildSearchParamsWithHash(
+      window.location.search,
+      window.location.hash,
+      window.location.pathname
+    );
+    const pid = sp.get('print')?.trim() || '';
+    const isPrintMode = Boolean(pid || initialBookingParams.mode === 'print');
+    if (!isPrintMode) return;
+
+    const rawQuoteNum =
+      sp.get('quotationNumber')?.trim() ||
+      sp.get('quoteNumber')?.trim() ||
+      initialBookingParams.quoteNumber?.trim() ||
+      undefined;
+    const criteria: QuotationLookupCriteria = {
+      quoteId:
+        (pid && !pid.startsWith('url-') ? pid : undefined) ||
+        sp.get('quoteId')?.trim() ||
+        sp.get('quotationId')?.trim() ||
+        initialBookingParams.viewQuoteId?.trim() ||
+        undefined,
+      bookingId: sp.get('bookingId')?.trim() || initialBookingParams.bookingId?.trim() || undefined,
+      bookingCode: sp.get('bookingCode')?.trim() || initialBookingParams.bookingCode?.trim() || undefined,
+      confirmationNumber:
+        sp.get('confirmationNumber')?.trim() || initialBookingParams.confirmationNumber?.trim() || undefined,
+      quotationNumber:
+        rawQuoteNum && isRealQuotationNumberToken(rawQuoteNum) ? rawQuoteNum : undefined,
+      customerCode: initialBookingParams.customerCode?.trim() || undefined,
+    };
+
+    const hasPrimary = Boolean(
+      criteria.quoteId ||
+        criteria.bookingId ||
+        criteria.bookingCode ||
+        criteria.confirmationNumber ||
+        criteria.quotationNumber
+    );
+
+    const inState =
+      (pid ? quotations.find((q) => q.id === pid) : undefined) ||
+      (hasPrimary ? pickBestMatchingQuotation(quotations, criteria) : null);
+    if (inState) {
+      setRemotePrintQuotation(inState);
+      return;
+    }
 
     let cancelled = false;
     setIsResolvingRemotePrint(true);
-    fetchQuotationById(pid)
-      .then((found) => {
-        if (!cancelled && found) {
-          setRemotePrintQuotation(found);
+
+    const resolvePrint = async () => {
+      try {
+        if (hasPrimary || initialBookingParams.apiUrl) {
+          const remote = await findQuotationAcrossAllSources(criteria, {
+            apiUrl: initialBookingParams.apiUrl,
+            prefillParams: initialBookingParams,
+          });
+          if (!cancelled && remote.quotation) {
+            setRemotePrintQuotation(remote.quotation);
+            return;
+          }
+          if (!cancelled && remote.syncedPrefill) {
+            const merged = mergeBookingPrefillParams(remote.syncedPrefill, initialBookingParams);
+            if (!hasPrimary || doesBookingPrefillMatchCriteria(merged, criteria)) {
+              const built = buildFallbackQuotationFromPrefill(merged);
+              if (built && (!hasPrimary || scoreQuotationMatch(built, criteria) > 0)) {
+                setRemotePrintQuotation(built);
+                return;
+              }
+            }
+          }
         }
-      })
-      .finally(() => {
+
+        if (pid && !pid.startsWith('url-')) {
+          const byId = await fetchQuotationById(pid);
+          if (!cancelled && byId) {
+            setRemotePrintQuotation(byId);
+            return;
+          }
+        }
+      } finally {
         if (!cancelled) setIsResolvingRemotePrint(false);
-      });
+      }
+    };
+
+    resolvePrint();
 
     return () => {
       cancelled = true;
     };
-  }, [quotations]);
+  }, [quotations, initialBookingParams]);
 
   // -------------------------------------------------------------
   // Handlers: All mutate Cloud Firestore directly (100% cloud-first)
@@ -1172,18 +1249,59 @@ function AppContent() {
     });
   };
 
-  // Dedicated Print Mode: Check if URL query has ?print=QUOTE_ID
+  // Dedicated Print Mode: Check if URL query has ?print=QUOTE_ID or ?mode=print
   // Placed BEFORE userProfile check so print window loads instantly without auth delay
   const urlParams = buildSearchParamsWithHash(
     window.location.search,
     window.location.hash,
     window.location.pathname
   );
-  const printId = urlParams.get('print');
+  const printId = urlParams.get('print')?.trim() || '';
+  const isPrintRoute = Boolean(printId || initialBookingParams.mode === 'print');
   const printPage = (urlParams.get('page') as 'quotation' | 'annex' | 'both') || 'both';
+  const autoDownloadPdf = (() => {
+    const fmt = (urlParams.get('format') || '').toLowerCase();
+    const dl = (urlParams.get('download') || '').toLowerCase();
+    return fmt === 'pdf' || dl === 'pdf' || dl === '1' || dl === 'true';
+  })();
 
-  if (printId) {
-    const inState = quotations.find((q) => q.id === printId);
+  if (isPrintRoute) {
+    const rawPrintQuoteNum =
+      urlParams.get('quotationNumber')?.trim() ||
+      urlParams.get('quoteNumber')?.trim() ||
+      initialBookingParams.quoteNumber?.trim() ||
+      undefined;
+    const printCriteria: QuotationLookupCriteria = {
+      quoteId:
+        (printId && !printId.startsWith('url-') ? printId : undefined) ||
+        initialBookingParams.viewQuoteId?.trim() ||
+        undefined,
+      bookingId:
+        urlParams.get('bookingId')?.trim() || initialBookingParams.bookingId?.trim() || undefined,
+      bookingCode:
+        urlParams.get('bookingCode')?.trim() || initialBookingParams.bookingCode?.trim() || undefined,
+      confirmationNumber:
+        urlParams.get('confirmationNumber')?.trim() ||
+        initialBookingParams.confirmationNumber?.trim() ||
+        undefined,
+      quotationNumber:
+        rawPrintQuoteNum && isRealQuotationNumberToken(rawPrintQuoteNum)
+          ? rawPrintQuoteNum
+          : undefined,
+      customerCode: initialBookingParams.customerCode?.trim() || undefined,
+    };
+    const hasPrintCriteria = Boolean(
+      printCriteria.quoteId ||
+        printCriteria.bookingId ||
+        printCriteria.bookingCode ||
+        printCriteria.confirmationNumber ||
+        printCriteria.quotationNumber
+    );
+
+    const inState =
+      (printId ? quotations.find((q) => q.id === printId) : undefined) ||
+      (hasPrintCriteria ? pickBestMatchingQuotation(quotations, printCriteria) : null);
+
     let printQuotation = (() => {
       if (inState && remotePrintQuotation) {
         const stateTime = new Date(inState.updatedAt || inState.issuedAt || inState.createdAt || 0).getTime() || 0;
@@ -1193,13 +1311,17 @@ function AppContent() {
       return remotePrintQuotation || inState || undefined;
     })();
 
-    // If not found in remote/state, check localStorage / sessionStorage strictly matching printId
+    // Check localStorage / sessionStorage matching printId or printCriteria
     if (!printQuotation) {
       try {
         const cached = localStorage.getItem('print_quotation_data') || sessionStorage.getItem('print_quotation_data');
         if (cached) {
-          const parsed = JSON.parse(cached);
-          if (parsed && parsed.id === printId) {
+          const parsed = JSON.parse(cached) as Quotation;
+          if (
+            parsed &&
+            ((printId && parsed.id === printId) ||
+              (hasPrintCriteria && scoreQuotationMatch(parsed, printCriteria) > 0))
+          ) {
             printQuotation = parsed;
           }
         }
@@ -1208,11 +1330,27 @@ function AppContent() {
       }
     }
 
+    // Check attached URL snapshot or syncable prefill params if remote/storage had no persisted record
+    if (!printQuotation && attachedUrlQuotation) {
+      if (!hasPrintCriteria || scoreQuotationMatch(attachedUrlQuotation, printCriteria) > 0) {
+        printQuotation = attachedUrlQuotation;
+      }
+    }
+    if (!printQuotation && hasSyncableBookingContent(initialBookingParams)) {
+      if (!hasPrintCriteria || doesBookingPrefillMatchCriteria(initialBookingParams, printCriteria)) {
+        const fallbackQuote = buildFallbackQuotationFromPrefill(initialBookingParams);
+        if (fallbackQuote && (!hasPrintCriteria || scoreQuotationMatch(fallbackQuote, printCriteria) > 0)) {
+          printQuotation = fallbackQuote;
+        }
+      }
+    }
+
     if (printQuotation) {
       return (
         <PrintView
           quotation={sanitizeQuotationFoodItems(printQuotation)}
           page={printPage}
+          autoDownloadPdf={autoDownloadPdf}
           onClose={() => {
             if (window.opener) {
               window.close();

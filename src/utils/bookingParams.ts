@@ -95,6 +95,8 @@ export interface BookingPrefillParams {
   department?: string;
   mode?: 'create' | 'view' | 'edit' | 'print';
   viewQuoteId?: string;
+  issueDate?: string;
+  preparedBy?: string;
   callbackUrl?: string;
   apiUrl?: string;
 
@@ -826,13 +828,13 @@ export function parseBookingParamsFromSearch(
     bookingId:
       getFirst(['bookingId', 'booking_id'], 128) ||
       rawBookingScalar ||
-      (mode === 'view' && rawGenericId && /^bk[-_]/i.test(rawGenericId) ? rawGenericId : undefined),
+      (rawGenericId && /^bk[-_]/i.test(rawGenericId) ? rawGenericId : undefined),
     bookingCode: getFirst(
-      ['bookingCode', 'booking_code', 'bookingRef', 'booking_ref', 'refCode', 'ref_code'],
+      ['bookingCode', 'booking_code', 'bookingRef', 'booking_ref', 'refCode', 'ref_code', 'referenceNumber', 'reference_number'],
       128
     ),
     confirmationNumber: getFirst(
-      ['confirmationNumber', 'confirmation_number', 'confirmNo', 'bookingNo', 'bookingNumber'],
+      ['confirmationNumber', 'confirmation_number', 'confirmNo', 'confirm_no', 'bookingNo', 'booking_no', 'bookingNumber', 'booking_number'],
       128
     ),
     quoteNumber: getFirst(
@@ -842,8 +844,11 @@ export function parseBookingParamsFromSearch(
         'quote_number',
         'quotation_number',
         'quotationNo',
+        'quotation_no',
         'quoteNo',
+        'quote_no',
         'docNo',
+        'doc_no',
         'documentNo',
         'documentNumber',
       ],
@@ -920,7 +925,7 @@ export function parseBookingParamsFromSearch(
       ],
       64
     ),
-    roomName: getFirst(['roomName', 'room_name', 'room', 'venue', 'spaceName', 'space_name', 'hallName', 'meetingRoom'], 200),
+    roomName: getFirst(['roomName', 'room_name', 'bookingRoomName', 'room', 'venue', 'venueName', 'spaceName', 'space_name', 'hallName', 'hall', 'meetingRoom'], 200),
     roomCode: getFirst(['roomCode', 'room_code', 'roomId', 'room_id'], 128),
     roomLabel: getFirst(['roomLabel', 'room_label', 'spaceLabel', 'space_label', 'roomDisplay'], 200),
     floor: getFirst(['floor', 'roomFloor', 'room_floor', 'level', 'fl'], 64),
@@ -962,6 +967,11 @@ export function parseBookingParamsFromSearch(
     viewQuoteId:
       getFirst(['viewQuote', 'view_quote', 'quoteId', 'quote_id', 'quotationId', 'quotation_id'], 128) ||
       (mode === 'view' && rawGenericId && !/^bk[-_]/i.test(rawGenericId) ? rawGenericId : undefined),
+    issueDate: (() => {
+      const d = getFirst(['issueDate', 'issue_date', 'issuedDate', 'issued_date'], 64);
+      return d ? normalizeBookingDate(d) : undefined;
+    })(),
+    preparedBy: getFirst(['preparedBy', 'prepared_by', 'staffName', 'staff_name'], 128),
     callbackUrl: sanitizeSafeHttpUrl(rawCallback),
     apiUrl: sanitizeSafeHttpUrl(rawApiUrl, true),
 
@@ -1515,7 +1525,14 @@ export function parseBookingPrefillFromObject(rawInput: unknown): BookingPrefill
 
   const rawMode = pickFromSources(candidateObjects, ['mode', 'action', 'view'], 32)?.toLowerCase();
   let mode: BookingPrefillParams['mode'];
-  if (rawMode === 'view' || rawMode === 'quotation' || rawMode === 'preview') mode = 'view';
+  if (
+    rawMode === 'view' ||
+    rawMode === 'quotation' ||
+    rawMode === 'preview' ||
+    rawMode === '1' ||
+    rawMode === 'true' ||
+    rawMode === 'yes'
+  ) mode = 'view';
   else if (rawMode === 'edit') mode = 'edit';
   else if (rawMode === 'print') mode = 'print';
   else if (rawMode === 'create' || rawMode === 'new') mode = 'create';
@@ -1701,21 +1718,24 @@ export function parseBookingPrefillFromObject(rawInput: unknown): BookingPrefill
     cateringObj?.requested;
   const cateringRequestedVal = parseBooleanValue(rawCateringRequested);
 
+  const genericIdVal = pickFromSources(candidateObjects, ['id'], 128);
   const parsed: BookingPrefillParams = {
-    bookingId: pickFromSources(candidateObjects, ['bookingId', 'booking_id'], 128),
+    bookingId:
+      pickFromSources(candidateObjects, ['bookingId', 'booking_id'], 128) ||
+      (genericIdVal && /^bk[-_]/i.test(genericIdVal) ? genericIdVal : undefined),
     bookingCode: pickFromSources(
       candidateObjects,
-      ['bookingCode', 'booking_code', 'bookingRef', 'booking_ref', 'refCode', 'ref_code'],
+      ['bookingCode', 'booking_code', 'bookingRef', 'booking_ref', 'refCode', 'ref_code', 'referenceNumber', 'reference_number'],
       128
     ),
     confirmationNumber: pickFromSources(
       candidateObjects,
-      ['confirmationNumber', 'confirmation_number', 'confirmNo', 'bookingNo', 'bookingNumber'],
+      ['confirmationNumber', 'confirmation_number', 'confirmNo', 'confirm_no', 'bookingNo', 'booking_no', 'bookingNumber', 'booking_number'],
       128
     ),
     quoteNumber: pickFromSources(
       candidateObjects,
-      ['quoteNumber', 'quotationNumber', 'quote_number', 'quotation_number', 'quotationNo', 'quoteNo', 'docNo', 'documentNo', 'documentNumber'],
+      ['quoteNumber', 'quotationNumber', 'quote_number', 'quotation_number', 'quotationNo', 'quotation_no', 'quoteNo', 'quote_no', 'docNo', 'doc_no', 'documentNo', 'documentNumber'],
       128
     ),
     customerCode: explicitCustomerCode,
@@ -1774,7 +1794,7 @@ export function parseBookingPrefillFromObject(rawInput: unknown): BookingPrefill
     roomName:
       pickFromSources(
         candidateObjects,
-        ['roomName', 'room_name', 'bookingRoomName', 'room', 'venue', 'spaceName', 'space_name', 'hallName', 'meetingRoom'],
+        ['roomName', 'room_name', 'bookingRoomName', 'room', 'venue', 'venueName', 'spaceName', 'space_name', 'hallName', 'hall', 'meetingRoom'],
         200
       ) || pickFromSources(roomSubObjects, ['name', 'roomName', 'title', 'label'], 200),
     roomCode:
@@ -1794,7 +1814,12 @@ export function parseBookingPrefillFromObject(rawInput: unknown): BookingPrefill
     purpose: explicitPurpose,
     jobTitle: explicitEventTitle || explicitPurpose,
     mode,
-    viewQuoteId: pickFromSources(candidateObjects, ['viewQuote', 'quoteId', 'quotationId'], 128),
+    viewQuoteId: pickFromSources(candidateObjects, ['viewQuote', 'view_quote', 'quoteId', 'quote_id', 'quotationId', 'quotation_id'], 128),
+    issueDate: (() => {
+      const d = pickFromSources(candidateObjects, ['issueDate', 'issue_date', 'issuedDate', 'issued_date'], 64);
+      return d ? normalizeBookingDate(d) : undefined;
+    })(),
+    preparedBy: pickFromSources(candidateObjects, ['preparedBy', 'prepared_by', 'staffName', 'staff_name'], 128),
     callbackUrl: sanitizeSafeHttpUrl(pickFromSources(candidateObjects, ['callbackUrl', 'callback_url', 'returnUrl', 'return_url'], 1000)),
     apiUrl: sanitizeSafeHttpUrl(
       pickFromSources(
@@ -2158,6 +2183,8 @@ export function mergeBookingPrefillParams(
     jobTitle: primary.jobTitle || secondary.jobTitle,
     mode: primary.mode || secondary.mode,
     viewQuoteId: primary.viewQuoteId || secondary.viewQuoteId,
+    issueDate: primary.issueDate || secondary.issueDate,
+    preparedBy: primary.preparedBy || secondary.preparedBy,
     callbackUrl: primary.callbackUrl || secondary.callbackUrl,
     apiUrl: primary.apiUrl || secondary.apiUrl,
 
@@ -2695,12 +2722,15 @@ function buildLineFromFee(opts: {
 export function buildBookingPrefillQuotation(
   params: BookingPrefillParams
 ): Partial<Quotation> {
-  const today = new Date().toISOString().split('T')[0];
+  const today =
+    params.issueDate && /^\d{4}-\d{2}-\d{2}$/.test(params.issueDate)
+      ? params.issueDate
+      : new Date().toISOString().split('T')[0];
   const eventDate = params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date) ? params.date : today;
   const eventTime =
     params.startTime && params.endTime
       ? `${params.startTime} - ${params.endTime}`
-      : params.startTime || params.endTime || '08:30 - 17:00';
+      : params.startTime || params.endTime || params.timeRange || '08:30 - 17:00';
 
   const dbMatch = matchCustomerFromDb(params);
 
@@ -2736,17 +2766,18 @@ export function buildBookingPrefillQuotation(
   const rawRoomLabel = params.roomLabel || params.roomName || params.roomCode || '';
   const resolvedRoomDisplay = matchedRoom?.name || rawRoomLabel;
 
-  // Construct helpful jobTitle from explicit event/title/subject/purpose -> notes -> room fallback
+  // Construct helpful jobTitle from explicit event/title/subject/purpose -> notes -> room/booking ref fallback
   const notesTitleFallback = extractConciseTitleFromNotes(params.notes);
+  const refBadge = params.confirmationNumber || params.bookingCode || params.bookingId || '';
   const resolvedJobTitle =
     params.eventTitle ||
     params.jobTitle ||
     params.purpose ||
     notesTitleFallback ||
     (resolvedRoomDisplay
-      ? `จองห้อง ${resolvedRoomDisplay}${resolvedFloor && !resolvedRoomDisplay.toUpperCase().includes(resolvedFloor.toUpperCase()) ? ` ${resolvedFloor}` : ''}${params.confirmationNumber ? ` (${params.confirmationNumber})` : ''}`
-      : params.confirmationNumber
-      ? `รายการจอง ${params.confirmationNumber}`
+      ? `จองห้อง ${resolvedRoomDisplay}${resolvedFloor && !resolvedRoomDisplay.toUpperCase().includes(resolvedFloor.toUpperCase()) ? ` ${resolvedFloor}` : ''}${refBadge ? ` (${refBadge})` : ''}`
+      : refBadge
+      ? `รายการจอง ${refBadge}`
       : '');
 
   let hours = 8;
@@ -3230,6 +3261,8 @@ export function buildBookingPrefillQuotation(
       roomBaseDesc = params.roomDescription || `ค่าเช่าห้อง ${resolvedRoomDisplay}${floorSuffix}`;
     } else if (params.roomDescription) {
       roomBaseDesc = params.roomDescription;
+    } else if (refBadge) {
+      roomBaseDesc = `ค่าบริการจองห้องสัมมนาและบริการสถานที่ (${refBadge})`;
     }
 
     // Resolve exact booked room gross/net pricing
@@ -4109,10 +4142,6 @@ export function scoreQuotationMatch(
     if (qId && !matchesIdOrNum) return 0;
   }
 
-  if (targetQuoteNum) {
-    if (!qNum || qNum !== targetQuoteNum) return 0;
-  }
-
   if (targetBookingId) {
     if (qBookingId && qBookingId !== targetBookingId) return 0;
   }
@@ -4139,6 +4168,27 @@ export function scoreQuotationMatch(
     ) {
       return 0;
     }
+  }
+
+  const hasStrongNonQuoteNumMatch = Boolean(
+    (targetQuoteId && qId && qId === targetQuoteId) ||
+      (targetBookingId &&
+        ((qBookingId && qBookingId === targetBookingId) ||
+          (!qBookingId &&
+            ((qBookingCode && qBookingCode === targetBookingId) ||
+              (qConfirm && qConfirm === targetBookingId))))) ||
+      (targetBookingCode &&
+        ((qBookingCode && qBookingCode === targetBookingCode) ||
+          (!qBookingCode && qConfirm && qConfirm === targetBookingCode) ||
+          (!qBookingCode && qBookingId && qBookingId === targetBookingCode))) ||
+      (targetConfirm &&
+        ((qConfirm && qConfirm === targetConfirm) ||
+          (!qConfirm && qBookingCode && qBookingCode === targetConfirm) ||
+          (!qConfirm && qBookingId && qBookingId === targetConfirm)))
+  );
+
+  if (targetQuoteNum && !hasStrongNonQuoteNumMatch) {
+    if (!qNum || qNum !== targetQuoteNum) return 0;
   }
 
   // 2. Positive score ONLY from matching primary identifiers
@@ -4390,11 +4440,32 @@ export function hasSyncableBookingContent(params?: BookingPrefillParams | null):
   return Boolean(
     hasBookingPricingOrItems(params) ||
       params.customerName?.trim() ||
+      params.contactPerson?.trim() ||
+      params.customerCode?.trim() ||
+      params.taxId?.trim() ||
+      params.address?.trim() ||
+      params.email?.trim() ||
+      params.mobile?.trim() ||
+      params.phone?.trim() ||
+      params.branch?.trim() ||
+      params.department?.trim() ||
       params.roomName?.trim() ||
       params.roomCode?.trim() ||
       params.roomLabel?.trim() ||
+      params.floor?.trim() ||
+      params.date?.trim() ||
+      params.startTime?.trim() ||
+      params.endTime?.trim() ||
+      params.timeRange?.trim() ||
+      (params.attendees !== undefined && params.attendees > 0) ||
       params.jobTitle?.trim() ||
-      params.eventTitle?.trim()
+      params.eventTitle?.trim() ||
+      params.purpose?.trim() ||
+      params.notes?.trim() ||
+      params.cateringRequested ||
+      isRealQuotationNumberToken(params.quoteNumber) ||
+      params.bookingCode?.trim() ||
+      params.confirmationNumber?.trim()
   );
 }
 
@@ -4427,14 +4498,13 @@ export function doesBookingPrefillMatchCriteria(
     ? normalizeQuoteNumberToken(rawPQuoteNum)
     : '';
 
-  // Reject immediately on explicit conflict across primary fields
+  // Reject immediately on explicit conflict across primary booking fields
   if (targetBookingId && pBookingId && pBookingId !== targetBookingId) return false;
   if (targetBookingCode && pBookingCode && pBookingCode !== targetBookingCode) return false;
   if (targetConfirm && pConfirm && pConfirm !== targetConfirm) return false;
-  if (targetQuoteNum && pQuoteNum && pQuoteNum !== targetQuoteNum) return false;
   if (targetQuoteId && pQuoteId && pQuoteId !== targetQuoteId) return false;
 
-  return Boolean(
+  const hasBookingKeyMatch = Boolean(
     (targetBookingId &&
       (pBookingId === targetBookingId ||
         (!pBookingId && (pBookingCode === targetBookingId || pConfirm === targetBookingId)))) ||
@@ -4446,9 +4516,14 @@ export function doesBookingPrefillMatchCriteria(
         (pConfirm === targetConfirm ||
           pBookingCode === targetConfirm ||
           pBookingId === targetConfirm)) ||
-      (targetQuoteNum && pQuoteNum === targetQuoteNum) ||
       (targetQuoteId && pQuoteId === targetQuoteId)
   );
+
+  if (targetQuoteNum && pQuoteNum && pQuoteNum !== targetQuoteNum && !hasBookingKeyMatch) {
+    return false;
+  }
+
+  return Boolean(hasBookingKeyMatch || (targetQuoteNum && pQuoteNum === targetQuoteNum));
 }
 
 export function buildFallbackQuotationFromPrefill(
@@ -4464,8 +4539,8 @@ export function buildFallbackQuotationFromPrefill(
     params.viewQuoteId?.trim() ||
     `url-${(params.bookingId || params.bookingCode || params.confirmationNumber || Date.now()).toString().trim()}`;
   const displayQuoteNum = (
+    (isRealQuotationNumberToken(params.quoteNumber) ? params.quoteNumber : '') ||
     built.quoteNumber ||
-    params.quoteNumber ||
     params.confirmationNumber ||
     params.bookingCode ||
     params.bookingId ||
@@ -4484,6 +4559,12 @@ export function buildFallbackQuotationFromPrefill(
       bookingCode: built.bookingCode,
     }
   );
+  const customerRefFallback =
+    params.customerCode?.trim()
+      ? `ลูกค้า (รหัส ${params.customerCode.trim()})`
+      : params.bookingCode || params.confirmationNumber || params.bookingId
+      ? `ผู้จองตามรหัส ${params.bookingCode || params.confirmationNumber || params.bookingId}`
+      : '-';
 
   return sanitizeQuotationFoodItems({
     id: resolvedId,
@@ -4494,7 +4575,7 @@ export function buildFallbackQuotationFromPrefill(
     usageDate: built.usageDate,
     eventTime: built.eventTime,
     customer: {
-      name: built.customer?.name || params.customerName || '-',
+      name: built.customer?.name || params.customerName || customerRefFallback,
       taxId: built.customer?.taxId || '',
       address: built.customer?.address || '',
       customerCode: built.customer?.customerCode || params.customerCode || '',
@@ -4511,7 +4592,7 @@ export function buildFallbackQuotationFromPrefill(
     paymentDueDate: built.paymentDueDate || nowIso.split('T')[0],
     cancellationNoticeDate: built.cancellationNoticeDate || nowIso.split('T')[0],
     overtimeNote: built.overtimeNote || 'กรณีใช้งานเกิน 18.00 จะมีค่าบริการจัดสถานที่',
-    specialRemarks: built.specialRemarks || '',
+    specialRemarks: built.specialRemarks || params.notes || '',
     bankInfo: {
       bankName: 'ธนาคารกรุงเทพ',
       branch: 'สาขา ม.เทคโนโลยีพระจอมเกล้าธนบุรี',
@@ -4521,7 +4602,7 @@ export function buildFallbackQuotationFromPrefill(
     },
     signatures: {
       receivedBy: { name: '', date: '' },
-      preparedBy: { name: 'พจนา', date: issueDate },
+      preparedBy: { name: params.preparedBy?.trim() || 'พจนา', date: issueDate },
       approvedBy: { name: 'ศิริวรรณ', date: issueDate },
       authorizedSignature: { name: 'ดร.ภัทร บุณยรัตพันธุ์', date: issueDate },
     },

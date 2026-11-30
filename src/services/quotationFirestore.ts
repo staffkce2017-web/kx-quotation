@@ -591,19 +591,37 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
   }
 }
 
+async function runWithFirestoreTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs = 2500
+): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise.catch((err) => {
+        console.warn('Firestore read notice:', err instanceof Error ? err.message : err);
+        return null;
+      }),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 /**
  * Fetch a single quotation by quotation ID from Firestore or server API fallback.
  */
 export async function fetchQuotationById(id: string): Promise<Quotation | null> {
   if (!id || !id.trim()) return null;
   const cleanId = id.trim();
-  try {
-    const snap = await getDoc(doc(db, QUOTATIONS_COLLECTION, sanitizeDocId(cleanId)));
-    if (snap.exists()) {
-      return sanitizeQuotationFoodItems(snap.data() as Quotation);
-    }
-  } catch (err) {
-    console.warn('Firestore fetchQuotationById notice:', err);
+  const snap = await runWithFirestoreTimeout(
+    getDoc(doc(db, QUOTATIONS_COLLECTION, sanitizeDocId(cleanId)))
+  );
+  if (snap && snap.exists()) {
+    return sanitizeQuotationFoodItems(snap.data() as Quotation);
   }
 
   if (typeof fetch !== 'undefined') {
@@ -630,60 +648,36 @@ export async function fetchQuotationByBookingId(
   if (!key) return { quotation: null, record: null };
 
   // 1. Check bookingQuotations/{bookingId}
-  try {
-    const bookingSnap = await getDoc(
-      doc(db, BOOKING_QUOTATIONS_COLLECTION, sanitizeDocId(key))
-    );
-    if (bookingSnap.exists()) {
-      const record = bookingSnap.data() as BookingQuotationRecord;
-      if (record.quotationId) {
-        const quote = await fetchQuotationById(record.quotationId);
-        if (quote) return { quotation: quote, record };
-      }
-      const reconstructed = buildQuotationFromBookingRecord(record);
-      return { quotation: reconstructed, record };
+  const bookingSnap = await runWithFirestoreTimeout(
+    getDoc(doc(db, BOOKING_QUOTATIONS_COLLECTION, sanitizeDocId(key)))
+  );
+  if (bookingSnap && bookingSnap.exists()) {
+    const record = bookingSnap.data() as BookingQuotationRecord;
+    if (record.quotationId) {
+      const quote = await fetchQuotationById(record.quotationId);
+      if (quote) return { quotation: quote, record };
     }
-  } catch (err) {
-    console.warn('Firestore bookingQuotations lookup notice:', err);
+    const reconstructed = buildQuotationFromBookingRecord(record);
+    return { quotation: reconstructed, record };
   }
 
-  // 2. Query quotations collection by bookingId
-  try {
-    const qByBooking = query(
-      collection(db, QUOTATIONS_COLLECTION),
-      where('bookingId', '==', key),
-      limit(1)
-    );
-    const snapByBooking = await getDocs(qByBooking);
-    if (!snapByBooking.empty) {
-      const quote = sanitizeQuotationFoodItems(snapByBooking.docs[0].data() as Quotation);
-      return { quotation: quote, record: buildBookingQuotationRecord(quote) };
-    }
+  // 2. Query quotations collection by bookingId, bookingCode & confirmationNumber
+  const [snapByBooking, snapByCode, snapByConfirm] = await Promise.all([
+    runWithFirestoreTimeout(
+      getDocs(query(collection(db, QUOTATIONS_COLLECTION), where('bookingId', '==', key), limit(1)))
+    ),
+    runWithFirestoreTimeout(
+      getDocs(query(collection(db, QUOTATIONS_COLLECTION), where('bookingCode', '==', key), limit(1)))
+    ),
+    runWithFirestoreTimeout(
+      getDocs(query(collection(db, QUOTATIONS_COLLECTION), where('confirmationNumber', '==', key), limit(1)))
+    ),
+  ]);
 
-    // 3. Query quotations collection by bookingCode & confirmationNumber
-    const qByCode = query(
-      collection(db, QUOTATIONS_COLLECTION),
-      where('bookingCode', '==', key),
-      limit(1)
-    );
-    const snapByCode = await getDocs(qByCode);
-    if (!snapByCode.empty) {
-      const quote = sanitizeQuotationFoodItems(snapByCode.docs[0].data() as Quotation);
-      return { quotation: quote, record: buildBookingQuotationRecord(quote) };
-    }
-
-    const qByConfirm = query(
-      collection(db, QUOTATIONS_COLLECTION),
-      where('confirmationNumber', '==', key),
-      limit(1)
-    );
-    const snapByConfirm = await getDocs(qByConfirm);
-    if (!snapByConfirm.empty) {
-      const quote = sanitizeQuotationFoodItems(snapByConfirm.docs[0].data() as Quotation);
-      return { quotation: quote, record: buildBookingQuotationRecord(quote) };
-    }
-  } catch (err) {
-    console.warn('Firestore query by bookingId notice:', err);
+  const matchedSnap = [snapByBooking, snapByCode, snapByConfirm].find((s) => s && !s.empty);
+  if (matchedSnap && !matchedSnap.empty) {
+    const quote = sanitizeQuotationFoodItems(matchedSnap.docs[0].data() as Quotation);
+    return { quotation: quote, record: buildBookingQuotationRecord(quote) };
   }
 
   // 4. Server API fallback
@@ -829,22 +823,54 @@ export async function findQuotationAcrossAllSources(
 
   const consumeApiPayload = (rawPayload: unknown, sourceUrl: string) => {
     if (!rawPayload || typeof rawPayload !== 'object') return;
-    const root = (rawPayload as any).payload && typeof (rawPayload as any).payload === 'object'
-      ? (rawPayload as any).payload
-      : rawPayload;
+    const root =
+      (rawPayload as any).payload && typeof (rawPayload as any).payload === 'object'
+        ? (rawPayload as any).payload
+        : rawPayload;
     if (!root || typeof root !== 'object') return;
-    if ((root as any).found === false || (root as any).success === false) return;
+    if ((root as any).found === false || (root as any).success === false || (root as any).ok === false) {
+      return;
+    }
+
+    const r = root as any;
+    const looksLikeSingleRecord = Boolean(
+      !Array.isArray(root) &&
+        (r.bookingId ||
+          r.booking_id ||
+          r.bookingCode ||
+          r.booking_code ||
+          r.bookingRef ||
+          r.booking_ref ||
+          r.confirmationNumber ||
+          r.confirmation_number ||
+          r.confirmNo ||
+          r.quoteNumber ||
+          r.quotationNumber ||
+          r.quotation_number ||
+          r.customer ||
+          r.customerName ||
+          r.customer_name ||
+          r.roomName ||
+          r.room_name ||
+          r.totalAmount !== undefined ||
+          r.total_amount !== undefined ||
+          r.id)
+    );
 
     const arraySources = Array.isArray(root)
       ? root
-      : Array.isArray((root as any).items)
-      ? (root as any).items
-      : Array.isArray((root as any).bookings)
-      ? (root as any).bookings
-      : Array.isArray((root as any).records)
-      ? (root as any).records
-      : Array.isArray((root as any).data)
-      ? (root as any).data
+      : Array.isArray(r.bookings)
+      ? r.bookings
+      : Array.isArray(r.records)
+      ? r.records
+      : Array.isArray(r.rows)
+      ? r.rows
+      : Array.isArray(r.list)
+      ? r.list
+      : Array.isArray(r.data)
+      ? r.data
+      : !looksLikeSingleRecord && Array.isArray(r.items)
+      ? r.items
       : null;
 
     const inspectEntry = (entry: any) => {
@@ -880,25 +906,81 @@ export async function findQuotationAcrossAllSources(
       arraySources.forEach(inspectEntry);
     } else {
       inspectEntry(root);
-      if ((root as any).booking && typeof (root as any).booking === 'object') inspectEntry((root as any).booking);
-      if ((root as any).bookingData && typeof (root as any).bookingData === 'object') inspectEntry((root as any).bookingData);
-      if ((root as any).data && typeof (root as any).data === 'object') inspectEntry((root as any).data);
-      if ((root as any).result && typeof (root as any).result === 'object') inspectEntry((root as any).result);
-      if ((root as any).response && typeof (root as any).response === 'object') inspectEntry((root as any).response);
+      const nestedCandidates = [
+        r.booking,
+        r.bookingData,
+        r.bookingInfo,
+        r.bookingDetail,
+        r.quotation,
+        r.quotationData,
+        r.record,
+        r.data,
+        r.data?.booking,
+        r.data?.bookingInfo,
+        r.data?.quotation,
+        r.data?.record,
+        r.result,
+        r.result?.booking,
+        r.result?.quotation,
+        r.response,
+        r.response?.booking,
+        r.response?.quotation,
+      ];
+      for (const nested of nestedCandidates) {
+        if (nested && typeof nested === 'object' && !Array.isArray(nested)) {
+          inspectEntry(nested);
+        }
+      }
     }
   };
 
   // Run Cloud Firestore SDK lookups, Express Server API lookups, and external apiUrl lookups in parallel
   const tasks: Promise<void>[] = [];
+  let firestorePermissionDenied = false;
 
-  // 1. Cloud Firestore direct doc & field queries
+  const trackFirestoreError = (err: unknown) => {
+    const code = (err as any)?.code ? String((err as any).code).toLowerCase() : '';
+    const msg = (err as any)?.message ? String((err as any).message).toLowerCase() : '';
+    if (
+      code.includes('permission-denied') ||
+      msg.includes('permission-denied') ||
+      msg.includes('missing or insufficient permissions')
+    ) {
+      firestorePermissionDenied = true;
+    }
+  };
+
+  const withFirestoreTimeout = async <T,>(
+    promise: Promise<T>,
+    timeoutMs: number,
+    fallback: T
+  ): Promise<T> => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        promise.catch((err) => {
+          trackFirestoreError(err);
+          return fallback;
+        }),
+        new Promise<T>((resolve) => {
+          timer = setTimeout(() => resolve(fallback), timeoutMs);
+        }),
+      ]);
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
+  };
+
+  // 1. Cloud Firestore direct doc & field queries (strictly time-bounded so permission/network delays never block mobile)
   if (cleanQuoteId) {
     tasks.push(
-      getDoc(doc(db, QUOTATIONS_COLLECTION, sanitizeDocId(cleanQuoteId)))
-        .then((snap) => {
+      withFirestoreTimeout(
+        getDoc(doc(db, QUOTATIONS_COLLECTION, sanitizeDocId(cleanQuoteId))).then((snap) => {
           if (snap.exists()) pushFullRemoteQuote(snap.data() as Quotation);
-        })
-        .catch(() => {})
+        }),
+        2500,
+        undefined
+      )
     );
   }
 
@@ -908,13 +990,15 @@ export async function findQuotationAcrossAllSources(
 
   for (const bk of bookingKeys) {
     tasks.push(
-      getDoc(doc(db, QUOTATIONS_COLLECTION, sanitizeDocId(bk)))
-        .then((snap) => {
+      withFirestoreTimeout(
+        getDoc(doc(db, QUOTATIONS_COLLECTION, sanitizeDocId(bk))).then((snap) => {
           if (snap.exists()) pushFullRemoteQuote(snap.data() as Quotation);
-        })
-        .catch(() => {}),
-      getDoc(doc(db, BOOKING_QUOTATIONS_COLLECTION, sanitizeDocId(bk)))
-        .then(async (snap) => {
+        }),
+        2500,
+        undefined
+      ),
+      withFirestoreTimeout(
+        getDoc(doc(db, BOOKING_QUOTATIONS_COLLECTION, sanitizeDocId(bk))).then(async (snap) => {
           if (!snap.exists()) return;
           const rec = snap.data() as BookingQuotationRecord;
           pushRemoteRecord(rec);
@@ -922,40 +1006,90 @@ export async function findQuotationAcrossAllSources(
             const q = await fetchQuotationById(rec.quotationId);
             if (q) pushFullRemoteQuote(q);
           }
-        })
-        .catch(() => {}),
-      getDocs(query(collection(db, QUOTATIONS_COLLECTION), where('bookingId', '==', bk), limit(5)))
-        .then((snap) => snap.forEach((d) => pushFullRemoteQuote(d.data() as Quotation)))
-        .catch(() => {}),
-      getDocs(query(collection(db, QUOTATIONS_COLLECTION), where('bookingCode', '==', bk), limit(5)))
-        .then((snap) => snap.forEach((d) => pushFullRemoteQuote(d.data() as Quotation)))
-        .catch(() => {}),
-      getDocs(query(collection(db, QUOTATIONS_COLLECTION), where('confirmationNumber', '==', bk), limit(5)))
-        .then((snap) => snap.forEach((d) => pushFullRemoteQuote(d.data() as Quotation)))
-        .catch(() => {}),
-      getDocs(query(collection(db, BOOKING_QUOTATIONS_COLLECTION), where('bookingId', '==', bk), limit(5)))
-        .then((snap) => snap.forEach((d) => pushRemoteRecord(d.data() as BookingQuotationRecord)))
-        .catch(() => {}),
-      getDocs(query(collection(db, BOOKING_QUOTATIONS_COLLECTION), where('bookingCode', '==', bk), limit(5)))
-        .then((snap) => snap.forEach((d) => pushRemoteRecord(d.data() as BookingQuotationRecord)))
-        .catch(() => {}),
-      getDocs(query(collection(db, BOOKING_QUOTATIONS_COLLECTION), where('confirmationNumber', '==', bk), limit(5)))
-        .then((snap) => snap.forEach((d) => pushRemoteRecord(d.data() as BookingQuotationRecord)))
-        .catch(() => {})
+        }),
+        2500,
+        undefined
+      ),
+      withFirestoreTimeout(
+        getDocs(query(collection(db, QUOTATIONS_COLLECTION), where('bookingId', '==', bk), limit(5))).then(
+          (snap) => snap.forEach((d) => pushFullRemoteQuote(d.data() as Quotation))
+        ),
+        2500,
+        undefined
+      ),
+      withFirestoreTimeout(
+        getDocs(query(collection(db, QUOTATIONS_COLLECTION), where('bookingCode', '==', bk), limit(5))).then(
+          (snap) => snap.forEach((d) => pushFullRemoteQuote(d.data() as Quotation))
+        ),
+        2500,
+        undefined
+      ),
+      withFirestoreTimeout(
+        getDocs(
+          query(collection(db, QUOTATIONS_COLLECTION), where('confirmationNumber', '==', bk), limit(5))
+        ).then((snap) => snap.forEach((d) => pushFullRemoteQuote(d.data() as Quotation))),
+        2500,
+        undefined
+      ),
+      withFirestoreTimeout(
+        getDocs(
+          query(collection(db, BOOKING_QUOTATIONS_COLLECTION), where('bookingId', '==', bk), limit(5))
+        ).then((snap) => snap.forEach((d) => pushRemoteRecord(d.data() as BookingQuotationRecord))),
+        2500,
+        undefined
+      ),
+      withFirestoreTimeout(
+        getDocs(
+          query(collection(db, BOOKING_QUOTATIONS_COLLECTION), where('bookingCode', '==', bk), limit(5))
+        ).then((snap) => snap.forEach((d) => pushRemoteRecord(d.data() as BookingQuotationRecord))),
+        2500,
+        undefined
+      ),
+      withFirestoreTimeout(
+        getDocs(
+          query(
+            collection(db, BOOKING_QUOTATIONS_COLLECTION),
+            where('confirmationNumber', '==', bk),
+            limit(5)
+          )
+        ).then((snap) => snap.forEach((d) => pushRemoteRecord(d.data() as BookingQuotationRecord))),
+        2500,
+        undefined
+      )
     );
   }
 
   if (cleanQuoteNum) {
     tasks.push(
-      getDocs(query(collection(db, QUOTATIONS_COLLECTION), where('quoteNumber', '==', cleanQuoteNum), limit(5)))
-        .then((snap) => snap.forEach((d) => pushFullRemoteQuote(d.data() as Quotation)))
-        .catch(() => {}),
-      getDocs(query(collection(db, BOOKING_QUOTATIONS_COLLECTION), where('quoteNumber', '==', cleanQuoteNum), limit(5)))
-        .then((snap) => snap.forEach((d) => pushRemoteRecord(d.data() as BookingQuotationRecord)))
-        .catch(() => {}),
-      getDocs(query(collection(db, BOOKING_QUOTATIONS_COLLECTION), where('quotationNumber', '==', cleanQuoteNum), limit(5)))
-        .then((snap) => snap.forEach((d) => pushRemoteRecord(d.data() as BookingQuotationRecord)))
-        .catch(() => {})
+      withFirestoreTimeout(
+        getDocs(
+          query(collection(db, QUOTATIONS_COLLECTION), where('quoteNumber', '==', cleanQuoteNum), limit(5))
+        ).then((snap) => snap.forEach((d) => pushFullRemoteQuote(d.data() as Quotation))),
+        2500,
+        undefined
+      ),
+      withFirestoreTimeout(
+        getDocs(
+          query(
+            collection(db, BOOKING_QUOTATIONS_COLLECTION),
+            where('quoteNumber', '==', cleanQuoteNum),
+            limit(5)
+          )
+        ).then((snap) => snap.forEach((d) => pushRemoteRecord(d.data() as BookingQuotationRecord))),
+        2500,
+        undefined
+      ),
+      withFirestoreTimeout(
+        getDocs(
+          query(
+            collection(db, BOOKING_QUOTATIONS_COLLECTION),
+            where('quotationNumber', '==', cleanQuoteNum),
+            limit(5)
+          )
+        ).then((snap) => snap.forEach((d) => pushRemoteRecord(d.data() as BookingQuotationRecord))),
+        2500,
+        undefined
+      )
     );
   }
 
@@ -1102,19 +1236,22 @@ export async function findQuotationAcrossAllSources(
   let bestRemote = pickBestRemote();
 
   // 3. Case-insensitive / slash-dash normalized fallback scan in Cloud Firestore if exact queries missed
-  if (!bestRemote && hasPrimaryKey) {
+  // Skip immediately when Firestore already returned permission-denied so external viewers aren't delayed
+  if (!bestRemote && hasPrimaryKey && !firestorePermissionDenied) {
     const matchedRecordIdsToHydrate: string[] = [];
     const scanPromises: Promise<void>[] = [
-      getDocs(query(collection(db, QUOTATIONS_COLLECTION), limit(250)))
-        .then((snap) => {
+      withFirestoreTimeout(
+        getDocs(query(collection(db, QUOTATIONS_COLLECTION), limit(250))).then((snap) => {
           snap.forEach((d) => {
             const q = d.data() as Quotation;
             if (q) pushFullRemoteQuote(q);
           });
-        })
-        .catch(() => {}),
-      getDocs(query(collection(db, BOOKING_QUOTATIONS_COLLECTION), limit(250)))
-        .then((snap) => {
+        }),
+        2000,
+        undefined
+      ),
+      withFirestoreTimeout(
+        getDocs(query(collection(db, BOOKING_QUOTATIONS_COLLECTION), limit(250))).then((snap) => {
           snap.forEach((d) => {
             const rec = d.data() as BookingQuotationRecord;
             if (!rec) return;
@@ -1137,15 +1274,17 @@ export async function findQuotationAcrossAllSources(
               if (rec.quotationId) matchedRecordIdsToHydrate.push(rec.quotationId);
             }
           });
-        })
-        .catch(() => {}),
+        }),
+        2000,
+        undefined
+      ),
     ];
     await Promise.all(scanPromises);
 
     if (matchedRecordIdsToHydrate.length > 0) {
       await Promise.all(
         matchedRecordIdsToHydrate.slice(0, 3).map(async (qId) => {
-          const fullQ = await fetchQuotationById(qId);
+          const fullQ = await withFirestoreTimeout(fetchQuotationById(qId), 2000, null);
           if (fullQ) pushFullRemoteQuote(fullQ);
         })
       );

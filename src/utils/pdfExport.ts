@@ -143,11 +143,52 @@ export async function generateAndDownloadPDF({
 
   const fileName = buildQuotationPdfFileName(quoteNumber, selection, issueDate);
 
-  const captureElement = async (el: HTMLElement): Promise<string> => {
-    // scale: 6 produces exactly ~600 DPI print quality (820px * 6 = 4,920px across 8.27in A4 width)
+  const isMobileOrLine =
+    typeof navigator !== 'undefined' &&
+    /Android|iPhone|iPad|iPod|Line|Mobile/i.test(navigator.userAgent);
+
+  const waitForElementImages = async (el: HTMLElement): Promise<void> => {
+    const imgs = Array.from(el.querySelectorAll('img'));
+    await Promise.all(
+      imgs.map(
+        (img) =>
+          new Promise<void>((resolve) => {
+            if (img.complete) {
+              resolve();
+              return;
+            }
+            const timer = setTimeout(resolve, 2500);
+            img.addEventListener(
+              'load',
+              () => {
+                clearTimeout(timer);
+                resolve();
+              },
+              { once: true }
+            );
+            img.addEventListener(
+              'error',
+              () => {
+                clearTimeout(timer);
+                resolve();
+              },
+              { once: true }
+            );
+          })
+      )
+    );
+  };
+
+  const captureElementAtScale = async (
+    el: HTMLElement,
+    scale: number
+  ): Promise<{ imgData: string; width: number; height: number }> => {
+    await waitForElementImages(el);
+    const targetHeight = Math.max(1060, el.scrollHeight || el.offsetHeight || 1060);
     const canvas = await html2canvas(el, {
-      scale: 6,
+      scale,
       width: 820,
+      height: targetHeight,
       windowWidth: 820,
       useCORS: true,
       allowTaint: true,
@@ -155,7 +196,6 @@ export async function generateAndDownloadPDF({
       backgroundColor: '#ffffff',
       imageTimeout: 20000,
       onclone: (_clonedDoc, clonedElement) => {
-        // Reset parent positions in clone so it renders at origin (0, 0)
         if (clonedElement.parentElement) {
           clonedElement.parentElement.style.position = 'static';
           clonedElement.parentElement.style.left = '0';
@@ -167,11 +207,11 @@ export async function generateAndDownloadPDF({
         clonedElement.style.left = '0';
         clonedElement.style.top = '0';
         clonedElement.style.margin = '0';
+        clonedElement.style.transform = 'none';
         (clonedElement.style as any).webkitFontSmoothing = 'antialiased';
         clonedElement.style.textRendering = 'optimizeLegibility';
         (clonedElement.style as any).imageRendering = '-webkit-optimize-contrast';
 
-        // Apply crisp font rendering to all child text nodes
         const allElements = clonedElement.getElementsByTagName('*');
         for (let i = 0; i < allElements.length; i++) {
           const item = allElements[i] as HTMLElement;
@@ -185,12 +225,57 @@ export async function generateAndDownloadPDF({
       },
     });
 
-    // 100% LOSSLESS PNG format: completely eliminates JPEG block noise and blurry edges
-    const imgData = canvas.toDataURL('image/png');
-    // Release canvas dimensions to free RAM immediately
-    canvas.width = 1;
-    canvas.height = 1;
-    return imgData;
+    const width = canvas.width;
+    const height = canvas.height;
+    let imgData = '';
+    try {
+      imgData = canvas.toDataURL('image/png');
+    } finally {
+      canvas.width = 1;
+      canvas.height = 1;
+    }
+
+    return { imgData, width, height };
+  };
+
+  const captureElement = async (
+    el: HTMLElement
+  ): Promise<{ imgData: string; width: number; height: number }> => {
+    // Keep total pixel dimensions safely below iOS Safari / LINE WKWebView ~16.7M pixel limit
+    const candidateScales = isMobileOrLine ? [2.2, 1.75, 1.35] : [3, 2, 1.5];
+    let lastError: unknown = null;
+
+    for (const scale of candidateScales) {
+      try {
+        const result = await captureElementAtScale(el, scale);
+        if (
+          result.imgData &&
+          result.imgData.startsWith('data:image/png') &&
+          result.imgData.length > 200 &&
+          result.width > 0 &&
+          result.height > 0
+        ) {
+          return result;
+        }
+      } catch (err) {
+        lastError = err;
+      }
+    }
+
+    throw lastError instanceof Error
+      ? lastError
+      : new Error('ไม่สามารถเรนเดอร์หน้าเอกสารเป็น PDF ได้บนเบราว์เซอร์นี้');
+  };
+
+  const addCapturedPageToPdf = (captured: { imgData: string; width: number; height: number }) => {
+    const naturalHeightMm = (captured.height * a4WidthMm) / Math.max(1, captured.width);
+    if (naturalHeightMm <= a4HeightMm) {
+      pdf.addImage(captured.imgData, 'PNG', 0, 0, a4WidthMm, naturalHeightMm, undefined, 'FAST');
+    } else {
+      const fittedWidthMm = (captured.width * a4HeightMm) / Math.max(1, captured.height);
+      const offsetX = Math.max(0, (a4WidthMm - fittedWidthMm) / 2);
+      pdf.addImage(captured.imgData, 'PNG', offsetX, 0, fittedWidthMm, a4HeightMm, undefined, 'FAST');
+    }
   };
 
   let isFirstPage = true;
@@ -203,8 +288,8 @@ export async function generateAndDownloadPDF({
       throw new Error('ไม่พบข้อมูลหน้าใบเสนอราคาสำหรับการสร้าง PDF');
     }
 
-    const imgData = await captureElement(quoteEl);
-    pdf.addImage(imgData, 'PNG', 0, 0, a4WidthMm, a4HeightMm, undefined, 'FAST');
+    const captured = await captureElement(quoteEl);
+    addCapturedPageToPdf(captured);
     isFirstPage = false;
   }
 
@@ -216,13 +301,26 @@ export async function generateAndDownloadPDF({
       throw new Error('ไม่พบข้อมูลหน้าข้อกำหนดและค่าปรับสำหรับการสร้าง PDF');
     }
 
-    const imgData = await captureElement(annexEl);
+    const captured = await captureElement(annexEl);
     if (!isFirstPage) {
       pdf.addPage('a4', 'portrait');
     }
-    pdf.addImage(imgData, 'PNG', 0, 0, a4WidthMm, a4HeightMm, undefined, 'FAST');
+    addCapturedPageToPdf(captured);
   }
 
   onProgress?.('กำลังดาวน์โหลดไฟล์ PDF เข้าสู่เครื่อง...');
-  pdf.save(fileName);
+  try {
+    pdf.save(fileName);
+  } catch {
+    const blob = pdf.output('blob');
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = fileName;
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+  }
 }
