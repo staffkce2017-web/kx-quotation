@@ -96,6 +96,7 @@ export interface BookingPrefillParams {
   mode?: 'create' | 'view' | 'edit' | 'print';
   viewQuoteId?: string;
   callbackUrl?: string;
+  apiUrl?: string;
 
   // Pricing, Fees, Discounts & Totals from line-oa-kx
   roomFee?: number;
@@ -163,10 +164,15 @@ function cleanParam(val: string | null, maxLength = 500): string | undefined {
   return trimmed.slice(0, maxLength);
 }
 
-function sanitizeSafeHttpUrl(raw?: string): string | undefined {
+export function sanitizeSafeHttpUrl(raw?: string, allowRelativeApi = false): string | undefined {
   if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (allowRelativeApi && trimmed.startsWith('/api/') && !trimmed.startsWith('//')) {
+    return trimmed;
+  }
   try {
-    const parsed = new URL(raw);
+    const parsed = new URL(trimmed);
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
       return parsed.toString();
     }
@@ -423,24 +429,98 @@ function tryParseEmbeddedJsonOrBase64(rawVal: string | null): unknown {
   return null;
 }
 
-function buildSearchParamsWithHash(search: string, hash?: string): URLSearchParams {
+function mergeQueryStringIntoParams(sp: URLSearchParams, rawFragment: string): void {
+  const trimmed = rawFragment.trim();
+  if (!trimmed) return;
+  const qIdx = trimmed.indexOf('?');
+  const hIdx = trimmed.indexOf('#');
+  let queryCandidate = trimmed;
+  if (qIdx >= 0) {
+    const endIdx = hIdx > qIdx ? hIdx : trimmed.length;
+    queryCandidate = trimmed.slice(qIdx + 1, endIdx);
+  } else {
+    queryCandidate = trimmed.replace(/^[#/?]+/, '');
+  }
+  if (!queryCandidate || !queryCandidate.includes('=')) return;
+  try {
+    const extra = new URLSearchParams(queryCandidate);
+    extra.forEach((val, key) => {
+      if (!sp.has(key) && val) {
+        sp.set(key, val);
+      }
+    });
+  } catch {
+    // ignore malformed query fragment
+  }
+}
+
+export function buildSearchParamsWithHash(
+  search: string,
+  hash?: string,
+  pathname?: string
+): URLSearchParams {
   const sp = new URLSearchParams(search || '');
-  const rawHash = (hash || '').trim();
-  if (!rawHash) return sp;
-  const qIdx = rawHash.indexOf('?');
-  const hashQuery = qIdx >= 0 ? rawHash.slice(qIdx + 1) : rawHash.replace(/^#\/?/, '');
-  if (hashQuery && hashQuery.includes('=')) {
-    try {
-      const hp = new URLSearchParams(hashQuery);
-      hp.forEach((val, key) => {
-        if (!sp.has(key) && val) {
-          sp.set(key, val);
+
+  // Unwrap LINE LIFF liff.state if present (e.g. ?liff.state=%3Fmode%3Dview%26bookingId%3Dbk-...)
+  const rawLiffState = sp.get('liff.state');
+  if (rawLiffState) {
+    let decodedLiff = rawLiffState;
+    for (let i = 0; i < 2; i++) {
+      if (/%[0-9A-Fa-f]{2}/.test(decodedLiff) && !decodedLiff.includes('=')) {
+        try {
+          decodedLiff = decodeURIComponent(decodedLiff);
+        } catch {
+          break;
         }
-      });
-    } catch {
-      // ignore invalid hash query
+      }
+    }
+    mergeQueryStringIntoParams(sp, decodedLiff);
+    const liffHashIdx = decodedLiff.indexOf('#');
+    if (liffHashIdx >= 0) {
+      mergeQueryStringIntoParams(sp, decodedLiff.slice(liffHashIdx + 1));
     }
   }
+
+  const rawHash = (hash || '').trim();
+  if (rawHash) {
+    mergeQueryStringIntoParams(sp, rawHash);
+    const hashLiff = sp.get('liff.state');
+    if (hashLiff && hashLiff !== rawLiffState) {
+      mergeQueryStringIntoParams(sp, hashLiff);
+    }
+  }
+
+  // Support clean path-based viewer routes e.g. /view/bk-1796033418552 or /booking/bk-1796033418552
+  const resolvedPath =
+    pathname ?? (typeof window !== 'undefined' ? window.location.pathname : '');
+  if (resolvedPath) {
+    const pathMatch = resolvedPath.match(/^\/(view|quotation|booking|quote)\/([^/?#]+)\/?$/i);
+    if (pathMatch) {
+      let segment = pathMatch[2];
+      try {
+        segment = decodeURIComponent(segment);
+      } catch {
+        // keep raw segment
+      }
+      if (segment && !sp.has('mode')) {
+        sp.set('mode', 'view');
+      }
+      if (
+        segment &&
+        !sp.has('bookingId') &&
+        !sp.has('booking_id') &&
+        !sp.has('viewQuote') &&
+        !sp.has('quoteId')
+      ) {
+        if (pathMatch[1].toLowerCase() === 'quote' && !/^bk[-_]/i.test(segment)) {
+          sp.set('viewQuote', segment);
+        } else {
+          sp.set('bookingId', segment);
+        }
+      }
+    }
+  }
+
   return sp;
 }
 
@@ -452,7 +532,7 @@ function looksLikeFullQuotationObject(obj: unknown): obj is Partial<Quotation> {
       rec.items.length > 0 &&
       rec.customer &&
       typeof rec.customer === 'object' &&
-      (rec.quoteNumber || rec.quotationNumber || rec.bookingId || rec.confirmationNumber || rec.id || rec.customer?.name)
+      (rec.quoteNumber || rec.quotationNumber || rec.bookingId || rec.bookingCode || rec.confirmationNumber || rec.id || rec.customer?.name)
   );
 }
 
@@ -462,10 +542,27 @@ function looksLikeFullQuotationObject(obj: unknown): obj is Partial<Quotation> {
  */
 export function extractAttachedQuotationFromLocation(
   search: string,
-  hash?: string
+  hash?: string,
+  pathname?: string
 ): Quotation | null {
-  const sp = buildSearchParamsWithHash(search, hash);
-  const payloadKeys = ['quotation', 'quotationData', 'snapshot', 'data', 'payload', 'quote', 'q', 'encoded', 'fallback'];
+  const sp = buildSearchParamsWithHash(search, hash, pathname);
+  const payloadKeys = [
+    'quotation',
+    'quotationData',
+    'quotation_data',
+    'snapshot',
+    'data',
+    'payload',
+    'booking',
+    'bookingData',
+    'booking_data',
+    'quote',
+    'q',
+    'encoded',
+    'fallback',
+    'result',
+    'response',
+  ];
   for (const key of payloadKeys) {
     const raw = sp.get(key);
     if (!raw) continue;
@@ -476,7 +573,11 @@ export function extractAttachedQuotationFromLocation(
       (parsed as any).quotation,
       (parsed as any).quotationData,
       (parsed as any).record?.quotationData,
+      (parsed as any).record,
+      (parsed as any).data?.quotation,
+      (parsed as any).data?.quotationData,
       (parsed as any).data,
+      (parsed as any).result,
     ];
     for (const c of candidates) {
       if (looksLikeFullQuotationObject(c)) {
@@ -514,6 +615,17 @@ export function extractAttachedQuotationFromLocation(
         });
         return normalized;
       }
+
+      if (
+        c &&
+        typeof c === 'object' &&
+        !Array.isArray(c) &&
+        ((c as any).bookingId || (c as any).bookingCode || (c as any).confirmationNumber) &&
+        ((c as any).quotationId || (c as any).summary?.items)
+      ) {
+        const builtFromRec = buildQuotationFromBookingRecord(c as BookingQuotationRecord);
+        if (builtFromRec) return builtFromRec;
+      }
     }
   }
   return null;
@@ -522,8 +634,12 @@ export function extractAttachedQuotationFromLocation(
 /**
  * Parse URL query parameters from window.location.search (and optional window.location.hash).
  */
-export function parseBookingParamsFromSearch(search: string, hash?: string): BookingPrefillParams {
-  const sp = buildSearchParamsWithHash(search, hash);
+export function parseBookingParamsFromSearch(
+  search: string,
+  hash?: string,
+  pathname?: string
+): BookingPrefillParams {
+  const sp = buildSearchParamsWithHash(search, hash, pathname);
 
   const getFirst = (keys: string[], maxLen = 500): string | undefined => {
     for (const k of keys) {
@@ -592,6 +708,30 @@ export function parseBookingParamsFromSearch(search: string, hash?: string): Boo
   }
 
   const rawCallback = getFirst(['callbackUrl', 'callback_url', 'returnUrl', 'return_url'], 1000);
+  const rawApiUrl = getFirst(
+    [
+      'apiUrl',
+      'api_url',
+      'bookingApiUrl',
+      'booking_api_url',
+      'quotationApiUrl',
+      'quotation_api_url',
+      'lookupUrl',
+      'lookup_url',
+      'dataUrl',
+      'data_url',
+      'sourceUrl',
+      'source_url',
+      'endpoint',
+    ],
+    1200
+  );
+  const rawBookingScalar = (() => {
+    const b = cleanParam(sp.get('booking'), 128);
+    if (!b || b.startsWith('{') || b.startsWith('[') || tryParseEmbeddedJsonOrBase64(b)) return undefined;
+    return b;
+  })();
+  const rawGenericId = cleanParam(sp.get('id'), 128);
   const explicitEventTitle = getFirst(
     [
       'eventTitle',
@@ -683,7 +823,10 @@ export function parseBookingParamsFromSearch(search: string, hash?: string): Boo
     parseBooleanValue(sp.get('cateringRequested') ?? sp.get('catering_requested') ?? cateringObj?.requested);
 
   const directParams: BookingPrefillParams = {
-    bookingId: getFirst(['bookingId', 'booking_id'], 128),
+    bookingId:
+      getFirst(['bookingId', 'booking_id'], 128) ||
+      rawBookingScalar ||
+      (mode === 'view' && rawGenericId && /^bk[-_]/i.test(rawGenericId) ? rawGenericId : undefined),
     bookingCode: getFirst(
       ['bookingCode', 'booking_code', 'bookingRef', 'booking_ref', 'refCode', 'ref_code'],
       128
@@ -816,8 +959,11 @@ export function parseBookingParamsFromSearch(search: string, hash?: string): Boo
       128
     ),
     mode,
-    viewQuoteId: getFirst(['viewQuote', 'view_quote', 'quoteId', 'quote_id', 'quotationId', 'quotation_id'], 128),
+    viewQuoteId:
+      getFirst(['viewQuote', 'view_quote', 'quoteId', 'quote_id', 'quotationId', 'quotation_id'], 128) ||
+      (mode === 'view' && rawGenericId && !/^bk[-_]/i.test(rawGenericId) ? rawGenericId : undefined),
     callbackUrl: sanitizeSafeHttpUrl(rawCallback),
+    apiUrl: sanitizeSafeHttpUrl(rawApiUrl, true),
 
     // Room pricing
     roomFee: getFirstNumber([
@@ -1103,7 +1249,23 @@ export function parseBookingParamsFromSearch(search: string, hash?: string): Boo
 
   // Merge any attached JSON/Base64 fallback payload in query/hash params (data/payload/booking/quotation/snapshot/q)
   let attachedPrefill: BookingPrefillParams | null = null;
-  for (const key of ['data', 'payload', 'booking', 'bookingData', 'quotation', 'quotationData', 'snapshot', 'quote', 'q', 'encoded', 'fallback']) {
+  for (const key of [
+    'data',
+    'payload',
+    'booking',
+    'bookingData',
+    'booking_data',
+    'quotation',
+    'quotationData',
+    'quotation_data',
+    'snapshot',
+    'quote',
+    'q',
+    'encoded',
+    'fallback',
+    'result',
+    'response',
+  ]) {
     const rawEmbedded = sp.get(key);
     if (!rawEmbedded) continue;
     const decoded = tryParseEmbeddedJsonOrBase64(rawEmbedded);
@@ -1277,8 +1439,13 @@ export function parseBookingPrefillFromObject(rawInput: unknown): BookingPrefill
   pushObj(raw.payload);
   pushObj(raw.booking);
   pushObj(raw.bookingData);
+  pushObj(raw.bookingInfo);
+  pushObj(raw.bookingDetail);
   pushObj(raw.record);
   pushObj(raw.quotationData);
+  pushObj(raw.quotation);
+  pushObj(raw.result);
+  pushObj(raw.response);
 
   const pricingSubObjects: Record<string, any>[] = [];
   const roomSubObjects: Record<string, any>[] = [];
@@ -1629,6 +1796,27 @@ export function parseBookingPrefillFromObject(rawInput: unknown): BookingPrefill
     mode,
     viewQuoteId: pickFromSources(candidateObjects, ['viewQuote', 'quoteId', 'quotationId'], 128),
     callbackUrl: sanitizeSafeHttpUrl(pickFromSources(candidateObjects, ['callbackUrl', 'callback_url', 'returnUrl', 'return_url'], 1000)),
+    apiUrl: sanitizeSafeHttpUrl(
+      pickFromSources(
+        candidateObjects,
+        [
+          'apiUrl',
+          'api_url',
+          'bookingApiUrl',
+          'booking_api_url',
+          'quotationApiUrl',
+          'quotation_api_url',
+          'lookupUrl',
+          'lookup_url',
+          'dataUrl',
+          'data_url',
+          'sourceUrl',
+          'source_url',
+        ],
+        1200
+      ),
+      true
+    ),
 
     // Room pricing
     roomFee:
@@ -1971,6 +2159,7 @@ export function mergeBookingPrefillParams(
     mode: primary.mode || secondary.mode,
     viewQuoteId: primary.viewQuoteId || secondary.viewQuoteId,
     callbackUrl: primary.callbackUrl || secondary.callbackUrl,
+    apiUrl: primary.apiUrl || secondary.apiUrl,
 
     roomFee: primary.roomFee ?? secondary.roomFee,
     roomQuantity: primary.roomQuantity ?? secondary.roomQuantity,
@@ -4098,7 +4287,33 @@ export function buildQuotationFromBookingRecord(
       jobTitle: it.jobTitle || record.jobTitle,
     })
   );
-  if (reconstructedItems.length === 0) return null;
+  if (reconstructedItems.length === 0) {
+    if (record.customerName || record.roomName || record.jobTitle || (record.totalAmount && record.totalAmount > 0)) {
+      return buildFallbackQuotationFromPrefill({
+        bookingId: resolvedBookingId,
+        bookingCode: resolvedBookingCode,
+        confirmationNumber: resolvedConfirmNo,
+        quoteNumber,
+        viewQuoteId: resolvedId,
+        customerCode: record.customerCode,
+        customerName: record.customerName,
+        taxId: record.customerTaxId,
+        email: record.customerEmail,
+        phone: record.customerPhone,
+        mobile: record.customerPhone,
+        roomName: record.roomName,
+        roomCode: record.roomCode,
+        roomLabel: record.roomLabel,
+        floor: record.floor,
+        date: eventDate,
+        timeRange: eventTime,
+        attendees: record.attendees,
+        jobTitle: record.jobTitle,
+        totalAmount: record.totalAmount,
+      });
+    }
+    return null;
+  }
 
   const computedTotal = computeItemsTotalAmountForRecord(reconstructedItems);
   const { paymentDueDate: defaultPayDue, cancellationNoticeDate: defaultCancelNotice } =
@@ -4170,42 +4385,110 @@ function computeItemsTotalAmountForRecord(items: QuotationItem[]): number {
   return Math.round(items.reduce((sum, it) => sum + (Number(it.amount) || 0), 0) * 100) / 100;
 }
 
+export function hasSyncableBookingContent(params?: BookingPrefillParams | null): boolean {
+  if (!params) return false;
+  return Boolean(
+    hasBookingPricingOrItems(params) ||
+      params.customerName?.trim() ||
+      params.roomName?.trim() ||
+      params.roomCode?.trim() ||
+      params.roomLabel?.trim() ||
+      params.jobTitle?.trim() ||
+      params.eventTitle?.trim()
+  );
+}
+
+export function doesBookingPrefillMatchCriteria(
+  params: BookingPrefillParams | null | undefined,
+  criteria: QuotationLookupCriteria
+): boolean {
+  if (!params) return false;
+
+  const targetQuoteId = normalizeLookupToken(criteria.quoteId);
+  const targetBookingId = normalizeLookupToken(criteria.bookingId);
+  const targetBookingCode = normalizeLookupToken(criteria.bookingCode);
+  const targetConfirm = normalizeLookupToken(criteria.confirmationNumber);
+  const rawTargetQuoteNum = (criteria.quotationNumber || '').trim();
+  const targetQuoteNum = isRealQuotationNumberToken(rawTargetQuoteNum)
+    ? normalizeQuoteNumberToken(rawTargetQuoteNum)
+    : '';
+
+  const hasPrimaryCriteria = Boolean(
+    targetQuoteId || targetBookingId || targetBookingCode || targetConfirm || targetQuoteNum
+  );
+  if (!hasPrimaryCriteria) return true;
+
+  const pQuoteId = normalizeLookupToken(params.viewQuoteId);
+  const pBookingId = normalizeLookupToken(params.bookingId);
+  const pBookingCode = normalizeLookupToken(params.bookingCode);
+  const pConfirm = normalizeLookupToken(params.confirmationNumber);
+  const rawPQuoteNum = (params.quoteNumber || '').trim();
+  const pQuoteNum = isRealQuotationNumberToken(rawPQuoteNum)
+    ? normalizeQuoteNumberToken(rawPQuoteNum)
+    : '';
+
+  // Reject immediately on explicit conflict across primary fields
+  if (targetBookingId && pBookingId && pBookingId !== targetBookingId) return false;
+  if (targetBookingCode && pBookingCode && pBookingCode !== targetBookingCode) return false;
+  if (targetConfirm && pConfirm && pConfirm !== targetConfirm) return false;
+  if (targetQuoteNum && pQuoteNum && pQuoteNum !== targetQuoteNum) return false;
+  if (targetQuoteId && pQuoteId && pQuoteId !== targetQuoteId) return false;
+
+  return Boolean(
+    (targetBookingId &&
+      (pBookingId === targetBookingId ||
+        (!pBookingId && (pBookingCode === targetBookingId || pConfirm === targetBookingId)))) ||
+      (targetBookingCode &&
+        (pBookingCode === targetBookingCode ||
+          pConfirm === targetBookingCode ||
+          pBookingId === targetBookingCode)) ||
+      (targetConfirm &&
+        (pConfirm === targetConfirm ||
+          pBookingCode === targetConfirm ||
+          pBookingId === targetConfirm)) ||
+      (targetQuoteNum && pQuoteNum === targetQuoteNum) ||
+      (targetQuoteId && pQuoteId === targetQuoteId)
+  );
+}
+
 export function buildFallbackQuotationFromPrefill(
   params?: BookingPrefillParams | null
 ): Quotation | null {
-  if (!params || !hasBookingPrefillParams(params)) return null;
-  const hasMeaningfulContent = Boolean(
-    params.customerName ||
-      params.customerCode ||
-      params.roomName ||
-      params.roomCode ||
-      params.jobTitle ||
-      params.eventTitle ||
-      params.quoteNumber ||
-      params.bookingId ||
-      params.bookingCode ||
-      params.confirmationNumber ||
-      hasBookingPricingOrItems(params)
-  );
-  if (!hasMeaningfulContent) return null;
+  if (!params || !hasBookingPrefillParams(params) || !hasSyncableBookingContent(params)) {
+    return null;
+  }
 
   const built = buildBookingPrefillQuotation(params);
   const nowIso = new Date().toISOString();
-  const displayQuoteNum =
-    (
-      built.quoteNumber ||
-      params.quoteNumber ||
-      params.confirmationNumber ||
-      params.bookingCode ||
-      params.bookingId ||
-      params.customerCode ||
-      'ใบเสนอราคา'
-    ).trim();
+  const resolvedId =
+    params.viewQuoteId?.trim() ||
+    `url-${(params.bookingId || params.bookingCode || params.confirmationNumber || Date.now()).toString().trim()}`;
+  const displayQuoteNum = (
+    built.quoteNumber ||
+    params.quoteNumber ||
+    params.confirmationNumber ||
+    params.bookingCode ||
+    params.bookingId ||
+    params.customerCode ||
+    'ใบเสนอราคา'
+  ).trim();
+  const issueDate = built.issueDate || nowIso.split('T')[0];
+  const shortLinks = buildQuotationLinks(
+    resolvedId,
+    built.bookingId,
+    displayQuoteNum,
+    issueDate,
+    undefined,
+    {
+      confirmationNumber: built.confirmationNumber,
+      bookingCode: built.bookingCode,
+    }
+  );
 
   return sanitizeQuotationFoodItems({
-    id: params.viewQuoteId || `url-${params.bookingId || params.bookingCode || params.confirmationNumber || Date.now()}`,
+    id: resolvedId,
     quoteNumber: displayQuoteNum,
-    issueDate: built.issueDate || nowIso.split('T')[0],
+    issueDate,
     jobTitle: built.jobTitle || '',
     eventDate: built.eventDate,
     usageDate: built.usageDate,
@@ -4238,9 +4521,9 @@ export function buildFallbackQuotationFromPrefill(
     },
     signatures: {
       receivedBy: { name: '', date: '' },
-      preparedBy: { name: 'พจนา', date: built.issueDate || nowIso.split('T')[0] },
-      approvedBy: { name: 'ศิริวรรณ', date: built.issueDate || nowIso.split('T')[0] },
-      authorizedSignature: { name: 'ดร.ภัทร บุณยรัตพันธุ์', date: built.issueDate || nowIso.split('T')[0] },
+      preparedBy: { name: 'พจนา', date: issueDate },
+      approvedBy: { name: 'ศิริวรรณ', date: issueDate },
+      authorizedSignature: { name: 'ดร.ภัทร บุณยรัตพันธุ์', date: issueDate },
     },
     status: 'DRAFT',
     statusLogs: [],
@@ -4253,6 +4536,13 @@ export function buildFallbackQuotationFromPrefill(
     bookingRoomCode: built.bookingRoomCode,
     bookingRoomLabel: built.bookingRoomLabel,
     bookingFloor: built.bookingFloor,
+    documentUrl: shortLinks.documentUrl,
+    quotationUrl: shortLinks.quotationUrl,
+    fileUrl: shortLinks.fileUrl,
+    pdfUrl: shortLinks.pdfUrl,
+    fileName: shortLinks.fileName,
+    viewUrl: shortLinks.viewUrl,
+    printUrl: shortLinks.printUrl,
     createdAt: nowIso,
     updatedAt: nowIso,
   });

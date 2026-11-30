@@ -24,6 +24,7 @@
         "status": { "type": "string", "description": "Status of the quotation." },
         "userId": { "type": "string", "description": "UID of the creator." },
         "bookingId": { "type": "string", "description": "External booking ID from line-oa-kx." },
+        "bookingCode": { "type": "string", "description": "External booking code from line-oa-kx." },
         "confirmationNumber": { "type": "string", "description": "Booking confirmation number." },
         "documentUrl": { "type": "string", "description": "Direct URL to view the quotation document." },
         "printUrl": { "type": "string", "description": "Direct URL to print or download PDF." },
@@ -39,6 +40,7 @@
       "type": "object",
       "properties": {
         "bookingId": { "type": "string", "description": "Booking ID linking to external reservation." },
+        "bookingCode": { "type": "string", "description": "Booking code linking to external reservation." },
         "confirmationNumber": { "type": "string", "description": "Booking confirmation number." },
         "quotationId": { "type": "string", "description": "Linked Quotation document ID." },
         "quoteNumber": { "type": "string", "description": "Quotation running number." },
@@ -59,6 +61,16 @@
         "updatedAt": { "type": "string", "description": "ISO timestamp of last update." }
       },
       "required": ["bookingId", "quotationId", "quoteNumber", "status", "documentUrl"]
+    },
+    "BrandSettings": {
+      "title": "BrandSettings",
+      "description": "Shared brand logo configuration.",
+      "type": "object",
+      "properties": {
+        "logoUrl": { "type": "string", "description": "Custom brand logo URL or data URL." },
+        "logoStyle": { "type": "string", "description": "Selected logo style preset." },
+        "updatedAt": { "type": "string", "description": "ISO timestamp of last update." }
+      }
     }
   },
   "firestore": {
@@ -73,6 +85,10 @@
     "/bookingQuotations/{bookingId}": {
       "schema": { "$ref": "#/entities/BookingQuotation" },
       "description": "Quotation summaries and document links indexed by bookingId."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/BrandSettings" },
+      "description": "Application brand settings."
     }
   }
 }

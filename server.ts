@@ -5,6 +5,8 @@ import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import dns from 'node:dns/promises';
+import net from 'node:net';
 
 dotenv.config();
 
@@ -14,7 +16,7 @@ const __dirname = path.dirname(__filename);
 const DATA_DIR = path.resolve(__dirname, '.kx-runtime-data');
 const STORE_FILE = path.resolve(DATA_DIR, 'booking-quotations.json');
 
-let appletFirebaseConfig: { projectId?: string; firestoreDatabaseId?: string } = {};
+let appletFirebaseConfig: { projectId?: string; firestoreDatabaseId?: string; apiKey?: string } = {};
 try {
   const cfgPath = path.resolve(__dirname, 'firebase-applet-config.json');
   if (fs.existsSync(cfgPath)) {
@@ -26,6 +28,8 @@ try {
 const FIREBASE_PROJECT_ID =
   appletFirebaseConfig.projectId || process.env.VITE_FIREBASE_PROJECT_ID || 'kx-quotation-app';
 const FIREBASE_DATABASE_ID = appletFirebaseConfig.firestoreDatabaseId || '(default)';
+const FIREBASE_API_KEY =
+  appletFirebaseConfig.apiKey || process.env.VITE_FIREBASE_API_KEY || process.env.FIREBASE_API_KEY || '';
 
 interface StoredData {
   byBookingId: Record<string, any>;
@@ -143,11 +147,19 @@ function sanitizeDocIdServer(rawId: string): string {
   return rawId.trim().replace(/[/\\]/g, '_');
 }
 
+function withFirebaseApiKey(url: string): string {
+  if (!FIREBASE_API_KEY) return url;
+  const sep = url.includes('?') ? '&' : '?';
+  return `${url}${sep}key=${encodeURIComponent(FIREBASE_API_KEY)}`;
+}
+
 async function fetchFirestoreDocument(collectionName: string, docId: string): Promise<any | null> {
   if (!isSafeId(docId)) return null;
   const safeDocId = sanitizeDocIdServer(docId);
   try {
-    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/${encodeURIComponent(FIREBASE_DATABASE_ID)}/documents/${encodeURIComponent(collectionName)}/${encodeURIComponent(safeDocId)}`;
+    const url = withFirebaseApiKey(
+      `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/${encodeURIComponent(FIREBASE_DATABASE_ID)}/documents/${encodeURIComponent(collectionName)}/${encodeURIComponent(safeDocId)}`
+    );
     const resp = await fetch(url, { method: 'GET' });
     if (!resp.ok) return null;
     const json = await resp.json();
@@ -165,7 +177,9 @@ async function runFirestoreStructuredQuery(
 ): Promise<any[]> {
   if (!value || !value.trim()) return [];
   try {
-    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/${encodeURIComponent(FIREBASE_DATABASE_ID)}/documents:runQuery`;
+    const url = withFirebaseApiKey(
+      `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/${encodeURIComponent(FIREBASE_DATABASE_ID)}/documents:runQuery`
+    );
     const resp = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -199,7 +213,9 @@ async function runFirestoreStructuredQuery(
 
 async function listFirestoreDocuments(collectionId: string, pageSize = 80): Promise<any[]> {
   try {
-    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/${encodeURIComponent(FIREBASE_DATABASE_ID)}/documents/${encodeURIComponent(collectionId)}?pageSize=${pageSize}`;
+    const url = withFirebaseApiKey(
+      `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/${encodeURIComponent(FIREBASE_DATABASE_ID)}/documents/${encodeURIComponent(collectionId)}?pageSize=${pageSize}`
+    );
     const resp = await fetch(url, { method: 'GET' });
     if (!resp.ok) return [];
     const json = await resp.json();
@@ -633,6 +649,151 @@ function buildLinksForRecord(
   return { documentUrl, quotationUrl, fileUrl, pdfUrl, fileName, viewUrl, printUrl, apiUrl };
 }
 
+function isPrivateOrReservedIpv4(ip: string): boolean {
+  const parts = ip.split('.').map((p) => Number(p));
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+    return true;
+  }
+  const [a, b] = parts;
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  if (a >= 224) return true;
+  return false;
+}
+
+function isPrivateOrReservedIp(ip: string): boolean {
+  const clean = ip.replace(/^\[|\]$/g, '').split('%')[0].toLowerCase();
+  const ver = net.isIP(clean);
+  if (ver === 4) return isPrivateOrReservedIpv4(clean);
+  if (ver === 6) {
+    if (clean === '::' || clean === '::1') return true;
+    if (clean.startsWith('::ffff:')) {
+      const mapped = clean.slice('::ffff:'.length);
+      if (net.isIP(mapped) === 4) return isPrivateOrReservedIpv4(mapped);
+    }
+    if (clean.startsWith('fc') || clean.startsWith('fd')) return true;
+    if (clean.startsWith('fe8') || clean.startsWith('fe9') || clean.startsWith('fea') || clean.startsWith('feb')) {
+      return true;
+    }
+    if (clean.startsWith('ff')) return true;
+    return false;
+  }
+  return true;
+}
+
+async function validateExternalApiUrl(rawUrl: string): Promise<URL | null> {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+  if (parsed.username || parsed.password) return null;
+
+  const host = parsed.hostname.toLowerCase();
+  if (
+    !host ||
+    host === 'localhost' ||
+    host === 'metadata' ||
+    host === 'metadata.google.internal' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal')
+  ) {
+    return null;
+  }
+
+  if (net.isIP(host)) {
+    return isPrivateOrReservedIp(host) ? null : parsed;
+  }
+
+  try {
+    const records = await dns.lookup(host, { all: true, verbatim: true });
+    if (!records || records.length === 0) return null;
+    for (const rec of records) {
+      if (isPrivateOrReservedIp(rec.address)) {
+        return null;
+      }
+    }
+  } catch {
+    return null;
+  }
+
+  return parsed;
+}
+
+function filterExternalPayloadByCriteria(payload: any, criteria: ServerLookupCriteria): any {
+  if (!payload || typeof payload !== 'object') return payload;
+  const hasPrimary = Boolean(
+    criteria.quoteId ||
+      criteria.bookingId ||
+      criteria.bookingCode ||
+      criteria.confirmationNumber ||
+      criteria.quotationNumber
+  );
+  if (!hasPrimary) return payload;
+
+  const listCandidates = Array.isArray(payload)
+    ? payload
+    : Array.isArray(payload.items)
+    ? payload.items
+    : Array.isArray(payload.bookings)
+    ? payload.bookings
+    : Array.isArray(payload.records)
+    ? payload.records
+    : Array.isArray(payload.data)
+    ? payload.data
+    : null;
+
+  if (listCandidates) {
+    let bestItem: any = null;
+    let bestScore = 0;
+    for (const item of listCandidates) {
+      if (!item || typeof item !== 'object') continue;
+      const q = item.quotation || item.quotationData || (Array.isArray(item.items) && item.customer ? item : null);
+      const s = scoreEntryMatch(q, item, criteria);
+      if (s > bestScore) {
+        bestScore = s;
+        bestItem = item;
+      }
+    }
+    return bestItem;
+  }
+
+  const singleObj =
+    payload.quotation ||
+    payload.quotationData ||
+    payload.record ||
+    payload.booking ||
+    payload.bookingData ||
+    payload.data ||
+    payload.result ||
+    payload;
+
+  if (singleObj && typeof singleObj === 'object' && !Array.isArray(singleObj)) {
+    const qId = normToken(singleObj.id || singleObj.quotationId);
+    const bId = normToken(singleObj.bookingId || singleObj.booking_id);
+    const bCode = normToken(singleObj.bookingCode || singleObj.booking_code || singleObj.bookingRef);
+    const cNo = normToken(singleObj.confirmationNumber || singleObj.confirmation_number || singleObj.confirmNo);
+    const qNum = normQuoteNum(singleObj.quotationNumber || singleObj.quoteNumber);
+    const hasAnyId = Boolean(qId || bId || bCode || cNo || qNum);
+    if (hasAnyId) {
+      const score = scoreEntryMatch(
+        payload.quotation || payload.quotationData || (singleObj.customer ? singleObj : null),
+        singleObj,
+        criteria
+      );
+      if (score <= 0) return null;
+    }
+  }
+
+  return payload;
+}
+
 function setReadOnlyCors(res: express.Response) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -651,9 +812,158 @@ async function startServer() {
   });
 
   // Read-only CORS preflight for line-oa-kx / external lookup routes
-  app.options(['/api/booking-quotations', '/api/booking-quotations/*', '/api/quotations', '/api/quotations/*'], (_req, res) => {
+  app.options(
+    [
+      '/api/booking-quotations',
+      '/api/booking-quotations/*',
+      '/api/quotations',
+      '/api/quotations/*',
+      '/api/external-booking-lookup',
+    ],
+    (_req, res) => {
+      setReadOnlyCors(res);
+      return res.status(204).end();
+    }
+  );
+
+  // SSRF-safe proxy for external booking/quotation apiUrl passed from LINE OA KX links
+  app.get('/api/external-booking-lookup', async (req, res) => {
     setReadOnlyCors(res);
-    return res.status(204).end();
+    const rawUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+    if (!rawUrl || rawUrl.length > 1500) {
+      return res.status(400).json({ success: false, found: false, error: 'Missing or invalid url' });
+    }
+
+    const quoteIdParam = typeof req.query.quoteId === 'string' ? req.query.quoteId.trim() : '';
+    const bookingIdParam = typeof req.query.bookingId === 'string' ? req.query.bookingId.trim() : '';
+    const bookingCodeParam = typeof req.query.bookingCode === 'string' ? req.query.bookingCode.trim() : '';
+    const confirmParam = typeof req.query.confirmationNumber === 'string' ? req.query.confirmationNumber.trim() : '';
+    const quoteNumberParam = typeof req.query.quotationNumber === 'string' ? req.query.quotationNumber.trim() : '';
+
+    if (
+      (quoteIdParam && !isSafeQueryValue(quoteIdParam)) ||
+      (bookingIdParam && !isSafeQueryValue(bookingIdParam)) ||
+      (bookingCodeParam && !isSafeQueryValue(bookingCodeParam)) ||
+      (confirmParam && !isSafeQueryValue(confirmParam)) ||
+      (quoteNumberParam && !isSafeQueryValue(quoteNumberParam))
+    ) {
+      return res.status(400).json({ success: false, found: false, error: 'Invalid lookup parameter' });
+    }
+
+    const criteria: ServerLookupCriteria = {
+      quoteId: quoteIdParam || undefined,
+      bookingId: bookingIdParam || undefined,
+      bookingCode: bookingCodeParam || undefined,
+      confirmationNumber: confirmParam || undefined,
+      quotationNumber: quoteNumberParam || undefined,
+    };
+
+    // If URL points to the same server host (or safe relative /api/... path), resolve directly in-process
+    const reqHost = ((req.headers['x-forwarded-host'] as string) || req.get('host') || '').split(',')[0].trim().toLowerCase();
+    try {
+      const isRelativeApi = rawUrl.startsWith('/api/');
+      const parsedCheck = isRelativeApi
+        ? new URL(rawUrl, `http://${reqHost || 'localhost'}`)
+        : new URL(rawUrl);
+      if (isRelativeApi || (reqHost && parsedCheck.host.toLowerCase() === reqHost)) {
+        const sp = parsedCheck.searchParams;
+        const pathMatch = parsedCheck.pathname.match(
+          /^\/api\/(?:booking-quotations|quotations\/by-booking|quotations)\/([^/?#]+)$/
+        );
+        const pathId = pathMatch?.[1] ? decodeURIComponent(pathMatch[1]).trim() : '';
+        const mergedCriteria: ServerLookupCriteria = {
+          quoteId: criteria.quoteId || sp.get('quoteId')?.trim() || sp.get('quotationId')?.trim() || undefined,
+          bookingId: criteria.bookingId || sp.get('bookingId')?.trim() || undefined,
+          bookingCode:
+            criteria.bookingCode ||
+            sp.get('bookingCode')?.trim() ||
+            sp.get('booking_code')?.trim() ||
+            sp.get('bookingRef')?.trim() ||
+            undefined,
+          confirmationNumber: criteria.confirmationNumber || sp.get('confirmationNumber')?.trim() || undefined,
+          quotationNumber:
+            criteria.quotationNumber ||
+            sp.get('quotationNumber')?.trim() ||
+            sp.get('quoteNumber')?.trim() ||
+            undefined,
+        };
+        if (
+          pathId &&
+          !mergedCriteria.quoteId &&
+          !mergedCriteria.bookingId &&
+          !mergedCriteria.bookingCode &&
+          !mergedCriteria.confirmationNumber &&
+          !mergedCriteria.quotationNumber
+        ) {
+          if (parsedCheck.pathname.startsWith('/api/quotations/') && !parsedCheck.pathname.startsWith('/api/quotations/by-booking/')) {
+            mergedCriteria.anyKey = pathId;
+          } else {
+            mergedCriteria.anyBookingKey = pathId;
+          }
+        }
+        const extractedVals = [
+          mergedCriteria.quoteId,
+          mergedCriteria.bookingId,
+          mergedCriteria.bookingCode,
+          mergedCriteria.confirmationNumber,
+          mergedCriteria.quotationNumber,
+          mergedCriteria.anyKey,
+          mergedCriteria.anyBookingKey,
+        ].filter((v): v is string => Boolean(v));
+        if (extractedVals.some((v) => !isSafeQueryValue(v))) {
+          return res.status(400).json({ success: false, found: false, error: 'Invalid lookup parameter' });
+        }
+        const store = readStore();
+        const resolved = await resolveBookingOrQuotationAcrossServerAndFirestore(store, mergedCriteria);
+        if (!resolved) {
+          return res.status(404).json({ success: false, found: false, error: 'Not found' });
+        }
+        return res.json({
+          success: true,
+          found: true,
+          payload: resolved,
+        });
+      }
+    } catch {
+      return res.status(400).json({ success: false, found: false, error: 'Malformed url' });
+    }
+
+    const validatedUrl = await validateExternalApiUrl(rawUrl);
+    if (!validatedUrl) {
+      return res.status(400).json({ success: false, found: false, error: 'Blocked or invalid external API URL' });
+    }
+
+    try {
+      const upstreamResp = await fetch(validatedUrl.toString(), {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        redirect: 'error',
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!upstreamResp.ok) {
+        return res.status(upstreamResp.status === 404 ? 404 : 502).json({
+          success: false,
+          found: false,
+          error: `Upstream returned HTTP ${upstreamResp.status}`,
+        });
+      }
+      const text = await upstreamResp.text();
+      if (text.length > 2 * 1024 * 1024) {
+        return res.status(413).json({ success: false, found: false, error: 'Upstream response too large' });
+      }
+      const parsed = sanitizePlainObject(JSON.parse(text));
+      const filtered = filterExternalPayloadByCriteria(parsed, criteria);
+      if (!filtered) {
+        return res.status(404).json({ success: false, found: false, error: 'No matching booking record returned' });
+      }
+      return res.json({ success: true, found: true, payload: filtered });
+    } catch (err: any) {
+      return res.status(502).json({
+        success: false,
+        found: false,
+        error: err?.message || 'External API lookup failed',
+      });
+    }
   });
 
   // List or query saved quotations from runtime store + Cloud Firestore REST

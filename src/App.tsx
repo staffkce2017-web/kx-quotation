@@ -17,6 +17,7 @@ import { getNextQuotationNumber } from './utils/numberGenerator';
 import {
   BookingPrefillParams,
   parseBookingParamsFromSearch,
+  buildSearchParamsWithHash,
   extractAttachedQuotationFromLocation,
   hasBookingPrefillParams,
   hasBookingPricingOrItems,
@@ -162,12 +163,20 @@ function AppContent() {
   // URL Query Parameter + Hash + Attached Snapshot + localStorage Handoff Integration (LINE OA KX)
   const attachedUrlQuotation = useMemo<Quotation | null>(() => {
     if (typeof window === 'undefined') return null;
-    return extractAttachedQuotationFromLocation(window.location.search, window.location.hash);
+    return extractAttachedQuotationFromLocation(
+      window.location.search,
+      window.location.hash,
+      window.location.pathname
+    );
   }, []);
 
   const initialBookingParams = useMemo<BookingPrefillParams>(() => {
     if (typeof window === 'undefined') return {};
-    const fromUrl = parseBookingParamsFromSearch(window.location.search, window.location.hash);
+    const fromUrl = parseBookingParamsFromSearch(
+      window.location.search,
+      window.location.hash,
+      window.location.pathname
+    );
     if (fromUrl.mode === 'view' || fromUrl.mode === 'print' || fromUrl.viewQuoteId) {
       return fromUrl;
     }
@@ -184,6 +193,7 @@ function AppContent() {
     return {};
   }, []);
   const [inboundPrefillQueue, setInboundPrefillQueue] = useState<BookingPrefillParams | null>(null);
+  const [hasDismissedPublicView, setHasDismissedPublicView] = useState<boolean>(false);
   const [isPublicViewActive, setIsPublicViewActive] = useState<boolean>(() =>
     Boolean(
       initialBookingParams.mode === 'view' ||
@@ -193,6 +203,23 @@ function AppContent() {
           initialBookingParams.mode !== 'edit' &&
           initialBookingParams.mode !== 'print')
     )
+  );
+  const hasExplicitBookingTarget = Boolean(
+    initialBookingParams.bookingId ||
+      initialBookingParams.bookingCode ||
+      initialBookingParams.confirmationNumber ||
+      initialBookingParams.quoteNumber ||
+      initialBookingParams.apiUrl
+  );
+  const showPublicBookingViewer = Boolean(
+    isPublicViewActive ||
+      (!loading &&
+        !userProfile &&
+        !hasDismissedPublicView &&
+        hasExplicitBookingTarget &&
+        initialBookingParams.mode !== 'create' &&
+        initialBookingParams.mode !== 'edit' &&
+        initialBookingParams.mode !== 'print')
   );
   const [activeCallbackUrl, setActiveCallbackUrl] = useState<string | undefined>(
     initialBookingParams.callbackUrl
@@ -259,8 +286,8 @@ function AppContent() {
     };
 
     // Wait for sign-in before subscribing when not in public/print mode
-    if (!user) {
-      if (isPublicViewActive || initialBookingParams.mode === 'print') {
+    if (!user && !userProfile) {
+      if (showPublicBookingViewer || initialBookingParams.mode === 'print') {
         fetchAllQuotationsFromServerApi()
           .then((serverItems) => {
             if (!isCancelled && serverItems.length > 0) {
@@ -271,11 +298,6 @@ function AppContent() {
           .finally(() => {
             if (!isCancelled) setIsLoadingQuotations(false);
           });
-      } else if (userProfile) {
-        setQuotations(loadQuotationsLocalCache());
-        hydrateFallbackSources().finally(() => {
-          if (!isCancelled) setIsLoadingQuotations(false);
-        });
       } else {
         setIsLoadingQuotations(false);
       }
@@ -286,7 +308,12 @@ function AppContent() {
       };
     }
 
-    autoSyncLocalStorageToFirestore().catch(() => {});
+    if (user) {
+      autoSyncLocalStorageToFirestore().catch(() => {});
+    }
+    if (userProfile && !user) {
+      setQuotations(loadQuotationsLocalCache());
+    }
     setIsSyncing(true);
     hydrateFallbackSources().catch(() => {});
 
@@ -342,7 +369,7 @@ function AppContent() {
       isCancelled = true;
       unsubscribe();
     };
-  }, [loading, user?.uid, Boolean(userProfile), isPublicViewActive, initialBookingParams.mode]);
+  }, [loading, user?.uid, Boolean(userProfile), showPublicBookingViewer, initialBookingParams.mode]);
 
   // Listen for inbound booking / customerCode prefill from line-oa-kx via postMessage, BroadcastChannel, and localStorage
   useEffect(() => {
@@ -1147,7 +1174,11 @@ function AppContent() {
 
   // Dedicated Print Mode: Check if URL query has ?print=QUOTE_ID
   // Placed BEFORE userProfile check so print window loads instantly without auth delay
-  const urlParams = new URLSearchParams(window.location.search);
+  const urlParams = buildSearchParamsWithHash(
+    window.location.search,
+    window.location.hash,
+    window.location.pathname
+  );
   const printId = urlParams.get('print');
   const printPage = (urlParams.get('page') as 'quotation' | 'annex' | 'both') || 'both';
 
@@ -1226,9 +1257,9 @@ function AppContent() {
     );
   }
 
-  // Dedicated Direct Document View Mode (for "ดูข้อมูลออกใบเสนอราคา" from LINE OA KX)
-  // Placed BEFORE userProfile auth guard so linked documents open immediately
-  if (isPublicViewActive) {
+  // Dedicated Direct Document View Mode (for "เปิดดูใบเสนอราคา" from LINE OA KX on mobile & desktop)
+  // Placed BEFORE userProfile auth guard so linked documents open immediately without login
+  if (showPublicBookingViewer) {
     return (
       <PublicQuotationViewer
         quotations={quotations}
@@ -1241,8 +1272,10 @@ function AppContent() {
         prefillParams={initialBookingParams}
         attachedQuotation={attachedUrlQuotation}
         callbackUrl={activeCallbackUrl}
+        apiUrl={initialBookingParams.apiUrl}
         onOpenInApp={(q) => {
           hasAppliedBookingPrefillRef.current = true;
+          setHasDismissedPublicView(true);
           setIsPublicViewActive(false);
           setActiveAppId('quotation');
           setEditingQuotation(q);
@@ -1250,6 +1283,7 @@ function AppContent() {
         }}
         onCreateFromBooking={() => {
           hasAppliedBookingPrefillRef.current = true;
+          setHasDismissedPublicView(true);
           setIsPublicViewActive(false);
           setActiveAppId('quotation');
           syncCustomerFromPrefillParams(initialBookingParams);
@@ -1258,6 +1292,7 @@ function AppContent() {
           setCurrentTab('create');
         }}
         onBackHome={() => {
+          setHasDismissedPublicView(true);
           setIsPublicViewActive(false);
           try {
             window.history.replaceState({}, '', window.location.pathname);

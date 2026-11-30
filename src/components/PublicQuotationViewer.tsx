@@ -9,12 +9,17 @@ import {
   BookingPrefillParams,
   QuotationLookupCriteria,
   buildCompactQuotationSearch,
+  buildSearchParamsWithHash,
   sanitizeShortQuotationUrl,
   appendQuotationInfoToCallbackUrl,
   pickBestMatchingQuotation,
   extractAttachedQuotationFromLocation,
   scoreQuotationMatch,
   isRealQuotationNumberToken,
+  mergeBookingPrefillParams,
+  doesBookingPrefillMatchCriteria,
+  hasSyncableBookingContent,
+  buildFallbackQuotationFromPrefill,
 } from '../utils/bookingParams';
 import { sanitizeQuotationFoodItems, computeItemsTotalAmount } from '../utils/foodDeduplication';
 import { generateAndDownloadPDF, PDFPageSelection } from '../utils/pdfExport';
@@ -44,6 +49,7 @@ interface PublicQuotationViewerProps {
   prefillParams?: BookingPrefillParams;
   attachedQuotation?: Quotation | null;
   callbackUrl?: string;
+  apiUrl?: string;
   onOpenInApp: (quotation: Quotation) => void;
   onCreateFromBooking?: () => void;
   onBackHome: () => void;
@@ -60,6 +66,7 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
   prefillParams,
   attachedQuotation,
   callbackUrl,
+  apiUrl,
   onOpenInApp,
   onCreateFromBooking,
   onBackHome,
@@ -74,7 +81,11 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
 
   const shouldAutoDownloadPdf = (() => {
     if (typeof window === 'undefined') return false;
-    const sp = new URLSearchParams(window.location.search);
+    const sp = buildSearchParamsWithHash(
+      window.location.search,
+      window.location.hash,
+      window.location.pathname
+    );
     const fmt = (sp.get('format') || '').toLowerCase();
     const dl = (sp.get('download') || '').toLowerCase();
     const act = (sp.get('action') || '').toLowerCase();
@@ -108,6 +119,8 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
         criteria.quotationNumber
     );
 
+    const effectiveApiUrl = apiUrl?.trim() || prefillParams?.apiUrl?.trim() || undefined;
+
     const normalizeResolved = (q: Quotation): Quotation => {
       const cleaned = sanitizeQuotationFoodItems(q);
       return {
@@ -116,16 +129,58 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
       };
     };
 
+    const resolveSyncedBookingFallback = (
+      apiPrefill?: BookingPrefillParams | null
+    ): Quotation | null => {
+      const urlPrefillValid =
+        prefillParams && (!hasPrimaryCriteria || doesBookingPrefillMatchCriteria(prefillParams, criteria))
+          ? prefillParams
+          : null;
+      const apiPrefillValid =
+        apiPrefill && (!hasPrimaryCriteria || doesBookingPrefillMatchCriteria(apiPrefill, criteria))
+          ? apiPrefill
+          : null;
+
+      const combined =
+        apiPrefillValid && urlPrefillValid
+          ? mergeBookingPrefillParams(apiPrefillValid, urlPrefillValid)
+          : apiPrefillValid || urlPrefillValid;
+
+      if (!combined || !hasSyncableBookingContent(combined)) {
+        return null;
+      }
+
+      const enriched: BookingPrefillParams = {
+        ...combined,
+        bookingId: combined.bookingId || criteria.bookingId,
+        bookingCode: combined.bookingCode || criteria.bookingCode,
+        confirmationNumber: combined.confirmationNumber || criteria.confirmationNumber,
+        quoteNumber: combined.quoteNumber || criteria.quotationNumber,
+        viewQuoteId: combined.viewQuoteId || criteria.quoteId,
+      };
+
+      const built = buildFallbackQuotationFromPrefill(enriched);
+      if (!built) return null;
+      if (hasPrimaryCriteria && scoreQuotationMatch(built, criteria) <= 0) {
+        return null;
+      }
+      return built;
+    };
+
     const resolveAll = async () => {
       setIsLoading(true);
       setResolvedQuotation(null);
       setResolvedFromPersistentSource(false);
 
       try {
-        // 1. Query Cloud Firestore & Express Server API (and offline localStorage only if remote misses)
-        const remote = hasPrimaryCriteria
-          ? await findQuotationAcrossAllSources(criteria)
-          : { quotation: null, record: null };
+        // 1. Query Cloud Firestore, Express Server API, and external apiUrl (with strict match check)
+        const remote =
+          hasPrimaryCriteria || effectiveApiUrl
+            ? await findQuotationAcrossAllSources(criteria, {
+                apiUrl: effectiveApiUrl,
+                prefillParams,
+              })
+            : { quotation: null, record: null, syncedPrefill: null };
 
         // 2. Also check live authenticated in-memory quotations with strict criteria
         const memMatch = hasPrimaryCriteria ? pickBestMatchingQuotation(quotations, criteria) : null;
@@ -156,11 +211,14 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
         }
 
         // 3. Fallback: attached quotation JSON/Base64 snapshot in URL ONLY if it strictly matches criteria
-        // (or if no primary lookup criteria were passed in the URL at all)
         const fromUrlSnapshot =
           attachedQuotation ||
           (typeof window !== 'undefined'
-            ? extractAttachedQuotationFromLocation(window.location.search, window.location.hash)
+            ? extractAttachedQuotationFromLocation(
+                window.location.search,
+                window.location.hash,
+                window.location.pathname
+              )
             : null);
 
         if (fromUrlSnapshot) {
@@ -170,6 +228,13 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
             setResolvedQuotation(normalizeResolved(fromUrlSnapshot));
             return;
           }
+        }
+
+        // 4. Fallback: render from booking-synced data (from apiUrl or URL parameters) ONLY for the matching booking
+        const syncedFallback = resolveSyncedBookingFallback(remote.syncedPrefill);
+        if (syncedFallback && !cancelled) {
+          setResolvedQuotation(normalizeResolved(syncedFallback));
+          return;
         }
 
         if (!cancelled) {
@@ -183,7 +248,8 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
             (!hasPrimaryCriteria || scoreQuotationMatch(attachedQuotation, criteria) > 0)
               ? normalizeResolved(attachedQuotation)
               : null;
-          setResolvedQuotation(safeAttached);
+          const safeSynced = safeAttached || resolveSyncedBookingFallback(null);
+          setResolvedQuotation(safeSynced ? normalizeResolved(safeSynced) : null);
         }
       } finally {
         if (!cancelled) {
@@ -207,6 +273,7 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
     quoteId,
     prefillParams,
     attachedQuotation,
+    apiUrl,
   ]);
 
   const shortDocumentUrl = resolvedQuotation
@@ -258,9 +325,22 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
   ]);
 
   const handleCopyDocumentLink = async () => {
-    if (!shortDocumentUrl) return;
+    const linkToCopy =
+      shortDocumentUrl || (typeof window !== 'undefined' ? window.location.href : '');
+    if (!linkToCopy) return;
     try {
-      await navigator.clipboard.writeText(shortDocumentUrl);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(linkToCopy);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = linkToCopy;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
     } catch {
@@ -440,8 +520,8 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
 
   return (
     <div className="min-h-screen bg-neutral-800 flex flex-col items-center print:bg-white print:m-0 print:p-0">
-      {/* Top Floating Bar */}
-      <div className="fixed top-0 left-0 right-0 z-50 bg-neutral-900/95 backdrop-blur-md text-white px-4 py-2.5 shadow-md flex flex-wrap items-center justify-between gap-3 no-print">
+      {/* Top Sticky Bar (mobile & LINE In-App Browser friendly without overlapping document) */}
+      <div className="sticky top-0 left-0 right-0 w-full z-50 bg-neutral-900/95 backdrop-blur-md text-white px-3 sm:px-4 py-2.5 shadow-md flex flex-wrap items-center justify-between gap-2.5 no-print">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
@@ -577,8 +657,8 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
       </div>
 
       {/* Document Pages */}
-      <div className="w-full max-w-4xl pt-36 sm:pt-20 pb-16 px-2 sm:px-4 flex flex-col items-center space-y-5 print:p-0 print:m-0 print:max-w-none print:space-y-0">
-        {shortDocumentUrl && (
+      <div className="w-full max-w-4xl pt-4 sm:pt-6 pb-16 px-2 sm:px-4 flex flex-col items-center space-y-5 print:p-0 print:m-0 print:max-w-none print:space-y-0">
+        {shortDocumentUrl && resolvedFromPersistentSource && (
           <div className="w-full max-w-[820px] bg-neutral-900/90 border border-neutral-700/80 text-neutral-100 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center gap-2.5 shadow-md no-print">
             <div className="flex items-start sm:items-center gap-2 min-w-0 flex-1">
               <Link2 className="w-4 h-4 text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
