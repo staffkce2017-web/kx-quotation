@@ -756,16 +756,16 @@ export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
                 : (formatThaiDateSmart(rawDate) || rawDate);
               const hasDate = Boolean(displayDate);
               const isFoodOrServiceItem =
+                isFoodOrCateringItem(item) ||
+                isFoodOrCateringItem(cleanDescription) ||
                 cleanDescription.includes('อาหาร') ||
                 cleanDescription.includes('เบรค') ||
                 cleanDescription.includes('เบรก') ||
                 cleanDescription.includes('เครื่องดื่ม') ||
                 cleanDescription.includes('ของว่าง') ||
-                cleanDescription.includes('Snack Box') ||
-                cleanDescription.includes('Meal Box') ||
+                /snack\s*box|meal\s*box|coffee\s*break/i.test(cleanDescription) ||
                 cleanDescription.includes('บุฟเฟ่ต์') ||
                 cleanDescription.includes('ค็อกเทล') ||
-                cleanDescription.includes('Coffee Break') ||
                 cleanDescription.includes('นำเข้าอาหาร');
               const hasTime = Boolean((item.usageTime || item.eventTime) && !isFoodOrServiceItem);
 

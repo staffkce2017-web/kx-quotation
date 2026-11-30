@@ -1,17 +1,20 @@
 import { Quotation, QuotationItem } from '../types';
-import { normalizeQuotationItemUnit } from './foodDeduplication';
+import { cleanItemDescription, normalizeQuotationItemUnit } from './foodDeduplication';
 
 function normalizeRememberedItem(item: RememberedItem): RememberedItem {
+  const cleanedDesc = cleanItemDescription(item.description || '') || item.description;
   const normalized = normalizeQuotationItemUnit({
     id: item.id,
-    description: item.description,
+    description: cleanedDesc,
     quantity: 1,
     unit: item.unit || 'รายการ',
     unitPrice: item.unitPrice,
     discountPercent: item.discountPercent || 0,
     amount: item.unitPrice,
   });
-  return normalized.unit !== item.unit ? { ...item, unit: normalized.unit } : item;
+  return normalized.unit !== item.unit || cleanedDesc !== item.description
+    ? { ...item, description: cleanedDesc, unit: normalized.unit }
+    : item;
 }
 
 export interface RememberedItem {
@@ -59,7 +62,7 @@ export function getRememberedItems(): RememberedItem[] {
 export function saveItemToPricingMemory(item: QuotationItem, customerName?: string): void {
   if (!item.description || !item.description.trim()) return;
   const normalizedItem = normalizeQuotationItemUnit(item);
-  const desc = normalizedItem.description.trim();
+  const desc = (cleanItemDescription(normalizedItem.description) || normalizedItem.description).trim();
   const price = Number(normalizedItem.unitPrice) || 0;
   const unit = (normalizedItem.unit || '').trim() || 'รายการ';
   const discount = Number(normalizedItem.discountPercent) || 0;
@@ -170,7 +173,7 @@ export function saveCustomerQuotationMemory(quotation: Quotation): void {
     const item = normalizeQuotationItemUnit(rawItem);
     saveItemToPricingMemory(item, customerName);
 
-    const desc = item.description.trim();
+    const desc = (cleanItemDescription(item.description) || item.description).trim();
     const existingItemIdx = custItems.findIndex((ci) => ci.description.toLowerCase() === desc.toLowerCase());
     if (existingItemIdx >= 0) {
       custItems[existingItemIdx] = {

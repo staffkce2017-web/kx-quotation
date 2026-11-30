@@ -509,8 +509,7 @@ function collapseAdjacentRepeatedTokens(text: string): string {
 
 function normalizeBreakKey(numStr: string, unitRaw: string): string {
   const u = canonicalizePhrase(unitRaw);
-  if (/^เบรค$|^เบรก$/.test(u)) return `${numStr} เบรค`;
-  if (/^breaks?$/i.test(u)) return `${numStr} break`;
+  if (/^เบรค$|^เบรก$|^(?:sets?\s+of\s+)?(?:sets?\s+)?breaks?$/i.test(u)) return `${numStr} เบรค`;
   if (/snack\s*box/i.test(u)) return `${numStr} snack box`;
   return `${numStr} ${u}`;
 }
@@ -519,7 +518,7 @@ function extractBreakKeyEntries(
   text: string
 ): Array<{ key: string; session?: string }> {
   const entries: Array<{ key: string; session?: string }> = [];
-  const regex = /(\d+)\s*(เบรค|เบรก|breaks?|snack\s*box)(?![ก-๙a-z0-9])/gi;
+  const regex = /(\d+)\s*(เบรค|เบรก|(?:sets?\s+of\s+|sets?\s+)?breaks?|snack\s*box)(?![ก-๙a-z0-9])/gi;
   let match: RegExpExecArray | null;
   while ((match = regex.exec(text)) !== null) {
     const key = normalizeBreakKey(match[1], match[2]);
@@ -536,7 +535,7 @@ function stripDuplicateBreakCounts(
   externalBreakKeys: Set<string>
 ): string {
   if (!text) return '';
-  const regex = /(\d+)\s*(เบรค|เบรก|breaks?|snack\s*box)(?![ก-๙a-z0-9])/gi;
+  const regex = /(\d+)\s*(เบรค|เบรก|(?:sets?\s+of\s+|sets?\s+)?breaks?|snack\s*box)(?![ก-๙a-z0-9])/gi;
   const seenLocal = new Set<string>();
   const removals: Array<{ start: number; end: number }> = [];
 
@@ -707,6 +706,73 @@ function parseTopLevelSpans(input: string): TopLevelSpan[] {
   return spans;
 }
 
+const FOOD_BADGE_EMOJI_REGEX = /[\u{1F370}-\u{1F37F}\u{1F950}-\u{1F96F}\u{1F4E6}\u{2615}\u{1FAD6}]/u;
+
+export function isRedundantCalculationOrBadgeClause(rawText: string): boolean {
+  const s = (rawText || '').replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
+  if (!s) return false;
+
+  // Contains food/catering summary emoji badges (e.g. 🍱, ☕, 🍽️, 📦)
+  if (FOOD_BADGE_EMOJI_REGEX.test(s)) {
+    return true;
+  }
+
+  // Starts with numeric unit price/currency (e.g. "270 บ. × 30 ท่าน", "270 THB", "ราคา 270 บาท/ท่าน")
+  if (/^\s*(?:ราคา\s*)?[\d,.]+\s*(?:บ\.?|บาท|thb|baht)(?![ก-๙a-z])/i.test(s)) {
+    return true;
+  }
+
+  // Contains explicit THB / Baht total equation (e.g. "THB = 8,100 THB", "บาท = 8,100", "= 8,100 THB")
+  if (
+    /(?:thb|บาท|บ\.?|baht)\s*=/i.test(s) ||
+    /=\s*[\d,.]+\s*(?:บ\.?|บาท|thb|baht)\b/i.test(s) ||
+    (/[×x*]/.test(s) && /=\s*[\d,.]+/.test(s))
+  ) {
+    return true;
+  }
+
+  // Contains price × qty or qty × price multiplication formulas
+  if (
+    /[\d,.]+\s*(?:บ\.?|บาท|thb|baht)[^×x*]*[×x*]\s*[\d,.]+/i.test(s) ||
+    /[\d,.]+\s*(?:ท่าน|คน|กล่อง|ชุด|เบรค|เบรก|pax|sets?|breaks?)\s*[×x*]\s*[\d,.]+\s*(?:บ\.?|บาท|thb|baht)/i.test(s) ||
+    /[\d,.]+\s*[×x*]\s*[\d,.]+\s*(?:ท่าน|คน|กล่อง|ชุด|pax|บ\.?|บาท|thb|baht)/i.test(s)
+  ) {
+    return true;
+  }
+
+  // Starts with summary total label + currency
+  if (/^\s*(?:รวม|ยอดรวม|รวมทั้งสิ้น|สุทธิ)\s*[:=]?\s*[\d,.]+\s*(?:บ\.?|บาท|thb|baht)/i.test(s)) {
+    return true;
+  }
+
+  return false;
+}
+
+function isRedundantFoodStyleClause(clause: string, externalContext: string): boolean {
+  if (!clause || !externalContext) return false;
+  const c = canonicalizePhrase(clause);
+  const ext = canonicalizePhrase(externalContext);
+  if (!c || !ext) return false;
+
+  // e.g. "(อาหารกล่อง)" when main text already says "อาหารกลางวัน box" / "meal box" / "ข้าวกล่อง"
+  if (
+    /^(?:อาหารกล่อง|ข้าวกล่อง)$/.test(c) &&
+    /(?:อาหารกล่อง|ข้าวกล่อง|meal\s*box|lunch\s*box|boxed\s*lunch|อาหารกลางวัน\s*box|\bbox\b)/i.test(ext)
+  ) {
+    return true;
+  }
+
+  // e.g. "(อาหารว่าง)" when main text already says "set break" / "coffee break" / "อาหารว่าง"
+  if (
+    /^(?:อาหารว่าง|คอฟฟี่เบรค)$/.test(c) &&
+    /(?:อาหารว่าง|คอฟฟี่เบรค|coffee\s*break|set\s*break)/i.test(ext)
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
 function cleanParentheticalContent(
   rawInner: string,
   externalContext: string,
@@ -718,6 +784,11 @@ function cleanParentheticalContent(
     .replace(/）/g, ')')
     .trim();
   if (!normalizedInner) return '';
+
+  // Drop entire parenthetical immediately if it's a calculation breakdown or emoji summary badge
+  if (isRedundantCalculationOrBadgeClause(normalizedInner)) {
+    return '';
+  }
 
   // 1. Recursively clean any nested parentheses inside `rawInner`
   let work = normalizedInner;
@@ -769,6 +840,10 @@ function cleanParentheticalContent(
     clause = cleanupDanglingPunctuation(clause);
     if (!clause) continue;
 
+    if (isRedundantCalculationOrBadgeClause(clause)) {
+      continue;
+    }
+
     // Deduplicate `/` subparts within a clause (keeping bilingual pairs like `บุฟเฟ่ต์ / Buffet`)
     clause = deduplicateTopLevelDelimiters(clause, '', /\s*\/\s*/g, ' / ', false);
     // Deduplicate `+` subparts within a clause (e.g. `เช้า + เช้า` -> `เช้า`, keeping `เช้า + บ่าย`)
@@ -776,8 +851,16 @@ function cleanParentheticalContent(
     clause = cleanupDanglingPunctuation(clause);
     if (!clause) continue;
 
+    if (isRedundantCalculationOrBadgeClause(clause)) {
+      continue;
+    }
+
     // Check against external context (text outside or in earlier parentheses)
-    if (externalContext && containsCanonicalPhrase(externalContext, clause)) {
+    if (
+      externalContext &&
+      (containsCanonicalPhrase(externalContext, clause) ||
+        isRedundantFoodStyleClause(clause, externalContext))
+    ) {
       continue;
     }
 
@@ -817,11 +900,44 @@ function cleanParentheticalContent(
   joined = collapseAdjacentRepeatedTokens(joined);
   joined = cleanupDanglingPunctuation(joined);
 
-  if (externalContext && joined && containsCanonicalPhrase(externalContext, joined)) {
+  if (
+    externalContext &&
+    joined &&
+    (containsCanonicalPhrase(externalContext, joined) ||
+      isRedundantFoodStyleClause(joined, externalContext))
+  ) {
     return '';
   }
 
   return joined;
+}
+
+function stripTrailingCalculationSegmentsOutsideParens(text: string): string {
+  if (!text) return '';
+  const { parts, seps } = splitTopLevelByRegex(text, /\s*[·•|;]\s*/g);
+  if (parts.length > 1) {
+    const kept: string[] = [];
+    const keptSeps: string[] = [];
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i].trim();
+      if (!p) continue;
+      if (isRedundantCalculationOrBadgeClause(p)) continue;
+      if (kept.length > 0) keptSeps.push(seps[i - 1] || ' • ');
+      kept.push(p);
+    }
+    if (kept.length > 0) {
+      let rebuilt = kept[0];
+      for (let i = 1; i < kept.length; i++) {
+        rebuilt += `${keptSeps[i - 1]}${kept[i]}`;
+      }
+      return rebuilt;
+    }
+    return '';
+  }
+  return text.replace(
+    /\s*[-–—]\s*(?:🍱.*|[\d,.]+\s*(?:บ\.?|บาท|thb|baht)[^]*[×x*=].*)$/iu,
+    ''
+  );
 }
 
 function cleanSingleLineDescription(rawLine: string, priorLinesContext: string): string {
@@ -851,7 +967,8 @@ function cleanSingleLineDescription(rawLine: string, priorLinesContext: string):
         sp.value.length - trailingSep.length
       );
 
-      let t = collapseAdjacentRepeatedTokens(coreRaw);
+      let t = stripTrailingCalculationSegmentsOutsideParens(coreRaw);
+      t = collapseAdjacentRepeatedTokens(t);
       t = stripDuplicateBreakCounts(t, outerBreakKeys);
       t = deduplicateTopLevelDelimiters(t, '', /\s*[·•|;]\s*/g, ' • ', false);
       for (const b of extractBreakKeyEntries(t)) {
@@ -962,6 +1079,8 @@ export function buildUpstreamFoodDescription(
   const pushSegmentIfNew = (seg?: string) => {
     const clean = cleanItemDescription((seg || '').trim());
     if (!clean) return;
+    if (isRedundantCalculationOrBadgeClause(clean)) return;
+    if (isRedundantFoodStyleClause(clean, base)) return;
     if (containsCanonicalPhrase(base, clean)) return;
     if (
       detailSegments.some(
@@ -979,15 +1098,17 @@ export function buildUpstreamFoodDescription(
   };
 
   pushSegmentIfNew(subOption);
-  pushSegmentIfNew(breakLabel);
+  if (breakLabel) {
+    const baseBreakKeys = new Set(extractBreakKeyEntries(base).map((b) => b.key));
+    const candidateKeys = extractBreakKeyEntries(breakLabel).map((b) => b.key);
+    const isBreakAlreadyInBase = candidateKeys.some((k) => baseBreakKeys.has(k));
+    if (!isBreakAlreadyInBase) {
+      pushSegmentIfNew(breakLabel);
+    }
+  }
 
   if (meta.details) {
     for (const part of meta.details.split(/\s*[·•]\s*/)) {
-      pushSegmentIfNew(part);
-    }
-  }
-  if (meta.formulaNote) {
-    for (const part of meta.formulaNote.split(/\s*[·•]\s*/)) {
       pushSegmentIfNew(part);
     }
   }
@@ -1075,7 +1196,7 @@ function extractFoodFacets(desc: string): FoodFacets {
   if (/ค็อกเทล|cocktail/.test(d)) styles.add('cocktail');
   if (/นำเข้า|corkage|bring[\s_-]*own/.test(d)) styles.add('bring_own');
 
-  const breakMatch = d.match(/(\d+)\s*(?:เบรค|เบรก|breaks?|snack\s*box)/i);
+  const breakMatch = d.match(/(\d+)\s*(?:เบรค|เบรก|(?:sets?\s+of\s+|sets?\s+)?breaks?|snack\s*box)/i);
   const breakCount = breakMatch ? breakMatch[1] : undefined;
 
   return { sessions, styles, breakCount };

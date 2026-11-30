@@ -1,4 +1,5 @@
 import { Quotation, QuotationItem, AnnexConfig } from '../types';
+import { cleanItemDescription } from './foodDeduplication';
 
 // ============================================================================
 // Dictionary and Heuristic Translators for Instant Offline Conversion
@@ -226,7 +227,7 @@ export async function translateQuotationToEnglish(quotation: Quotation): Promise
   // 2. Prepare Dictionary-Based Translation First (Guaranteed Fast & Complete)
   const dictItems: QuotationItem[] = quotation.items.map((item) => ({
     ...item,
-    description: translatePhrase(item.description),
+    description: cleanItemDescription(translatePhrase(cleanItemDescription(item.description))),
     unit: translateUnit(item.unit),
     jobTitle: item.jobTitle ? translatePhrase(item.jobTitle) : item.jobTitle,
     roomName: item.roomName ? translatePhrase(item.roomName) : item.roomName,
@@ -319,7 +320,7 @@ export async function translateQuotationToEnglish(quotation: Quotation): Promise
       contactPerson: quotation.customer.contactPerson,
       specialRemarks: quotation.specialRemarks || '',
       customPaymentTermsText: quotation.customPaymentTermsText || '',
-      itemDescriptions: quotation.items.map((it) => it.description),
+      itemDescriptions: quotation.items.map((it) => cleanItemDescription(it.description)),
       itemUnits: quotation.items.map((it) => it.unit),
     };
 
@@ -336,7 +337,7 @@ export async function translateQuotationToEnglish(quotation: Quotation): Promise
       if (Array.isArray(aiResult.itemDescriptions) && aiResult.itemDescriptions.length === finalItems.length) {
         finalItems = finalItems.map((item, idx) => ({
           ...item,
-          description: aiResult.itemDescriptions[idx] || item.description,
+          description: cleanItemDescription(aiResult.itemDescriptions[idx] || item.description),
           unit: Array.isArray(aiResult.itemUnits) && aiResult.itemUnits[idx] ? aiResult.itemUnits[idx] : item.unit,
         }));
       }
