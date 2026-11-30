@@ -67,6 +67,7 @@ export interface BookingIncomingLineItem {
 
 export interface BookingPrefillParams {
   bookingId?: string;
+  bookingCode?: string;
   confirmationNumber?: string;
   quoteNumber?: string;
   customerName?: string;
@@ -483,7 +484,10 @@ export function extractAttachedQuotationFromLocation(
         const normalized: Quotation = sanitizeQuotationFoodItems({
           ...(c as Quotation),
           id: String((c as any).id || `url-${Date.now()}`),
-          quoteNumber: qNum || String((c as any).confirmationNumber || (c as any).bookingId || 'DRAFT'),
+          quoteNumber: qNum || String((c as any).confirmationNumber || (c as any).bookingCode || (c as any).bookingId || 'DRAFT'),
+          bookingId: (c as any).bookingId ? String((c as any).bookingId).trim() : undefined,
+          bookingCode: (c as any).bookingCode ? String((c as any).bookingCode).trim() : undefined,
+          confirmationNumber: (c as any).confirmationNumber ? String((c as any).confirmationNumber).trim() : undefined,
           issueDate: (c as any).issueDate || new Date().toISOString().split('T')[0],
           jobTitle: (c as any).jobTitle || '',
           customer: {
@@ -680,6 +684,10 @@ export function parseBookingParamsFromSearch(search: string, hash?: string): Boo
 
   const directParams: BookingPrefillParams = {
     bookingId: getFirst(['bookingId', 'booking_id'], 128),
+    bookingCode: getFirst(
+      ['bookingCode', 'booking_code', 'bookingRef', 'booking_ref', 'refCode', 'ref_code'],
+      128
+    ),
     confirmationNumber: getFirst(
       ['confirmationNumber', 'confirmation_number', 'confirmNo', 'bookingNo', 'bookingNumber'],
       128
@@ -1134,6 +1142,7 @@ export function hasBookingPricingOrItems(params: BookingPrefillParams): boolean 
 export function hasBookingPrefillParams(params: BookingPrefillParams): boolean {
   return Boolean(
     params.bookingId ||
+      params.bookingCode ||
       params.confirmationNumber ||
       params.quoteNumber ||
       params.customerCode ||
@@ -1527,6 +1536,11 @@ export function parseBookingPrefillFromObject(rawInput: unknown): BookingPrefill
 
   const parsed: BookingPrefillParams = {
     bookingId: pickFromSources(candidateObjects, ['bookingId', 'booking_id'], 128),
+    bookingCode: pickFromSources(
+      candidateObjects,
+      ['bookingCode', 'booking_code', 'bookingRef', 'booking_ref', 'refCode', 'ref_code'],
+      128
+    ),
     confirmationNumber: pickFromSources(
       candidateObjects,
       ['confirmationNumber', 'confirmation_number', 'confirmNo', 'bookingNo', 'bookingNumber'],
@@ -1928,6 +1942,7 @@ export function mergeBookingPrefillParams(
   if (!secondary) return primary;
   return {
     bookingId: primary.bookingId || secondary.bookingId,
+    bookingCode: primary.bookingCode || secondary.bookingCode,
     confirmationNumber: primary.confirmationNumber || secondary.confirmationNumber,
     quoteNumber: primary.quoteNumber || secondary.quoteNumber,
     customerCode: primary.customerCode || secondary.customerCode,
@@ -2026,6 +2041,7 @@ export function loadPendingBookingPrefillFromLocalStorage(
 ): BookingPrefillParams | null {
   if (typeof window === 'undefined' || !window.localStorage) return null;
   const cleanKey = (bookingIdOrConfirm || '').trim();
+  const cleanKeyLower = cleanKey.toLowerCase();
   const keysToTry = [
     ...(cleanKey
       ? [
@@ -2053,14 +2069,19 @@ export function loadPendingBookingPrefillFromLocalStorage(
       const parsed = parseBookingPrefillFromObject(rawObj);
       if (!parsed) continue;
 
-      // Avoid merging a generic handoff from a different bookingId
-      if (
-        cleanKey &&
-        parsed.bookingId &&
-        parsed.bookingId !== cleanKey &&
-        parsed.confirmationNumber !== cleanKey
-      ) {
-        continue;
+      // Strictly avoid merging a generic/latest handoff from a different or unspecified booking
+      if (cleanKey) {
+        const parsedTokens = [
+          parsed.bookingId,
+          parsed.bookingCode,
+          parsed.confirmationNumber,
+          parsed.quoteNumber,
+        ]
+          .map((t) => (t || '').trim().toLowerCase())
+          .filter(Boolean);
+        if (!parsedTokens.includes(cleanKeyLower)) {
+          continue;
+        }
       }
 
       combined = combined ? mergeBookingPrefillParams(combined, parsed) : parsed;
@@ -2259,6 +2280,7 @@ export function mergeBookingRecordIntoPrefill(
   return {
     ...params,
     bookingId: params.bookingId || q?.bookingId || record?.bookingId,
+    bookingCode: params.bookingCode || q?.bookingCode || record?.bookingCode,
     confirmationNumber:
       params.confirmationNumber || q?.confirmationNumber || record?.confirmationNumber,
     quoteNumber:
@@ -3210,6 +3232,7 @@ export function buildBookingPrefillQuotation(
     status: 'DRAFT',
     statusLogs: [],
     bookingId: params.bookingId,
+    bookingCode: params.bookingCode,
     confirmationNumber: params.confirmationNumber,
     attendees: params.attendees,
     bookingNotes: params.notes,
@@ -3278,7 +3301,7 @@ const BLOATED_URL_PARAM_KEYS = new Set([
   'description',
 ]);
 
-function isRealQuotationNumberToken(val?: string): boolean {
+export function isRealQuotationNumberToken(val?: string): boolean {
   const clean = (val || '').trim();
   if (!clean) return false;
   const lower = clean.toLowerCase();
@@ -3289,6 +3312,7 @@ export interface CompactQuotationUrlTarget {
   id?: string;
   quotationId?: string;
   bookingId?: string;
+  bookingCode?: string;
   confirmationNumber?: string;
   quoteNumber?: string;
   quotationNumber?: string;
@@ -3314,24 +3338,22 @@ function getNormalizedOriginBase(origin?: string, rawUrl?: string): string {
 }
 
 /**
- * Build only the minimal query string (?mode=view&bookingId=... / confirmationNumber=... / quotationNumber=... or ?viewQuote=...).
+ * Build only the minimal query string (?mode=view&bookingId=... / bookingCode=... / confirmationNumber=... / quotationNumber=... or ?viewQuote=...).
  */
 export function buildCompactQuotationSearch(target: CompactQuotationUrlTarget): string {
   const sp = new URLSearchParams();
   const bookingId = target.bookingId?.trim();
+  const bookingCode = target.bookingCode?.trim();
   const confirmationNumber = target.confirmationNumber?.trim();
   const quoteNum = (target.quoteNumber || target.quotationNumber || '').trim();
   const qId = (target.id || target.quotationId || '').trim();
 
-  if (bookingId) {
+  if (bookingId || bookingCode || confirmationNumber || isRealQuotationNumberToken(quoteNum)) {
     sp.set('mode', 'view');
-    sp.set('bookingId', bookingId);
-  } else if (confirmationNumber) {
-    sp.set('mode', 'view');
-    sp.set('confirmationNumber', confirmationNumber);
-  } else if (isRealQuotationNumberToken(quoteNum)) {
-    sp.set('mode', 'view');
-    sp.set('quotationNumber', quoteNum);
+    if (bookingId) sp.set('bookingId', bookingId);
+    if (bookingCode) sp.set('bookingCode', bookingCode);
+    if (confirmationNumber) sp.set('confirmationNumber', confirmationNumber);
+    if (isRealQuotationNumberToken(quoteNum)) sp.set('quotationNumber', quoteNum);
   } else if (qId) {
     sp.set('viewQuote', qId);
   } else {
@@ -3355,6 +3377,7 @@ export function sanitizeShortQuotationUrl(
   origin?: string
 ): string {
   let parsedBookingId = fallbackTarget?.bookingId?.trim();
+  let parsedBookingCode = fallbackTarget?.bookingCode?.trim();
   let parsedConfirmNo = fallbackTarget?.confirmationNumber?.trim();
   let parsedQuoteNum = (fallbackTarget?.quoteNumber || fallbackTarget?.quotationNumber || '').trim();
   let parsedId = (fallbackTarget?.id || fallbackTarget?.quotationId || '').trim();
@@ -3367,6 +3390,14 @@ export function sanitizeShortQuotationUrl(
         : new URL(rawUrl.trim(), typeof window !== 'undefined' ? window.location.origin : 'https://localhost');
       if (!parsedBookingId) {
         parsedBookingId = (candidate.searchParams.get('bookingId') || candidate.searchParams.get('booking_id') || '').trim() || undefined;
+      }
+      if (!parsedBookingCode) {
+        parsedBookingCode = (
+          candidate.searchParams.get('bookingCode') ||
+          candidate.searchParams.get('booking_code') ||
+          candidate.searchParams.get('bookingRef') ||
+          ''
+        ).trim() || undefined;
       }
       if (!parsedConfirmNo) {
         parsedConfirmNo = (
@@ -3409,6 +3440,7 @@ export function sanitizeShortQuotationUrl(
   const compactSearch = buildCompactQuotationSearch({
     id: parsedId,
     bookingId: parsedBookingId,
+    bookingCode: parsedBookingCode,
     confirmationNumber: parsedConfirmNo,
     quoteNumber: parsedQuoteNum,
     formatPdf: parsedFormatPdf,
@@ -3427,16 +3459,18 @@ export function buildQuotationLinks(
   quoteNumber?: string,
   issueDate?: string,
   origin?: string,
-  options?: { confirmationNumber?: string }
+  options?: { confirmationNumber?: string; bookingCode?: string }
 ) {
   const normalizedBase = getNormalizedOriginBase(origin);
   const cleanBookingKey = bookingIdOrConfirm?.trim() || undefined;
+  const cleanBookingCode = options?.bookingCode?.trim() || undefined;
   const cleanConfirmNo = options?.confirmationNumber?.trim() || undefined;
   const cleanQuoteNum = quoteNumber?.trim() || undefined;
 
   const compactViewSearch = buildCompactQuotationSearch({
     id: quotationId,
     bookingId: cleanBookingKey,
+    bookingCode: cleanBookingCode,
     confirmationNumber: cleanConfirmNo,
     quoteNumber: cleanQuoteNum,
   });
@@ -3450,16 +3484,17 @@ export function buildQuotationLinks(
   const pdfSearch = buildCompactQuotationSearch({
     id: quotationId,
     bookingId: cleanBookingKey,
+    bookingCode: cleanBookingCode,
     confirmationNumber: cleanConfirmNo,
     quoteNumber: cleanQuoteNum,
     formatPdf: true,
   });
   const pdfUrl =
-    cleanBookingKey || cleanConfirmNo || isRealQuotationNumberToken(cleanQuoteNum)
+    cleanBookingKey || cleanBookingCode || cleanConfirmNo || isRealQuotationNumberToken(cleanQuoteNum)
       ? `${normalizedBase}/${pdfSearch}`
       : `${normalizedBase}/?print=${encodeURIComponent(quotationId)}&page=both&download=pdf`;
   const printUrl = `${normalizedBase}/?print=${encodeURIComponent(quotationId)}&page=both`;
-  const lookupApiKey = cleanBookingKey || cleanConfirmNo;
+  const lookupApiKey = cleanBookingKey || cleanBookingCode || cleanConfirmNo;
   const apiUrl = lookupApiKey
     ? `${normalizedBase}/api/booking-quotations/${encodeURIComponent(lookupApiKey)}`
     : `${normalizedBase}/api/quotations/${encodeURIComponent(quotationId)}`;
@@ -3549,7 +3584,7 @@ export function saveBookingQuotationToLocalStorage(record: BookingQuotationRecor
 
   const keysToIndex = Array.from(
     new Set(
-      [compactRecord.bookingId, compactRecord.confirmationNumber]
+      [compactRecord.bookingId, compactRecord.bookingCode, compactRecord.confirmationNumber]
         .filter((v): v is string => Boolean(v && v.trim()))
         .map((v) => v.trim())
     )
@@ -3624,12 +3659,13 @@ export function loadBookingQuotationFromLocalStorage(
 export function deleteBookingQuotationFromLocalStorage(
   quotationId: string,
   bookingId?: string,
-  confirmationNumber?: string
+  confirmationNumber?: string,
+  bookingCode?: string
 ): void {
   if (typeof window === 'undefined' || !window.localStorage) return;
 
   const keys = Array.from(
-    new Set([bookingId, confirmationNumber].filter((v): v is string => Boolean(v && v.trim())))
+    new Set([bookingId, bookingCode, confirmationNumber].filter((v): v is string => Boolean(v && v.trim())))
   );
 
   for (const k of keys) {
@@ -3685,6 +3721,7 @@ export function notifyBookingQuotationSaved(record: BookingQuotationRecord): voi
     event: 'QUOTATION_SAVED',
     source: 'kx-quotation-app',
     bookingId: compactRecord.bookingId,
+    bookingCode: compactRecord.bookingCode,
     confirmationNumber: compactRecord.confirmationNumber,
     quotationId: compactRecord.quotationId,
     quotationNumber: compactRecord.quotationNumber,
@@ -3797,6 +3834,9 @@ export function appendQuotationInfoToCallbackUrl(
     if (quotation.bookingId) {
       url.searchParams.set('bookingId', quotation.bookingId);
     }
+    if (quotation.bookingCode) {
+      url.searchParams.set('bookingCode', quotation.bookingCode);
+    }
     if (quotation.confirmationNumber) {
       url.searchParams.set('confirmationNumber', quotation.confirmationNumber);
     }
@@ -3819,6 +3859,7 @@ export function appendQuotationInfoToCallbackUrl(
 export interface QuotationLookupCriteria {
   quoteId?: string;
   bookingId?: string;
+  bookingCode?: string;
   confirmationNumber?: string;
   quotationNumber?: string;
   customerCode?: string;
@@ -3836,46 +3877,131 @@ export function normalizeQuoteNumberToken(val?: string): string {
     .replace(/-/g, '/');
 }
 
+/**
+ * Strictly score how well a Quotation matches the requested lookup criteria.
+ * - Requires at least one primary booking/quotation identifier (`quoteId`, `bookingId`, `bookingCode`, `confirmationNumber`, or real `quotationNumber`).
+ * - Never matches solely by `customerCode`.
+ * - Rejects immediately (returns 0) if any specified identifier conflicts with the candidate's stored identifier.
+ */
 export function scoreQuotationMatch(
   q: Partial<Quotation> | null | undefined,
   criteria: QuotationLookupCriteria
 ): number {
   if (!q) return 0;
-  let score = 0;
 
   const targetQuoteId = normalizeLookupToken(criteria.quoteId);
   const targetBookingId = normalizeLookupToken(criteria.bookingId);
+  const targetBookingCode = normalizeLookupToken(criteria.bookingCode);
   const targetConfirm = normalizeLookupToken(criteria.confirmationNumber);
-  const targetQuoteNum = normalizeQuoteNumberToken(criteria.quotationNumber);
+  const rawTargetQuoteNum = (criteria.quotationNumber || '').trim();
+  const targetQuoteNum = isRealQuotationNumberToken(rawTargetQuoteNum)
+    ? normalizeQuoteNumberToken(rawTargetQuoteNum)
+    : '';
   const targetCustomerCode = normalizeLookupToken(criteria.customerCode);
 
+  const hasPrimaryCriteria = Boolean(
+    targetQuoteId || targetBookingId || targetBookingCode || targetConfirm || targetQuoteNum
+  );
+  if (!hasPrimaryCriteria) return 0;
+
   const qId = normalizeLookupToken(q.id);
-  const qNum = normalizeQuoteNumberToken(q.quoteNumber);
+  const rawQNum = (q.quoteNumber || '').trim();
+  const qNum = isRealQuotationNumberToken(rawQNum) ? normalizeQuoteNumberToken(rawQNum) : '';
   const qBookingId = normalizeLookupToken(q.bookingId);
+  const qBookingCode = normalizeLookupToken(q.bookingCode);
   const qConfirm = normalizeLookupToken(q.confirmationNumber);
   const qCustomerCode = normalizeLookupToken(q.customer?.customerCode);
 
-  if (targetQuoteId && (qId === targetQuoteId || qNum === normalizeQuoteNumberToken(criteria.quoteId))) {
-    score += 100;
-  }
-  if (targetQuoteNum && qNum && qNum === targetQuoteNum) {
-    score += 95;
-  }
-  if (targetBookingId && qBookingId && qBookingId === targetBookingId) {
-    score += 90;
-  } else if (targetBookingId && qConfirm && qConfirm === targetBookingId) {
-    score += 80;
-  }
-  if (targetConfirm && qConfirm && qConfirm === targetConfirm) {
-    score += 85;
-  } else if (targetConfirm && qBookingId && qBookingId === targetConfirm) {
-    score += 75;
-  }
-  if (targetCustomerCode && qCustomerCode && qCustomerCode === targetCustomerCode) {
-    score += 40;
+  // 1. Strict Conflict Rejection across every specified primary identifier
+  if (targetQuoteId) {
+    const matchesIdOrNum =
+      (qId && qId === targetQuoteId) ||
+      (qNum && qNum === normalizeQuoteNumberToken(criteria.quoteId));
+    if (qId && !matchesIdOrNum) return 0;
   }
 
-  return score;
+  if (targetQuoteNum) {
+    if (!qNum || qNum !== targetQuoteNum) return 0;
+  }
+
+  if (targetBookingId) {
+    if (qBookingId && qBookingId !== targetBookingId) return 0;
+  }
+
+  if (targetBookingCode) {
+    if (qBookingCode && qBookingCode !== targetBookingCode) return 0;
+    if (
+      !qBookingCode &&
+      qConfirm &&
+      qConfirm !== targetBookingCode &&
+      (!targetConfirm || qConfirm !== targetConfirm)
+    ) {
+      return 0;
+    }
+  }
+
+  if (targetConfirm) {
+    if (qConfirm && qConfirm !== targetConfirm) return 0;
+    if (
+      !qConfirm &&
+      qBookingCode &&
+      qBookingCode !== targetConfirm &&
+      (!targetBookingCode || qBookingCode !== targetBookingCode)
+    ) {
+      return 0;
+    }
+  }
+
+  // 2. Positive score ONLY from matching primary identifiers
+  let primaryScore = 0;
+
+  if (
+    targetQuoteId &&
+    ((qId && qId === targetQuoteId) ||
+      (qNum && qNum === normalizeQuoteNumberToken(criteria.quoteId)))
+  ) {
+    primaryScore += 100;
+  }
+  if (targetQuoteNum && qNum && qNum === targetQuoteNum) {
+    primaryScore += 95;
+  }
+  if (targetBookingId) {
+    if (qBookingId && qBookingId === targetBookingId) {
+      primaryScore += 90;
+    } else if (
+      !qBookingId &&
+      ((qBookingCode && qBookingCode === targetBookingId) ||
+        (qConfirm && qConfirm === targetBookingId))
+    ) {
+      primaryScore += 65;
+    }
+  }
+  if (targetBookingCode) {
+    if (qBookingCode && qBookingCode === targetBookingCode) {
+      primaryScore += 88;
+    } else if (!qBookingCode && qConfirm && qConfirm === targetBookingCode) {
+      primaryScore += 78;
+    } else if (!qBookingCode && qBookingId && qBookingId === targetBookingCode) {
+      primaryScore += 72;
+    }
+  }
+  if (targetConfirm) {
+    if (qConfirm && qConfirm === targetConfirm) {
+      primaryScore += 85;
+    } else if (!qConfirm && qBookingCode && qBookingCode === targetConfirm) {
+      primaryScore += 76;
+    } else if (!qConfirm && qBookingId && qBookingId === targetConfirm) {
+      primaryScore += 70;
+    }
+  }
+
+  if (primaryScore <= 0) return 0;
+
+  if (targetCustomerCode && qCustomerCode && qCustomerCode === targetCustomerCode) {
+    primaryScore += 5;
+  }
+
+  return primaryScore;
 }
 
 export function pickBestMatchingQuotation(
@@ -3905,22 +4031,25 @@ export function pickBestMatchingQuotation(
 
 export function buildQuotationFromBookingRecord(
   record: BookingQuotationRecord,
-  fallbackParams?: BookingPrefillParams
+  _fallbackParams?: BookingPrefillParams
 ): Quotation | null {
   if (!record) return null;
   if (record.quotationData && Array.isArray(record.quotationData.items) && record.quotationData.items.length > 0) {
     const resolvedBookingId = record.quotationData.bookingId || record.bookingId;
+    const resolvedBookingCode = record.quotationData.bookingCode || record.bookingCode;
     const resolvedConfirmNo = record.quotationData.confirmationNumber || record.confirmationNumber;
     const resolvedQuoteNo = record.quotationData.quoteNumber || record.quoteNumber || record.quotationNumber || '';
     const shortUrl = sanitizeShortQuotationUrl(record.quotationData.documentUrl || record.documentUrl, {
       id: record.quotationData.id || record.quotationId,
       bookingId: resolvedBookingId,
+      bookingCode: resolvedBookingCode,
       confirmationNumber: resolvedConfirmNo,
       quoteNumber: resolvedQuoteNo,
     });
     return sanitizeQuotationFoodItems({
       ...record.quotationData,
       bookingId: resolvedBookingId,
+      bookingCode: resolvedBookingCode,
       confirmationNumber: resolvedConfirmNo,
       quoteNumber: resolvedQuoteNo,
       documentUrl: shortUrl,
@@ -3930,53 +4059,78 @@ export function buildQuotationFromBookingRecord(
     });
   }
 
-  const mergedParams = mergeBookingRecordIntoPrefill(fallbackParams || {}, record, record.quotationData || null);
-  const built = buildBookingPrefillQuotation(mergedParams);
   const nowIso = new Date().toISOString();
-  const quoteNumber =
-    (record.quotationNumber || record.quoteNumber || built.quoteNumber || record.confirmationNumber || record.bookingId || '').trim() ||
-    'ใบเสนอราคา';
+  const issueDate = record.issueDate || nowIso.split('T')[0];
+  const eventDate = record.eventDate || issueDate;
+  const eventTime = record.eventTime || '';
+  const quoteNumber = (record.quotationNumber || record.quoteNumber || '').trim();
+  if (!quoteNumber) return null;
+
   const resolvedId = record.quotationId || `rec-${record.bookingId || Date.now()}`;
-  const resolvedBookingId = record.bookingId || built.bookingId;
-  const resolvedConfirmNo = record.confirmationNumber || built.confirmationNumber;
+  const resolvedBookingId = record.bookingId;
+  const resolvedBookingCode = record.bookingCode;
+  const resolvedConfirmNo = record.confirmationNumber;
   const shortLinks = buildQuotationLinks(
     resolvedId,
     resolvedBookingId,
     quoteNumber,
-    record.issueDate || built.issueDate || nowIso.split('T')[0],
+    issueDate,
     undefined,
-    { confirmationNumber: resolvedConfirmNo }
+    { confirmationNumber: resolvedConfirmNo, bookingCode: resolvedBookingCode }
   );
+
+  const summaryItems = Array.isArray(record.summary?.items) ? record.summary.items : [];
+  const reconstructedItems: QuotationItem[] = summaryItems.map((it, idx) =>
+    normalizeQuotationItemUnit({
+      id: it.id || `${resolvedId}-item-${idx}`,
+      description: it.description || 'รายการบริการ',
+      quantity: Number(it.quantity) || 1,
+      unit: it.unit || 'รายการ',
+      unitPrice: Number(it.unitPrice) || 0,
+      discountPercent: Number(it.discountPercent) || 0,
+      amount: Number(it.amount) || 0,
+      usageDate: it.usageDate || it.eventDate || eventDate,
+      eventDate: it.eventDate || it.usageDate || eventDate,
+      usageTime: it.usageTime ?? it.eventTime ?? eventTime,
+      eventTime: it.eventTime ?? it.usageTime ?? eventTime,
+      roomName: it.roomName || record.roomName,
+      roomId: it.roomId || record.roomCode,
+      jobTitle: it.jobTitle || record.jobTitle,
+    })
+  );
+  if (reconstructedItems.length === 0) return null;
+
+  const computedTotal = computeItemsTotalAmountForRecord(reconstructedItems);
+  const { paymentDueDate: defaultPayDue, cancellationNoticeDate: defaultCancelNotice } =
+    computeBookingTermDates(eventDate, 'PRIVATE_7_DAYS');
 
   return sanitizeQuotationFoodItems({
     id: resolvedId,
     quoteNumber,
-    issueDate: record.issueDate || built.issueDate || nowIso.split('T')[0],
-    issuedAt: record.issuedAt || built.issuedAt,
-    jobTitle: record.jobTitle || built.jobTitle || '',
-    eventDate: record.eventDate || built.eventDate,
-    usageDate: record.eventDate || built.usageDate,
-    eventTime: record.eventTime || built.eventTime,
+    issueDate,
+    issuedAt: record.issuedAt,
+    jobTitle: record.jobTitle || '',
+    eventDate,
+    usageDate: eventDate,
+    eventTime,
     customer: {
-      name: record.customerName || built.customer?.name || '',
-      taxId: record.customerTaxId || built.customer?.taxId || '',
-      address: built.customer?.address || '',
-      customerCode: record.customerCode || built.customer?.customerCode || '',
-      contactPerson: built.customer?.contactPerson || '',
-      mobile: record.customerPhone || built.customer?.mobile || '',
-      phone: record.customerPhone || built.customer?.phone || '',
-      email: record.customerEmail || built.customer?.email || '',
-      department: built.customer?.department,
-      discountRate: built.customer?.discountRate ?? 0,
+      name: record.customerName || '',
+      taxId: record.customerTaxId || '',
+      address: '',
+      customerCode: record.customerCode || '',
+      contactPerson: '',
+      mobile: record.customerPhone || '',
+      phone: record.customerPhone || '',
+      email: record.customerEmail || '',
+      discountRate: 0,
     },
-    items: (built.items && built.items.length > 0 ? built.items : []) as QuotationItem[],
-    totalAmount: record.totalAmount ?? built.totalAmount ?? 0,
-    paymentTermType: built.paymentTermType || 'PRIVATE_7_DAYS',
-    paymentDueDate: record.summary?.paymentDueDate || built.paymentDueDate || nowIso.split('T')[0],
-    cancellationNoticeDate:
-      record.summary?.cancellationNoticeDate || built.cancellationNoticeDate || nowIso.split('T')[0],
-    overtimeNote: built.overtimeNote || 'กรณีใช้งานเกิน 18.00 จะมีค่าบริการจัดสถานที่',
-    specialRemarks: record.summary?.specialRemarks || built.specialRemarks || '',
+    items: reconstructedItems,
+    totalAmount: record.totalAmount ?? computedTotal,
+    paymentTermType: 'PRIVATE_7_DAYS',
+    paymentDueDate: record.summary?.paymentDueDate || defaultPayDue,
+    cancellationNoticeDate: record.summary?.cancellationNoticeDate || defaultCancelNotice,
+    overtimeNote: 'กรณีใช้งานเกิน 18.00 จะมีค่าบริการจัดสถานที่',
+    specialRemarks: record.summary?.specialRemarks || '',
     bankInfo: {
       bankName: 'ธนาคารกรุงเทพ',
       branch: 'สาขา ม.เทคโนโลยีพระจอมเกล้าธนบุรี',
@@ -3986,19 +4140,20 @@ export function buildQuotationFromBookingRecord(
     },
     signatures: {
       receivedBy: { name: '', date: '' },
-      preparedBy: { name: record.preparedBy || 'พจนา', date: record.issueDate || built.issueDate || nowIso.split('T')[0] },
-      approvedBy: { name: 'ศิริวรรณ', date: record.issueDate || built.issueDate || nowIso.split('T')[0] },
-      authorizedSignature: { name: 'ดร.ภัทร บุณยรัตพันธุ์', date: record.issueDate || built.issueDate || nowIso.split('T')[0] },
+      preparedBy: { name: record.preparedBy || 'พจนา', date: issueDate },
+      approvedBy: { name: 'ศิริวรรณ', date: issueDate },
+      authorizedSignature: { name: 'ดร.ภัทร บุณยรัตพันธุ์', date: issueDate },
     },
     status: record.status || 'DRAFT',
     statusLogs: [],
     bookingId: resolvedBookingId,
+    bookingCode: resolvedBookingCode,
     confirmationNumber: resolvedConfirmNo,
-    attendees: record.attendees ?? built.attendees,
-    bookingRoomName: record.roomName || built.bookingRoomName,
-    bookingRoomCode: record.roomCode || built.bookingRoomCode,
-    bookingRoomLabel: record.roomLabel || built.bookingRoomLabel,
-    bookingFloor: record.floor || built.bookingFloor,
+    attendees: record.attendees,
+    bookingRoomName: record.roomName,
+    bookingRoomCode: record.roomCode,
+    bookingRoomLabel: record.roomLabel,
+    bookingFloor: record.floor,
     documentUrl: shortLinks.documentUrl,
     quotationUrl: shortLinks.quotationUrl,
     fileUrl: shortLinks.fileUrl,
@@ -4009,6 +4164,10 @@ export function buildQuotationFromBookingRecord(
     createdAt: record.createdAt || nowIso,
     updatedAt: record.updatedAt || nowIso,
   });
+}
+
+function computeItemsTotalAmountForRecord(items: QuotationItem[]): number {
+  return Math.round(items.reduce((sum, it) => sum + (Number(it.amount) || 0), 0) * 100) / 100;
 }
 
 export function buildFallbackQuotationFromPrefill(
@@ -4024,6 +4183,7 @@ export function buildFallbackQuotationFromPrefill(
       params.eventTitle ||
       params.quoteNumber ||
       params.bookingId ||
+      params.bookingCode ||
       params.confirmationNumber ||
       hasBookingPricingOrItems(params)
   );
@@ -4036,13 +4196,14 @@ export function buildFallbackQuotationFromPrefill(
       built.quoteNumber ||
       params.quoteNumber ||
       params.confirmationNumber ||
+      params.bookingCode ||
       params.bookingId ||
       params.customerCode ||
       'ใบเสนอราคา'
     ).trim();
 
   return sanitizeQuotationFoodItems({
-    id: params.viewQuoteId || `url-${params.bookingId || params.confirmationNumber || Date.now()}`,
+    id: params.viewQuoteId || `url-${params.bookingId || params.bookingCode || params.confirmationNumber || Date.now()}`,
     quoteNumber: displayQuoteNum,
     issueDate: built.issueDate || nowIso.split('T')[0],
     jobTitle: built.jobTitle || '',
@@ -4084,6 +4245,7 @@ export function buildFallbackQuotationFromPrefill(
     status: 'DRAFT',
     statusLogs: [],
     bookingId: built.bookingId,
+    bookingCode: built.bookingCode,
     confirmationNumber: built.confirmationNumber,
     attendees: built.attendees,
     bookingNotes: built.bookingNotes,
@@ -4097,8 +4259,8 @@ export function buildFallbackQuotationFromPrefill(
 }
 
 /**
- * Scan all known localStorage stores (quotations cache, bookingQuotations map/keys, print cache, LINE OA prefill)
- * and return the best matching Quotation across quoteId, bookingId, confirmationNumber, quotationNumber, and customerCode.
+ * Scan localStorage stores for a strictly matching Quotation by quoteId, bookingId, bookingCode, confirmationNumber, or quotationNumber.
+ * Never reads global "latest" cache keys without strict identifier matching.
  */
 export function findQuotationInLocalStorage(
   criteria: QuotationLookupCriteria
@@ -4128,25 +4290,12 @@ export function findQuotationInLocalStorage(
     // ignore
   }
 
-  for (const singleKey of [
-    'print_quotation_data',
-    KX_LATEST_BOOKING_QUOTATION_KEY,
-    LINE_OA_KX_QUOTATION_KEY,
+  for (const key of [
+    criteria.bookingId,
+    criteria.bookingCode,
+    criteria.confirmationNumber,
+    criteria.quotationNumber,
   ]) {
-    try {
-      const raw = window.localStorage.getItem(singleKey);
-      if (!raw) continue;
-      const parsed = JSON.parse(raw);
-      pushQuote(parsed);
-      pushQuote(parsed?.quotation);
-      pushQuote(parsed?.quotationData);
-      pushRecord(parsed?.record || parsed);
-    } catch {
-      // ignore
-    }
-  }
-
-  for (const key of [criteria.bookingId, criteria.confirmationNumber, criteria.quotationNumber, criteria.customerCode]) {
     if (key && key.trim()) {
       const rec = loadBookingQuotationFromLocalStorage(key.trim());
       if (rec) pushRecord(rec);

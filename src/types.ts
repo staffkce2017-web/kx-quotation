@@ -383,6 +383,7 @@ export interface Quotation {
 
   // Booking Integration (LINE OA KX / External Booking System)
   bookingId?: string;
+  bookingCode?: string;
   confirmationNumber?: string;
   attendees?: number;
   bookingNotes?: string;
@@ -407,6 +408,7 @@ export interface Quotation {
 
 export interface BookingQuotationRecord {
   bookingId: string;
+  bookingCode?: string;
   confirmationNumber?: string;
   quotationId: string;
   quoteNumber: string;
@@ -442,12 +444,20 @@ export interface BookingQuotationRecord {
   summary: {
     itemCount: number;
     items: {
+      id?: string;
       description: string;
       quantity: number;
       unit: string;
       unitPrice: number;
       discountPercent: number;
       amount: number;
+      usageDate?: string;
+      eventDate?: string;
+      usageTime?: string;
+      eventTime?: string;
+      roomName?: string;
+      roomId?: string;
+      jobTitle?: string;
     }[];
     paymentDueDate: string;
     cancellationNoticeDate: string;

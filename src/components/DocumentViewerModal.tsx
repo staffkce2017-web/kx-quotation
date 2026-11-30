@@ -103,6 +103,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
   const shortDocumentUrl = sanitizeShortQuotationUrl(docQuotation.documentUrl, {
     id: docQuotation.id,
     bookingId: docQuotation.bookingId,
+    bookingCode: docQuotation.bookingCode,
     confirmationNumber: docQuotation.confirmationNumber,
     quoteNumber: docQuotation.quoteNumber,
   });

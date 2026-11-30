@@ -168,10 +168,16 @@ function AppContent() {
   const initialBookingParams = useMemo<BookingPrefillParams>(() => {
     if (typeof window === 'undefined') return {};
     const fromUrl = parseBookingParamsFromSearch(window.location.search, window.location.hash);
+    if (fromUrl.mode === 'view' || fromUrl.mode === 'print' || fromUrl.viewQuoteId) {
+      return fromUrl;
+    }
     const hasUrlPrefill = hasBookingPrefillParams(fromUrl);
-    if (hasUrlPrefill || fromUrl.viewQuoteId || fromUrl.mode) {
+    if (hasUrlPrefill || fromUrl.mode) {
       const fromStorage = loadPendingBookingPrefillFromLocalStorage(
-        fromUrl.bookingId || fromUrl.confirmationNumber || fromUrl.quoteNumber || fromUrl.customerCode
+        fromUrl.bookingId ||
+          fromUrl.bookingCode ||
+          fromUrl.confirmationNumber ||
+          fromUrl.quoteNumber
       );
       return mergeBookingPrefillParams(fromUrl, fromStorage);
     }
@@ -254,7 +260,18 @@ function AppContent() {
 
     // Wait for sign-in before subscribing when not in public/print mode
     if (!user) {
-      if (userProfile || isPublicViewActive || initialBookingParams.mode === 'print') {
+      if (isPublicViewActive || initialBookingParams.mode === 'print') {
+        fetchAllQuotationsFromServerApi()
+          .then((serverItems) => {
+            if (!isCancelled && serverItems.length > 0) {
+              setQuotations(serverItems);
+            }
+          })
+          .catch(() => {})
+          .finally(() => {
+            if (!isCancelled) setIsLoadingQuotations(false);
+          });
+      } else if (userProfile) {
         setQuotations(loadQuotationsLocalCache());
         hydrateFallbackSources().finally(() => {
           if (!isCancelled) setIsLoadingQuotations(false);
@@ -416,15 +433,22 @@ function AppContent() {
 
     syncCustomerFromPrefillParams(incoming);
 
-    const lookupKey = incoming.bookingId || incoming.confirmationNumber || '';
+    const lookupKey =
+      incoming.bookingId || incoming.bookingCode || incoming.confirmationNumber || '';
     const existing = lookupKey
       ? quotationsRef.current.find(
           (q) =>
             (incoming.bookingId &&
               (q.bookingId === incoming.bookingId ||
+                q.bookingCode === incoming.bookingId ||
                 q.confirmationNumber === incoming.bookingId)) ||
+            (incoming.bookingCode &&
+              (q.bookingCode === incoming.bookingCode ||
+                q.bookingId === incoming.bookingCode ||
+                q.confirmationNumber === incoming.bookingCode)) ||
             (incoming.confirmationNumber &&
               (q.confirmationNumber === incoming.confirmationNumber ||
+                q.bookingCode === incoming.confirmationNumber ||
                 q.bookingId === incoming.confirmationNumber))
         )
       : undefined;
@@ -461,6 +485,9 @@ function AppContent() {
       (incoming.bookingId
         ? loadBookingQuotationFromLocalStorage(incoming.bookingId)
         : null) ||
+      (incoming.bookingCode
+        ? loadBookingQuotationFromLocalStorage(incoming.bookingCode)
+        : null) ||
       (incoming.confirmationNumber
         ? loadBookingQuotationFromLocalStorage(incoming.confirmationNumber)
         : null);
@@ -476,6 +503,7 @@ function AppContent() {
       (!lookupKey ||
         !activeDraft.bookingId ||
         activeDraft.bookingId === incoming.bookingId ||
+        (incoming.bookingCode && activeDraft.bookingCode === incoming.bookingCode) ||
         activeDraft.confirmationNumber === incoming.confirmationNumber);
 
     if (isSameOpenDraft && activeDraft) {
@@ -489,6 +517,7 @@ function AppContent() {
       setEditingQuotation({
         ...activeDraft,
         bookingId: activeDraft.bookingId || built.bookingId,
+        bookingCode: activeDraft.bookingCode || built.bookingCode,
         confirmationNumber: activeDraft.confirmationNumber || built.confirmationNumber,
         jobTitle: built.jobTitle || activeDraft.jobTitle,
         eventDate: built.eventDate || activeDraft.eventDate,
@@ -544,16 +573,25 @@ function AppContent() {
     setActiveAppId('quotation');
 
     const bookingLookupKey =
-      initialBookingParams.bookingId || initialBookingParams.confirmationNumber || '';
+      initialBookingParams.bookingId ||
+      initialBookingParams.bookingCode ||
+      initialBookingParams.confirmationNumber ||
+      '';
 
     const existing = bookingLookupKey
       ? quotations.find(
           (q) =>
             (initialBookingParams.bookingId &&
               (q.bookingId === initialBookingParams.bookingId ||
+                q.bookingCode === initialBookingParams.bookingId ||
                 q.confirmationNumber === initialBookingParams.bookingId)) ||
+            (initialBookingParams.bookingCode &&
+              (q.bookingCode === initialBookingParams.bookingCode ||
+                q.bookingId === initialBookingParams.bookingCode ||
+                q.confirmationNumber === initialBookingParams.bookingCode)) ||
             (initialBookingParams.confirmationNumber &&
               (q.confirmationNumber === initialBookingParams.confirmationNumber ||
+                q.bookingCode === initialBookingParams.confirmationNumber ||
                 q.bookingId === initialBookingParams.confirmationNumber))
         )
       : undefined;
@@ -591,6 +629,9 @@ function AppContent() {
     const localRecord =
       (initialBookingParams.bookingId
         ? loadBookingQuotationFromLocalStorage(initialBookingParams.bookingId)
+        : null) ||
+      (initialBookingParams.bookingCode
+        ? loadBookingQuotationFromLocalStorage(initialBookingParams.bookingCode)
         : null) ||
       (initialBookingParams.confirmationNumber
         ? loadBookingQuotationFromLocalStorage(initialBookingParams.confirmationNumber)
@@ -686,17 +727,20 @@ function AppContent() {
   // Save / Update Quotation directly to localStorage, Server API, & Cloud Firestore
   // and notify line-oa-kx via window.opener, BroadcastChannel, and storage events
   const handleSaveQuotation = async (saved: Quotation) => {
+    const cleanBookingId = saved.bookingId?.trim() || undefined;
+    const cleanBookingCode = saved.bookingCode?.trim() || undefined;
+    const cleanConfirmNo = saved.confirmationNumber?.trim() || undefined;
     const effectiveBookingKey =
-      saved.bookingId?.trim() || saved.confirmationNumber?.trim() || undefined;
+      cleanBookingId || cleanBookingCode || cleanConfirmNo || undefined;
     const normalizedQuoteNumber =
       saved.quoteNumber?.trim() || getNextQuotationNumber(quotations, saved.issueDate);
     const links = buildQuotationLinks(
       saved.id,
-      saved.bookingId?.trim() || undefined,
+      cleanBookingId,
       normalizedQuoteNumber,
       saved.issueDate,
       undefined,
-      { confirmationNumber: saved.confirmationNumber?.trim() || undefined }
+      { confirmationNumber: cleanConfirmNo, bookingCode: cleanBookingCode }
     );
     const cleanedItems = deduplicateFoodItems(saved.items || []);
     const totalAmount = computeItemsTotalAmount(cleanedItems);
@@ -707,8 +751,9 @@ function AppContent() {
       ...saved,
       items: cleanedItems,
       quoteNumber: normalizedQuoteNumber,
-      bookingId: saved.bookingId?.trim() || undefined,
-      confirmationNumber: saved.confirmationNumber?.trim() || undefined,
+      bookingId: cleanBookingId,
+      bookingCode: cleanBookingCode,
+      confirmationNumber: cleanConfirmNo,
       documentUrl: links.documentUrl,
       quotationUrl: links.quotationUrl,
       fileUrl: links.fileUrl,
@@ -847,10 +892,11 @@ function AppContent() {
   const handleConfirmDeleteQuotation = async (id: string) => {
     setIsSyncing(true);
     const targetBookingId = deletingQuotation?.bookingId;
+    const targetBookingCode = deletingQuotation?.bookingCode;
     const targetConfirmNo = deletingQuotation?.confirmationNumber;
     setQuotations((prev) => prev.filter((q) => q.id !== id));
     try {
-      await deleteQuotationFromFirestore(id, targetBookingId, targetConfirmNo);
+      await deleteQuotationFromFirestore(id, targetBookingId, targetConfirmNo, targetBookingCode);
       setIsCloudConnected(Boolean(user));
     } catch (error) {
       console.warn('Failed to delete quotation from Firestore:', error);
@@ -1106,15 +1152,23 @@ function AppContent() {
   const printPage = (urlParams.get('page') as 'quotation' | 'annex' | 'both') || 'both';
 
   if (printId) {
-    let printQuotation = quotations.find((q) => q.id === printId) || remotePrintQuotation || undefined;
+    const inState = quotations.find((q) => q.id === printId);
+    let printQuotation = (() => {
+      if (inState && remotePrintQuotation) {
+        const stateTime = new Date(inState.updatedAt || inState.issuedAt || inState.createdAt || 0).getTime() || 0;
+        const remoteTime = new Date(remotePrintQuotation.updatedAt || remotePrintQuotation.issuedAt || remotePrintQuotation.createdAt || 0).getTime() || 0;
+        return remoteTime >= stateTime ? remotePrintQuotation : inState;
+      }
+      return remotePrintQuotation || inState || undefined;
+    })();
 
-    // If not found in realtime state, check localStorage / sessionStorage
+    // If not found in remote/state, check localStorage / sessionStorage strictly matching printId
     if (!printQuotation) {
       try {
         const cached = localStorage.getItem('print_quotation_data') || sessionStorage.getItem('print_quotation_data');
         if (cached) {
           const parsed = JSON.parse(cached);
-          if (parsed && (parsed.id === printId || printId === 'current')) {
+          if (parsed && parsed.id === printId) {
             printQuotation = parsed;
           }
         }
@@ -1179,6 +1233,7 @@ function AppContent() {
       <PublicQuotationViewer
         quotations={quotations}
         bookingId={initialBookingParams.bookingId}
+        bookingCode={initialBookingParams.bookingCode}
         confirmationNumber={initialBookingParams.confirmationNumber}
         quotationNumber={initialBookingParams.quoteNumber}
         customerCode={initialBookingParams.customerCode}
@@ -1305,7 +1360,7 @@ function AppContent() {
                   key={
                     editingQuotation
                       ? editingQuotation.id ||
-                        `prefill-${editingQuotation.bookingId || editingQuotation.confirmationNumber || 'draft'}-${editingQuotation.updatedAt || ''}`
+                        `prefill-${editingQuotation.bookingId || editingQuotation.bookingCode || editingQuotation.confirmationNumber || 'draft'}-${editingQuotation.updatedAt || ''}`
                       : 'new-quotation'
                   }
                   quotations={quotations}

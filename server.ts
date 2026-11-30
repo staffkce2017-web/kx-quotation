@@ -218,9 +218,12 @@ async function listFirestoreDocuments(collectionId: string, pageSize = 80): Prom
 interface ServerLookupCriteria {
   quoteId?: string;
   bookingId?: string;
+  bookingCode?: string;
   confirmationNumber?: string;
   quotationNumber?: string;
   customerCode?: string;
+  anyBookingKey?: string;
+  anyKey?: string;
 }
 
 function normToken(v?: unknown): string {
@@ -238,26 +241,133 @@ function scoreEntryMatch(
   record: any,
   criteria: ServerLookupCriteria
 ): number {
-  let score = 0;
   const targetQuoteId = normToken(criteria.quoteId);
   const targetBookingId = normToken(criteria.bookingId);
+  const targetBookingCode = normToken(criteria.bookingCode);
   const targetConfirm = normToken(criteria.confirmationNumber);
-  const targetQuoteNum = normQuoteNum(criteria.quotationNumber);
+  const rawTargetQuoteNum = (criteria.quotationNumber || '').trim();
+  const targetQuoteNum = isRealQuoteNumberServer(rawTargetQuoteNum)
+    ? normQuoteNum(rawTargetQuoteNum)
+    : '';
   const targetCustomerCode = normToken(criteria.customerCode);
+  const targetAnyBookingKey = normToken(criteria.anyBookingKey);
+  const targetAnyKey = normToken(criteria.anyKey);
+
+  const hasPrimaryCriteria = Boolean(
+    targetQuoteId ||
+      targetBookingId ||
+      targetBookingCode ||
+      targetConfirm ||
+      targetQuoteNum ||
+      targetAnyBookingKey ||
+      targetAnyKey
+  );
+  if (!hasPrimaryCriteria) return 0;
 
   const qId = normToken(quotation?.id || record?.quotationId);
-  const qNum = normQuoteNum(quotation?.quoteNumber || record?.quotationNumber || record?.quoteNumber);
+  const rawQNum = String(
+    quotation?.quoteNumber || record?.quotationNumber || record?.quoteNumber || ''
+  ).trim();
+  const qNum = isRealQuoteNumberServer(rawQNum) ? normQuoteNum(rawQNum) : '';
   const bId = normToken(quotation?.bookingId || record?.bookingId);
+  const bCode = normToken(quotation?.bookingCode || record?.bookingCode);
   const cNo = normToken(quotation?.confirmationNumber || record?.confirmationNumber);
   const cCode = normToken(quotation?.customer?.customerCode || record?.customerCode);
 
-  if (targetQuoteId && (qId === targetQuoteId || qNum === normQuoteNum(criteria.quoteId))) score += 100;
-  if (targetQuoteNum && qNum && qNum === targetQuoteNum) score += 95;
-  if (targetBookingId && bId && bId === targetBookingId) score += 90;
-  else if (targetBookingId && cNo && cNo === targetBookingId) score += 80;
-  if (targetConfirm && cNo && cNo === targetConfirm) score += 85;
-  else if (targetConfirm && bId && bId === targetConfirm) score += 75;
-  if (targetCustomerCode && cCode && cCode === targetCustomerCode) score += 40;
+  // Strict conflict rejection across explicitly specified primary fields
+  if (targetQuoteId) {
+    const matchesIdOrNum =
+      (qId && qId === targetQuoteId) ||
+      (qNum && qNum === normQuoteNum(criteria.quoteId));
+    if (qId && !matchesIdOrNum) return 0;
+  }
+
+  if (targetQuoteNum) {
+    if (!qNum || qNum !== targetQuoteNum) return 0;
+  }
+
+  if (targetBookingId) {
+    if (bId && bId !== targetBookingId) return 0;
+  }
+
+  if (targetBookingCode) {
+    if (bCode && bCode !== targetBookingCode) return 0;
+    if (
+      !bCode &&
+      cNo &&
+      cNo !== targetBookingCode &&
+      (!targetConfirm || cNo !== targetConfirm)
+    ) {
+      return 0;
+    }
+  }
+
+  if (targetConfirm) {
+    if (cNo && cNo !== targetConfirm) return 0;
+    if (
+      !cNo &&
+      bCode &&
+      bCode !== targetConfirm &&
+      (!targetBookingCode || bCode !== targetBookingCode)
+    ) {
+      return 0;
+    }
+  }
+
+  let score = 0;
+
+  if (
+    targetQuoteId &&
+    ((qId && qId === targetQuoteId) || (qNum && qNum === normQuoteNum(criteria.quoteId)))
+  ) {
+    score += 100;
+  }
+  if (targetQuoteNum && qNum && qNum === targetQuoteNum) {
+    score += 95;
+  }
+  if (targetBookingId) {
+    if (bId && bId === targetBookingId) score += 90;
+    else if (!bId && ((bCode && bCode === targetBookingId) || (cNo && cNo === targetBookingId))) {
+      score += 65;
+    }
+  }
+  if (targetBookingCode) {
+    if (bCode && bCode === targetBookingCode) score += 88;
+    else if (!bCode && cNo && cNo === targetBookingCode) score += 78;
+    else if (!bCode && bId && bId === targetBookingCode) score += 72;
+  }
+  if (targetConfirm) {
+    if (cNo && cNo === targetConfirm) score += 85;
+    else if (!cNo && bCode && bCode === targetConfirm) score += 76;
+    else if (!cNo && bId && bId === targetConfirm) score += 70;
+  }
+
+  if (targetAnyBookingKey) {
+    const normAnyQuote = normQuoteNum(criteria.anyBookingKey);
+    if (bId && bId === targetAnyBookingKey) score += 90;
+    else if (bCode && bCode === targetAnyBookingKey) score += 88;
+    else if (cNo && cNo === targetAnyBookingKey) score += 85;
+    else if (isRealQuoteNumberServer(criteria.anyBookingKey) && qNum && qNum === normAnyQuote) {
+      score += 80;
+    }
+  }
+
+  if (targetAnyKey) {
+    const normAnyQuote = normQuoteNum(criteria.anyKey);
+    if (qId && qId === targetAnyKey) score += 100;
+    else if (bId && bId === targetAnyKey) score += 90;
+    else if (bCode && bCode === targetAnyKey) score += 88;
+    else if (cNo && cNo === targetAnyKey) score += 85;
+    else if (isRealQuoteNumberServer(criteria.anyKey) && qNum && qNum === normAnyQuote) {
+      score += 80;
+    }
+  }
+
+  if (score <= 0) return 0;
+
+  if (targetCustomerCode && cCode && cCode === targetCustomerCode) {
+    score += 5;
+  }
   return score;
 }
 
@@ -265,8 +375,15 @@ async function resolveBookingOrQuotationAcrossServerAndFirestore(
   store: StoredData,
   criteria: ServerLookupCriteria
 ): Promise<{ quotation: any | null; record: any | null } | null> {
-  const candidates: Array<{ quotation: any | null; record: any | null; score: number; time: number }> = [];
-  const addCandidate = (quotation: any | null, record: any | null) => {
+  const candidates: Array<{
+    quotation: any | null;
+    record: any | null;
+    score: number;
+    time: number;
+    isFull: number;
+  }> = [];
+
+  const addCandidate = (quotation: any | null, record: any | null, isFull = false) => {
     const score = scoreEntryMatch(quotation, record, criteria);
     if (score <= 0) return;
     const ts =
@@ -279,85 +396,94 @@ async function resolveBookingOrQuotationAcrossServerAndFirestore(
           record?.createdAt ||
           0
       ).getTime() || 0;
-    candidates.push({ quotation, record, score, time: ts });
+    candidates.push({ quotation, record, score, time: ts, isFull: isFull ? 1 : 0 });
   };
 
   // 1. Check local runtime store
   for (const q of Object.values(store.byQuotationId)) {
     if (!q || typeof q !== 'object') continue;
     const linkedRec = q.bookingId ? store.byBookingId[q.bookingId]?.record || null : null;
-    addCandidate(q, linkedRec);
+    addCandidate(q, linkedRec, true);
   }
   for (const entry of Object.values(store.byBookingId)) {
     if (!entry || typeof entry !== 'object') continue;
     const rec = entry.record || entry;
     const q = entry.quotation || rec?.quotationData || null;
-    addCandidate(q, rec);
+    addCandidate(q, rec, Boolean(entry.quotation));
   }
 
   // 2. Check Firestore REST (parallel direct & indexed queries)
   const promises: Promise<void>[] = [];
 
-  if (criteria.quoteId && isSafeId(criteria.quoteId)) {
+  const directQuoteKey = criteria.quoteId || criteria.anyKey;
+  if (directQuoteKey && isSafeId(directQuoteKey)) {
     promises.push(
-      fetchFirestoreDocument('quotations', criteria.quoteId).then((q) => {
-        if (q) addCandidate(q, null);
+      fetchFirestoreDocument('quotations', directQuoteKey).then((q) => {
+        if (q) addCandidate(q, null, true);
       })
     );
   }
 
   const bookingKeys = Array.from(
-    new Set([criteria.bookingId, criteria.confirmationNumber].filter((v): v is string => Boolean(v && v.trim())))
+    new Set(
+      [
+        criteria.bookingId,
+        criteria.bookingCode,
+        criteria.confirmationNumber,
+        criteria.anyBookingKey,
+        criteria.anyKey,
+      ].filter((v): v is string => Boolean(v && v.trim()))
+    )
   );
   for (const bk of bookingKeys) {
     if (isSafeId(bk)) {
       promises.push(
         fetchFirestoreDocument('bookingQuotations', bk).then(async (rec) => {
           if (!rec) return;
-          const q = rec.quotationData || (rec.quotationId ? await fetchFirestoreDocument('quotations', rec.quotationId) : null);
-          addCandidate(q, rec);
+          const fullDoc = rec.quotationId ? await fetchFirestoreDocument('quotations', rec.quotationId) : null;
+          addCandidate(fullDoc || rec.quotationData || null, rec, Boolean(fullDoc));
         })
       );
     }
     promises.push(
       runFirestoreStructuredQuery('quotations', 'bookingId', bk, 5).then((list) =>
-        list.forEach((q) => addCandidate(q, null))
+        list.forEach((q) => addCandidate(q, null, true))
+      ),
+      runFirestoreStructuredQuery('quotations', 'bookingCode', bk, 5).then((list) =>
+        list.forEach((q) => addCandidate(q, null, true))
       ),
       runFirestoreStructuredQuery('quotations', 'confirmationNumber', bk, 5).then((list) =>
-        list.forEach((q) => addCandidate(q, null))
+        list.forEach((q) => addCandidate(q, null, true))
       ),
       runFirestoreStructuredQuery('bookingQuotations', 'bookingId', bk, 5).then((list) =>
-        list.forEach((rec) => addCandidate(rec?.quotationData || null, rec))
+        list.forEach((rec) => addCandidate(rec?.quotationData || null, rec, false))
+      ),
+      runFirestoreStructuredQuery('bookingQuotations', 'bookingCode', bk, 5).then((list) =>
+        list.forEach((rec) => addCandidate(rec?.quotationData || null, rec, false))
       ),
       runFirestoreStructuredQuery('bookingQuotations', 'confirmationNumber', bk, 5).then((list) =>
-        list.forEach((rec) => addCandidate(rec?.quotationData || null, rec))
+        list.forEach((rec) => addCandidate(rec?.quotationData || null, rec, false))
       )
     );
   }
 
-  if (criteria.quotationNumber) {
-    const qn = criteria.quotationNumber.trim();
+  const quoteNumKeys = Array.from(
+    new Set(
+      [criteria.quotationNumber, criteria.anyBookingKey, criteria.anyKey]
+        .filter((v): v is string => Boolean(v && isRealQuoteNumberServer(v)))
+        .map((v) => v.trim())
+    )
+  );
+  for (const qn of quoteNumKeys) {
     promises.push(
       runFirestoreStructuredQuery('quotations', 'quoteNumber', qn, 5).then((list) =>
-        list.forEach((q) => addCandidate(q, null))
+        list.forEach((q) => addCandidate(q, null, true))
       ),
       runFirestoreStructuredQuery('bookingQuotations', 'quoteNumber', qn, 5).then((list) =>
-        list.forEach((rec) => addCandidate(rec?.quotationData || null, rec))
+        list.forEach((rec) => addCandidate(rec?.quotationData || null, rec, false))
       ),
       runFirestoreStructuredQuery('bookingQuotations', 'quotationNumber', qn, 5).then((list) =>
-        list.forEach((rec) => addCandidate(rec?.quotationData || null, rec))
-      )
-    );
-  }
-
-  if (criteria.customerCode) {
-    const cc = criteria.customerCode.trim();
-    promises.push(
-      runFirestoreStructuredQuery('quotations', 'customer.customerCode', cc, 10).then((list) =>
-        list.forEach((q) => addCandidate(q, null))
-      ),
-      runFirestoreStructuredQuery('bookingQuotations', 'customerCode', cc, 10).then((list) =>
-        list.forEach((rec) => addCandidate(rec?.quotationData || null, rec))
+        list.forEach((rec) => addCandidate(rec?.quotationData || null, rec, false))
       )
     );
   }
@@ -367,25 +493,32 @@ async function resolveBookingOrQuotationAcrossServerAndFirestore(
   // 3. If still no exact match found, scan recent Firestore documents for case-insensitive / slash-dash normalized matching
   if (candidates.length === 0) {
     const [fsQuotes, fsBookings] = await Promise.all([
-      listFirestoreDocuments('quotations', 100),
-      listFirestoreDocuments('bookingQuotations', 100),
+      listFirestoreDocuments('quotations', 120),
+      listFirestoreDocuments('bookingQuotations', 120),
     ]);
-    fsQuotes.forEach((q) => addCandidate(q, null));
-    fsBookings.forEach((rec) => addCandidate(rec?.quotationData || null, rec));
+    fsQuotes.forEach((q) => addCandidate(q, null, true));
+    fsBookings.forEach((rec) => addCandidate(rec?.quotationData || null, rec, false));
   }
 
   if (candidates.length === 0) return null;
 
   candidates.sort((a, b) => {
     if (b.score !== a.score) return b.score - a.score;
-    return b.time - a.time;
+    if (b.time !== a.time) return b.time - a.time;
+    return b.isFull - a.isFull;
   });
 
   const best = candidates[0];
   let quotation = best.quotation;
   const record = best.record;
-  if (!quotation && record?.quotationId) {
-    quotation = store.byQuotationId[record.quotationId] || (await fetchFirestoreDocument('quotations', record.quotationId));
+  if ((!quotation || !best.isFull) && record?.quotationId) {
+    const fullDoc =
+      store.byQuotationId[record.quotationId] ||
+      (await fetchFirestoreDocument('quotations', record.quotationId));
+    if (fullDoc) {
+      const fullScore = scoreEntryMatch(fullDoc, record, criteria);
+      if (fullScore > 0) quotation = fullDoc;
+    }
   }
   return { quotation: quotation || null, record: record || null };
 }
@@ -452,17 +585,25 @@ function buildLinksForRecord(
   bookingKey?: string,
   quoteNumber?: string,
   issueDate?: string,
-  confirmationNumber?: string
+  confirmationNumber?: string,
+  bookingCode?: string
 ) {
   const base = getRequestBaseUrl(req);
   const sp = new URLSearchParams();
   const cleanBookingKey = bookingKey?.trim();
+  const cleanBookingCode = bookingCode?.trim();
   const cleanConfirmNo = confirmationNumber?.trim();
   const cleanQuoteNo = quoteNumber?.trim();
 
   if (cleanBookingKey) {
     sp.set('mode', 'view');
     sp.set('bookingId', cleanBookingKey);
+    if (cleanBookingCode) sp.set('bookingCode', cleanBookingCode);
+    if (cleanConfirmNo) sp.set('confirmationNumber', cleanConfirmNo);
+  } else if (cleanBookingCode) {
+    sp.set('mode', 'view');
+    sp.set('bookingCode', cleanBookingCode);
+    if (cleanConfirmNo) sp.set('confirmationNumber', cleanConfirmNo);
   } else if (cleanConfirmNo) {
     sp.set('mode', 'view');
     sp.set('confirmationNumber', cleanConfirmNo);
@@ -480,11 +621,11 @@ function buildLinksForRecord(
   const pdfParams = new URLSearchParams(sp);
   pdfParams.set('format', 'pdf');
   const pdfUrl =
-    cleanBookingKey || cleanConfirmNo || isRealQuoteNumberServer(cleanQuoteNo)
+    cleanBookingKey || cleanBookingCode || cleanConfirmNo || isRealQuoteNumberServer(cleanQuoteNo)
       ? `${base}/?${pdfParams.toString()}`
       : `${base}/?print=${encodeURIComponent(quotationId)}&page=both&download=pdf`;
   const printUrl = `${base}/?print=${encodeURIComponent(quotationId)}&page=both`;
-  const apiLookupKey = cleanBookingKey || cleanConfirmNo;
+  const apiLookupKey = cleanBookingKey || cleanBookingCode || cleanConfirmNo;
   const apiUrl = apiLookupKey
     ? `${base}/api/booking-quotations/${encodeURIComponent(apiLookupKey)}`
     : `${base}/api/quotations/${encodeURIComponent(quotationId)}`;
@@ -522,6 +663,16 @@ async function startServer() {
 
     const quoteIdParam = typeof req.query.quoteId === 'string' ? req.query.quoteId.trim() : typeof req.query.quotationId === 'string' ? req.query.quotationId.trim() : '';
     const bookingIdParam = typeof req.query.bookingId === 'string' ? req.query.bookingId.trim() : '';
+    const bookingCodeParam =
+      typeof req.query.bookingCode === 'string'
+        ? req.query.bookingCode.trim()
+        : typeof req.query.booking_code === 'string'
+        ? req.query.booking_code.trim()
+        : typeof req.query.bookingRef === 'string'
+        ? req.query.bookingRef.trim()
+        : typeof req.query.booking_ref === 'string'
+        ? req.query.booking_ref.trim()
+        : '';
     const confirmParam = typeof req.query.confirmationNumber === 'string' ? req.query.confirmationNumber.trim() : '';
     const quoteNumberParam =
       typeof req.query.quotationNumber === 'string'
@@ -531,11 +682,14 @@ async function startServer() {
         : '';
     const customerCodeParam = typeof req.query.customerCode === 'string' ? req.query.customerCode.trim() : '';
 
-    const hasFilters = Boolean(quoteIdParam || bookingIdParam || confirmParam || quoteNumberParam || customerCodeParam);
+    const hasFilters = Boolean(
+      quoteIdParam || bookingIdParam || bookingCodeParam || confirmParam || quoteNumberParam || customerCodeParam
+    );
     if (hasFilters) {
       if (
         (quoteIdParam && !isSafeQueryValue(quoteIdParam)) ||
         (bookingIdParam && !isSafeQueryValue(bookingIdParam)) ||
+        (bookingCodeParam && !isSafeQueryValue(bookingCodeParam)) ||
         (confirmParam && !isSafeQueryValue(confirmParam)) ||
         (quoteNumberParam && !isSafeQueryValue(quoteNumberParam)) ||
         (customerCodeParam && !isSafeQueryValue(customerCodeParam))
@@ -545,6 +699,7 @@ async function startServer() {
       const resolved = await resolveBookingOrQuotationAcrossServerAndFirestore(store, {
         quoteId: quoteIdParam || undefined,
         bookingId: bookingIdParam || undefined,
+        bookingCode: bookingCodeParam || undefined,
         confirmationNumber: confirmParam || undefined,
         quotationNumber: quoteNumberParam || undefined,
         customerCode: customerCodeParam || undefined,
@@ -596,6 +751,16 @@ async function startServer() {
     const store = readStore();
     const quoteIdParam = typeof req.query.quoteId === 'string' ? req.query.quoteId.trim() : typeof req.query.quotationId === 'string' ? req.query.quotationId.trim() : '';
     const bookingIdParam = typeof req.query.bookingId === 'string' ? req.query.bookingId.trim() : '';
+    const bookingCodeParam =
+      typeof req.query.bookingCode === 'string'
+        ? req.query.bookingCode.trim()
+        : typeof req.query.booking_code === 'string'
+        ? req.query.booking_code.trim()
+        : typeof req.query.bookingRef === 'string'
+        ? req.query.bookingRef.trim()
+        : typeof req.query.booking_ref === 'string'
+        ? req.query.booking_ref.trim()
+        : '';
     const confirmParam = typeof req.query.confirmationNumber === 'string' ? req.query.confirmationNumber.trim() : '';
     const quoteNumberParam =
       typeof req.query.quotationNumber === 'string'
@@ -605,10 +770,11 @@ async function startServer() {
         : '';
     const customerCodeParam = typeof req.query.customerCode === 'string' ? req.query.customerCode.trim() : '';
 
-    if (quoteIdParam || bookingIdParam || confirmParam || quoteNumberParam || customerCodeParam) {
+    if (quoteIdParam || bookingIdParam || bookingCodeParam || confirmParam || quoteNumberParam || customerCodeParam) {
       if (
         (quoteIdParam && !isSafeQueryValue(quoteIdParam)) ||
         (bookingIdParam && !isSafeQueryValue(bookingIdParam)) ||
+        (bookingCodeParam && !isSafeQueryValue(bookingCodeParam)) ||
         (confirmParam && !isSafeQueryValue(confirmParam)) ||
         (quoteNumberParam && !isSafeQueryValue(quoteNumberParam)) ||
         (customerCodeParam && !isSafeQueryValue(customerCodeParam))
@@ -619,6 +785,7 @@ async function startServer() {
       const resolved = await resolveBookingOrQuotationAcrossServerAndFirestore(store, {
         quoteId: quoteIdParam || undefined,
         bookingId: bookingIdParam || undefined,
+        bookingCode: bookingCodeParam || undefined,
         confirmationNumber: confirmParam || undefined,
         quotationNumber: quoteNumberParam || undefined,
         customerCode: customerCodeParam || undefined,
@@ -646,7 +813,7 @@ async function startServer() {
     return res.json({ success: true, count: items.length, items });
   });
 
-  // Lookup quotation by bookingId (or confirmationNumber / quoteNumber / customerCode)
+  // Lookup quotation by bookingId (or bookingCode / confirmationNumber / quotationNumber) across local store + Cloud Firestore
   const handleGetByBookingId = async (req: express.Request, res: express.Response) => {
     setReadOnlyCors(res);
     const rawId = req.params.bookingId;
@@ -655,24 +822,8 @@ async function startServer() {
     }
 
     const store = readStore();
-    const mappedBookingId = store.confirmationIndex[rawId] || rawId;
-    const entry = store.byBookingId[mappedBookingId] || store.byBookingId[rawId];
-    if (entry) {
-      const quotationData = entry.record?.quotationData || entry.quotation || null;
-      return res.json({
-        success: true,
-        found: true,
-        ...entry.record,
-        record: entry.record,
-        quotationData,
-        quotation: entry.quotation || quotationData,
-      });
-    }
-
     const resolved = await resolveBookingOrQuotationAcrossServerAndFirestore(store, {
-      bookingId: rawId,
-      confirmationNumber: rawId,
-      quotationNumber: rawId,
+      anyBookingKey: rawId.trim(),
     });
     if (resolved && (resolved.quotation || resolved.record)) {
       const quotationData = resolved.record?.quotationData || resolved.quotation || null;
@@ -697,7 +848,7 @@ async function startServer() {
   app.get('/api/booking-quotations/:bookingId', handleGetByBookingId);
   app.get('/api/quotations/by-booking/:bookingId', handleGetByBookingId);
 
-  // Lookup quotation by quotationId (or bookingId / confirmationNumber / quotationNumber fallback)
+  // Lookup quotation by quotationId (or bookingId / bookingCode / confirmationNumber / quotationNumber fallback)
   app.get('/api/quotations/:id', async (req, res) => {
     setReadOnlyCors(res);
     const rawId = req.params.id;
@@ -706,32 +857,8 @@ async function startServer() {
     }
 
     const store = readStore();
-    const quote = store.byQuotationId[rawId];
-    if (quote) {
-      const linkedRecord = quote.bookingId ? store.byBookingId[quote.bookingId]?.record : undefined;
-      return res.json({
-        success: true,
-        found: true,
-        quotation: quote,
-        record: linkedRecord || null,
-      });
-    }
-
-    const bookingEntry = store.byBookingId[rawId];
-    if (bookingEntry) {
-      return res.json({
-        success: true,
-        found: true,
-        quotation: bookingEntry.quotation,
-        record: bookingEntry.record,
-      });
-    }
-
     const resolved = await resolveBookingOrQuotationAcrossServerAndFirestore(store, {
-      quoteId: rawId,
-      bookingId: rawId,
-      confirmationNumber: rawId,
-      quotationNumber: rawId,
+      anyKey: rawId.trim(),
     });
     if (resolved && resolved.quotation) {
       return res.json({
@@ -760,16 +887,22 @@ async function startServer() {
       const rawBookingId = typeof (record?.bookingId ?? quotation?.bookingId) === 'string'
         ? String(record?.bookingId ?? quotation?.bookingId).trim()
         : '';
+      const rawBookingCode = typeof (record?.bookingCode ?? quotation?.bookingCode) === 'string'
+        ? String(record?.bookingCode ?? quotation?.bookingCode).trim()
+        : '';
       const rawConfirmNo = typeof (record?.confirmationNumber ?? quotation?.confirmationNumber) === 'string'
         ? String(record?.confirmationNumber ?? quotation?.confirmationNumber).trim()
         : '';
-      const effectiveBookingId = rawBookingId || rawConfirmNo || '';
+      const effectiveBookingId = rawBookingId || rawBookingCode || rawConfirmNo || '';
 
       if (!isSafeId(quotationId)) {
         return res.status(400).json({ success: false, error: 'Invalid or missing quotationId' });
       }
       if (effectiveBookingId && !isSafeId(effectiveBookingId)) {
         return res.status(400).json({ success: false, error: 'Invalid bookingId format' });
+      }
+      if (rawBookingCode && !isSafeId(rawBookingCode)) {
+        return res.status(400).json({ success: false, error: 'Invalid bookingCode format' });
       }
       if (rawConfirmNo && !isSafeId(rawConfirmNo)) {
         return res.status(400).json({ success: false, error: 'Invalid confirmationNumber format' });
@@ -787,7 +920,8 @@ async function startServer() {
         rawBookingId || undefined,
         resolvedQuoteNumber,
         resolvedIssueDate,
-        rawConfirmNo || undefined
+        rawConfirmNo || undefined,
+        rawBookingCode || undefined
       );
       const totalAmount =
         typeof record?.totalAmount === 'number'
@@ -804,6 +938,7 @@ async function startServer() {
             ...quotation,
             quoteNumber: resolvedQuoteNumber || quotation.quoteNumber || '',
             bookingId: rawBookingId || quotation.bookingId || effectiveBookingId || undefined,
+            bookingCode: rawBookingCode || quotation.bookingCode || undefined,
             confirmationNumber: rawConfirmNo || quotation.confirmationNumber || undefined,
             documentUrl: links.documentUrl,
             quotationUrl: links.quotationUrl,
@@ -823,6 +958,9 @@ async function startServer() {
         const quotationData = rawQuotationData
           ? {
               ...rawQuotationData,
+              bookingId: rawQuotationData.bookingId || rawBookingId || effectiveBookingId,
+              bookingCode: rawQuotationData.bookingCode || rawBookingCode || undefined,
+              confirmationNumber: rawQuotationData.confirmationNumber || rawConfirmNo || undefined,
               documentUrl: links.documentUrl,
               quotationUrl: links.quotationUrl,
               fileUrl: links.fileUrl,
@@ -833,6 +971,7 @@ async function startServer() {
           : undefined;
         record = {
           bookingId: effectiveBookingId,
+          bookingCode: rawBookingCode || undefined,
           confirmationNumber: rawConfirmNo || undefined,
           quotationId,
           quoteNumber: resolvedQuoteNumber,
@@ -866,12 +1005,20 @@ async function startServer() {
             itemCount: Array.isArray(quotation?.items) ? quotation.items.length : 0,
             items: Array.isArray(quotation?.items)
               ? quotation.items.map((it: any) => ({
+                  id: it.id,
                   description: it.description || '',
                   quantity: Number(it.quantity) || 0,
                   unit: it.unit || '',
                   unitPrice: Number(it.unitPrice) || 0,
                   discountPercent: Number(it.discountPercent) || 0,
                   amount: Number(it.amount) || 0,
+                  usageDate: it.usageDate,
+                  eventDate: it.eventDate,
+                  usageTime: it.usageTime,
+                  eventTime: it.eventTime,
+                  roomName: it.roomName,
+                  roomId: it.roomId,
+                  jobTitle: it.jobTitle,
                 }))
               : [],
             paymentDueDate: quotation?.paymentDueDate || '',
@@ -895,6 +1042,9 @@ async function startServer() {
         };
         if (rawConfirmNo) {
           store.confirmationIndex[rawConfirmNo] = effectiveBookingId;
+        }
+        if (rawBookingCode) {
+          store.confirmationIndex[rawBookingCode] = effectiveBookingId;
         }
         if (rawBookingId && rawBookingId !== effectiveBookingId) {
           store.confirmationIndex[rawBookingId] = effectiveBookingId;
@@ -937,6 +1087,9 @@ async function startServer() {
       if (existing?.record?.confirmationNumber) {
         delete store.confirmationIndex[existing.record.confirmationNumber];
       }
+      if (existing?.record?.bookingCode) {
+        delete store.confirmationIndex[existing.record.bookingCode];
+      }
       for (const [ck, mapped] of Object.entries(store.confirmationIndex)) {
         if (mapped === targetKey || ck === bookingId) {
           delete store.confirmationIndex[ck];
@@ -959,10 +1112,12 @@ async function startServer() {
     try {
       const store = readStore();
       const existing = store.byQuotationId[id];
-      const bookingKey = existing?.bookingId || existing?.confirmationNumber;
+      const bookingKey = existing?.bookingId || existing?.bookingCode || existing?.confirmationNumber;
       if (bookingKey && store.byBookingId[bookingKey]?.record?.quotationId === id) {
         const confirmNo = store.byBookingId[bookingKey]?.record?.confirmationNumber;
+        const bCode = store.byBookingId[bookingKey]?.record?.bookingCode;
         if (confirmNo) delete store.confirmationIndex[confirmNo];
+        if (bCode) delete store.confirmationIndex[bCode];
         delete store.byBookingId[bookingKey];
       }
       for (const [bKey, entry] of Object.entries(store.byBookingId)) {

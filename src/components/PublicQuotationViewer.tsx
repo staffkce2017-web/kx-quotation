@@ -12,13 +12,11 @@ import {
   sanitizeShortQuotationUrl,
   appendQuotationInfoToCallbackUrl,
   pickBestMatchingQuotation,
-  findQuotationInLocalStorage,
   extractAttachedQuotationFromLocation,
-  buildFallbackQuotationFromPrefill,
-  loadPendingBookingPrefillFromLocalStorage,
-  mergeBookingPrefillParams,
+  scoreQuotationMatch,
+  isRealQuotationNumberToken,
 } from '../utils/bookingParams';
-import { sanitizeQuotationFoodItems } from '../utils/foodDeduplication';
+import { sanitizeQuotationFoodItems, computeItemsTotalAmount } from '../utils/foodDeduplication';
 import { generateAndDownloadPDF, PDFPageSelection } from '../utils/pdfExport';
 import {
   Printer,
@@ -38,6 +36,7 @@ import {
 interface PublicQuotationViewerProps {
   quotations: Quotation[];
   bookingId?: string;
+  bookingCode?: string;
   confirmationNumber?: string;
   quotationNumber?: string;
   customerCode?: string;
@@ -53,6 +52,7 @@ interface PublicQuotationViewerProps {
 export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
   quotations,
   bookingId,
+  bookingCode,
   confirmationNumber,
   quotationNumber,
   customerCode,
@@ -81,87 +81,109 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
     return fmt === 'pdf' || dl === 'pdf' || dl === '1' || dl === 'true' || act === 'download';
   })();
 
-  // Resolve quotation across ALL sources:
-  // 1) In-memory state  2) localStorage  3) Cloud Firestore & Express Server API
-  // 4) Attached quotation payload in URL  5) URL query parameter prefill fallback
+  // Resolve quotation strictly across remote Cloud Firestore & Server API first,
+  // then reconcile with live in-memory state; never fabricate from URL prefill params
+  // and never return another booking's document.
   useEffect(() => {
     let cancelled = false;
+    hasTriggeredAutoPdfRef.current = false;
 
+    const rawQuoteNum = quotationNumber?.trim() || prefillParams?.quoteNumber?.trim() || undefined;
     const criteria: QuotationLookupCriteria = {
       quoteId: quoteId?.trim() || prefillParams?.viewQuoteId?.trim() || undefined,
       bookingId: bookingId?.trim() || prefillParams?.bookingId?.trim() || undefined,
-      confirmationNumber: confirmationNumber?.trim() || prefillParams?.confirmationNumber?.trim() || undefined,
-      quotationNumber: quotationNumber?.trim() || prefillParams?.quoteNumber?.trim() || undefined,
+      bookingCode: bookingCode?.trim() || prefillParams?.bookingCode?.trim() || undefined,
+      confirmationNumber:
+        confirmationNumber?.trim() || prefillParams?.confirmationNumber?.trim() || undefined,
+      quotationNumber:
+        rawQuoteNum && isRealQuotationNumberToken(rawQuoteNum) ? rawQuoteNum : undefined,
       customerCode: customerCode?.trim() || prefillParams?.customerCode?.trim() || undefined,
     };
 
-    const mem = pickBestMatchingQuotation(quotations, criteria);
-    if (mem) {
-      setResolvedFromPersistentSource(true);
-      setResolvedQuotation(sanitizeQuotationFoodItems(mem));
-      setIsLoading(false);
-      return;
-    }
+    const hasPrimaryCriteria = Boolean(
+      criteria.quoteId ||
+        criteria.bookingId ||
+        criteria.bookingCode ||
+        criteria.confirmationNumber ||
+        criteria.quotationNumber
+    );
+
+    const normalizeResolved = (q: Quotation): Quotation => {
+      const cleaned = sanitizeQuotationFoodItems(q);
+      return {
+        ...cleaned,
+        totalAmount: computeItemsTotalAmount(cleaned.items || []),
+      };
+    };
 
     const resolveAll = async () => {
       setIsLoading(true);
+      setResolvedQuotation(null);
+      setResolvedFromPersistentSource(false);
+
       try {
-        // Check localStorage synchronously first
-        const localHit = findQuotationInLocalStorage(criteria);
-        if (localHit) {
+        // 1. Query Cloud Firestore & Express Server API (and offline localStorage only if remote misses)
+        const remote = hasPrimaryCriteria
+          ? await findQuotationAcrossAllSources(criteria)
+          : { quotation: null, record: null };
+
+        // 2. Also check live authenticated in-memory quotations with strict criteria
+        const memMatch = hasPrimaryCriteria ? pickBestMatchingQuotation(quotations, criteria) : null;
+
+        let bestPersistent: Quotation | null = null;
+        if (remote.quotation && memMatch) {
+          const remoteTime =
+            new Date(
+              remote.quotation.updatedAt ||
+                remote.quotation.issuedAt ||
+                remote.quotation.createdAt ||
+                0
+            ).getTime() || 0;
+          const memTime =
+            new Date(memMatch.updatedAt || memMatch.issuedAt || memMatch.createdAt || 0).getTime() ||
+            0;
+          bestPersistent = memTime >= remoteTime ? memMatch : remote.quotation;
+        } else {
+          bestPersistent = remote.quotation || memMatch || null;
+        }
+
+        if (bestPersistent) {
           if (!cancelled) {
             setResolvedFromPersistentSource(true);
-            setResolvedQuotation(sanitizeQuotationFoodItems(localHit));
-            setIsLoading(false);
+            setResolvedQuotation(normalizeResolved(bestPersistent));
           }
           return;
         }
 
-        // Check Cloud Firestore & Express Server API across all identifiers
-        const remote = await findQuotationAcrossAllSources(criteria, prefillParams);
-        if (remote.quotation) {
-          if (!cancelled) {
-            setResolvedFromPersistentSource(true);
-            setResolvedQuotation(sanitizeQuotationFoodItems(remote.quotation));
-          }
-          return;
-        }
-
-        // Fallback 1: attached quotation JSON/Base64 snapshot in URL
+        // 3. Fallback: attached quotation JSON/Base64 snapshot in URL ONLY if it strictly matches criteria
+        // (or if no primary lookup criteria were passed in the URL at all)
         const fromUrlSnapshot =
           attachedQuotation ||
           (typeof window !== 'undefined'
             ? extractAttachedQuotationFromLocation(window.location.search, window.location.hash)
             : null);
+
         if (fromUrlSnapshot) {
-          if (!cancelled) {
-            setResolvedQuotation(sanitizeQuotationFoodItems(fromUrlSnapshot));
+          const snapshotMatches =
+            !hasPrimaryCriteria || scoreQuotationMatch(fromUrlSnapshot, criteria) > 0;
+          if (snapshotMatches && !cancelled) {
+            setResolvedQuotation(normalizeResolved(fromUrlSnapshot));
+            return;
           }
-          return;
         }
 
-        // Fallback 2: renderable quotation constructed from URL query parameters + pending localStorage prefill
-        const pendingLocal = loadPendingBookingPrefillFromLocalStorage(
-          criteria.bookingId || criteria.confirmationNumber || criteria.quotationNumber || criteria.customerCode
-        );
-        const mergedPrefill = prefillParams
-          ? mergeBookingPrefillParams(prefillParams, pendingLocal)
-          : pendingLocal;
-        const fromPrefillFallback = buildFallbackQuotationFromPrefill(mergedPrefill);
-
         if (!cancelled) {
-          setResolvedQuotation(
-            fromPrefillFallback ? sanitizeQuotationFoodItems(fromPrefillFallback) : null
-          );
+          setResolvedQuotation(null);
         }
       } catch (err) {
         console.warn('Error resolving public quotation view:', err);
         if (!cancelled) {
-          const emergencyFallback =
-            attachedQuotation || buildFallbackQuotationFromPrefill(prefillParams);
-          setResolvedQuotation(
-            emergencyFallback ? sanitizeQuotationFoodItems(emergencyFallback) : null
-          );
+          const safeAttached =
+            attachedQuotation &&
+            (!hasPrimaryCriteria || scoreQuotationMatch(attachedQuotation, criteria) > 0)
+              ? normalizeResolved(attachedQuotation)
+              : null;
+          setResolvedQuotation(safeAttached);
         }
       } finally {
         if (!cancelled) {
@@ -178,6 +200,7 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
   }, [
     quotations,
     bookingId,
+    bookingCode,
     confirmationNumber,
     quotationNumber,
     customerCode,
@@ -190,6 +213,7 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
     ? sanitizeShortQuotationUrl(resolvedQuotation.documentUrl, {
         id: resolvedQuotation.id,
         bookingId: resolvedQuotation.bookingId || bookingId,
+        bookingCode: resolvedQuotation.bookingCode || bookingCode,
         confirmationNumber: resolvedQuotation.confirmationNumber || confirmationNumber,
         quoteNumber: resolvedQuotation.quoteNumber || quotationNumber,
       })
@@ -212,6 +236,7 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
       const compactSearch = buildCompactQuotationSearch({
         id: resolvedQuotation.id,
         bookingId: resolvedQuotation.bookingId || bookingId,
+        bookingCode: resolvedQuotation.bookingCode || bookingCode,
         confirmationNumber: resolvedQuotation.confirmationNumber || confirmationNumber,
         quoteNumber: resolvedQuotation.quoteNumber || quotationNumber,
         formatPdf: shouldAutoDownloadPdf,
@@ -226,6 +251,7 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
     resolvedQuotation,
     resolvedFromPersistentSource,
     bookingId,
+    bookingCode,
     confirmationNumber,
     quotationNumber,
     shouldAutoDownloadPdf,
@@ -332,9 +358,9 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
           <p className="text-xs text-neutral-300 font-medium">
             กำลังเปิดเอกสารใบเสนอราคา...
           </p>
-          {(bookingId || confirmationNumber || quotationNumber || customerCode) && (
+          {(bookingId || bookingCode || confirmationNumber || quotationNumber || quoteId) && (
             <p className="text-[11px] font-mono text-amber-400">
-              {bookingId || confirmationNumber || quotationNumber || customerCode}
+              {bookingId || bookingCode || confirmationNumber || quotationNumber || quoteId}
             </p>
           )}
         </div>
@@ -343,6 +369,14 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
   }
 
   if (!resolvedQuotation) {
+    const requestedTags = [
+      bookingId ? `Booking ID: ${bookingId}` : null,
+      bookingCode ? `Booking Code: ${bookingCode}` : null,
+      confirmationNumber ? `Confirm No: ${confirmationNumber}` : null,
+      quotationNumber ? `Quotation No: ${quotationNumber}` : null,
+      quoteId ? `Quote ID: ${quoteId}` : null,
+    ].filter((v): v is string => Boolean(v));
+
     return (
       <div className="min-h-screen bg-neutral-100 flex items-center justify-center p-4">
         <div className="bg-white rounded-2xl shadow-lg border border-neutral-200 max-w-md w-full p-6 text-center space-y-4">
@@ -353,26 +387,25 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
             <h2 className="text-base font-bold text-neutral-900">
               ยังไม่พบใบเสนอราคาสำหรับรายการนี้
             </h2>
-            {(bookingId || confirmationNumber || quotationNumber || customerCode || quoteId) && (
-              <p className="text-xs font-mono text-neutral-500 bg-neutral-100 px-3 py-1 rounded-md inline-block">
-                {bookingId
-                  ? `Booking ID: ${bookingId}`
-                  : confirmationNumber
-                  ? `Confirm No: ${confirmationNumber}`
-                  : quotationNumber
-                  ? `Quotation No: ${quotationNumber}`
-                  : customerCode
-                  ? `Customer Code: ${customerCode}`
-                  : `Quote ID: ${quoteId}`}
-              </p>
+            {requestedTags.length > 0 && (
+              <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+                {requestedTags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="text-xs font-mono text-neutral-600 bg-neutral-100 border border-neutral-200 px-2.5 py-0.5 rounded-md inline-block"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
             )}
-            <p className="text-xs text-neutral-500">
-              อาจยังไม่ได้ออกใบเสนอราคาหรือยังไม่ได้บันทึกเชื่อมโยงกับรหัสการจองนี้
+            <p className="text-xs text-neutral-500 pt-1">
+              ยังไม่พบใบเสนอราคาที่ตรงกับรหัสการจองนี้ หรือเอกสารยังไม่ได้ถูกบันทึกเชื่อมโยงเข้าระบบ
             </p>
           </div>
 
           <div className="flex flex-col gap-2 pt-2">
-            {onCreateFromBooking && (bookingId || confirmationNumber) && (
+            {onCreateFromBooking && (bookingId || bookingCode || confirmationNumber) && (
               <button
                 type="button"
                 onClick={onCreateFromBooking}
@@ -423,10 +456,14 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
               <span className="font-mono font-bold text-sm text-amber-300">
                 {resolvedQuotation.quoteNumber}
               </span>
-              {(resolvedQuotation.bookingId || resolvedQuotation.confirmationNumber) && (
+              {(resolvedQuotation.bookingId ||
+                resolvedQuotation.bookingCode ||
+                resolvedQuotation.confirmationNumber) && (
                 <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-mono text-[10px]">
                   <BookmarkCheck className="w-3 h-3" />
-                  {resolvedQuotation.confirmationNumber || resolvedQuotation.bookingId}
+                  {resolvedQuotation.confirmationNumber ||
+                    resolvedQuotation.bookingCode ||
+                    resolvedQuotation.bookingId}
                 </span>
               )}
             </div>
@@ -540,7 +577,7 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
       </div>
 
       {/* Document Pages */}
-      <div className="w-full max-w-4xl pt-24 sm:pt-20 pb-16 px-2 sm:px-4 flex flex-col items-center space-y-5 print:p-0 print:m-0 print:max-w-none print:space-y-0">
+      <div className="w-full max-w-4xl pt-36 sm:pt-20 pb-16 px-2 sm:px-4 flex flex-col items-center space-y-5 print:p-0 print:m-0 print:max-w-none print:space-y-0">
         {shortDocumentUrl && (
           <div className="w-full max-w-[820px] bg-neutral-900/90 border border-neutral-700/80 text-neutral-100 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center gap-2.5 shadow-md no-print">
             <div className="flex items-start sm:items-center gap-2 min-w-0 flex-1">
@@ -586,14 +623,18 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
         )}
 
         {(activePage === 'quotation' || activePage === 'both') && (
-          <div className="w-full bg-white shadow-2xl rounded-xs border border-neutral-300 print:shadow-none print:border-none print:m-0 quotation-page">
-            <QuotationDocument quotation={resolvedQuotation} />
+          <div className="w-full overflow-x-auto bg-white shadow-2xl rounded-xs border border-neutral-300 print:shadow-none print:border-none print:m-0 quotation-page">
+            <QuotationDocument
+              key={`${resolvedQuotation.id}-${resolvedQuotation.updatedAt || ''}`}
+              quotation={resolvedQuotation}
+            />
           </div>
         )}
 
         {(activePage === 'annex' || activePage === 'both') && (
-          <div className="w-full bg-white shadow-2xl rounded-xs border border-neutral-300 print:shadow-none print:border-none print:m-0 annex-page">
+          <div className="w-full overflow-x-auto bg-white shadow-2xl rounded-xs border border-neutral-300 print:shadow-none print:border-none print:m-0 annex-page">
             <AnnexDocument
+              key={`annex-${resolvedQuotation.id}-${resolvedQuotation.updatedAt || ''}`}
               customerName={
                 resolvedQuotation.customer.contactPerson || resolvedQuotation.customer.name
               }
@@ -629,10 +670,14 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
         className="no-print"
       >
         <div id="export-page-quotation" className="bg-white">
-          <QuotationDocument quotation={resolvedQuotation} />
+          <QuotationDocument
+            key={`export-${resolvedQuotation.id}-${resolvedQuotation.updatedAt || ''}`}
+            quotation={resolvedQuotation}
+          />
         </div>
         <div id="export-page-annex" className="bg-white">
           <AnnexDocument
+            key={`export-annex-${resolvedQuotation.id}-${resolvedQuotation.updatedAt || ''}`}
             customerName={
               resolvedQuotation.customer.contactPerson || resolvedQuotation.customer.name
             }

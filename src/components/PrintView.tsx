@@ -75,6 +75,7 @@ export const PrintView: React.FC<PrintViewProps> = ({
         selection: selectedPage,
         quoteNumber: quotation.quoteNumber,
         customerName: quotation.customer.name,
+        issueDate: quotation.issueDate,
       });
     } catch (err) {
       console.error('Download error in print view:', err);
@@ -147,13 +148,13 @@ export const PrintView: React.FC<PrintViewProps> = ({
       {/* Main Printable Document Area */}
       <div className="w-full max-w-4xl pt-16 pb-12 px-2 sm:px-4 flex flex-col items-center space-y-6 print:p-0 print:m-0 print:max-w-none print:space-y-0">
         {(page === 'quotation' || page === 'both') && (
-          <div className="w-full bg-white shadow-xl rounded-xs border border-neutral-300 print:shadow-none print:border-none print:m-0 print:p-0">
+          <div id="printable-quotation" className="w-full bg-white shadow-xl rounded-xs border border-neutral-300 print:shadow-none print:border-none print:m-0 print:p-0">
             <QuotationDocument quotation={quotation} />
           </div>
         )}
 
         {(page === 'annex' || page === 'both') && (
-          <div className="w-full bg-white shadow-xl rounded-xs border border-neutral-300 print:shadow-none print:border-none print:m-0 print:p-0">
+          <div id="printable-annex" className="w-full bg-white shadow-xl rounded-xs border border-neutral-300 print:shadow-none print:border-none print:m-0 print:p-0">
             <AnnexDocument
               customerName={quotation.customer.contactPerson || quotation.customer.name}
               config={{

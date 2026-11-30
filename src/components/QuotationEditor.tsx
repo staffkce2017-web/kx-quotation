@@ -2726,6 +2726,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
       },
     },
     bookingId: initialQuotation?.bookingId,
+    bookingCode: initialQuotation?.bookingCode,
     confirmationNumber: initialQuotation?.confirmationNumber,
     attendees: formData.pax ? Number(formData.pax) || initialQuotation?.attendees : initialQuotation?.attendees,
     bookingNotes: initialQuotation?.bookingNotes,
@@ -2888,9 +2889,27 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
   const availability = checkQuoteNumberAvailability(quoteNumber, quotations, initialQuotation?.id);
 
-  const existingBookingQuotation = !isEditing && initialQuotation?.bookingId
-    ? quotations.find((q) => q.bookingId === initialQuotation.bookingId)
-    : undefined;
+  const existingBookingQuotation =
+    !isEditing &&
+    (initialQuotation?.bookingId ||
+      initialQuotation?.bookingCode ||
+      initialQuotation?.confirmationNumber)
+      ? quotations.find(
+          (q) =>
+            (initialQuotation.bookingId &&
+              (q.bookingId === initialQuotation.bookingId ||
+                q.bookingCode === initialQuotation.bookingId ||
+                q.confirmationNumber === initialQuotation.bookingId)) ||
+            (initialQuotation.bookingCode &&
+              (q.bookingCode === initialQuotation.bookingCode ||
+                q.bookingId === initialQuotation.bookingCode ||
+                q.confirmationNumber === initialQuotation.bookingCode)) ||
+            (initialQuotation.confirmationNumber &&
+              (q.confirmationNumber === initialQuotation.confirmationNumber ||
+                q.bookingCode === initialQuotation.confirmationNumber ||
+                q.bookingId === initialQuotation.confirmationNumber))
+        )
+      : undefined;
 
   const commitSaveQuotation = () => {
     const cleanQuoteNumber = quoteNumber.trim();
@@ -3064,11 +3083,14 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
       </div>
 
       {/* Booking Prefill Integration Banner */}
-      {(initialQuotation?.bookingId || initialQuotation?.confirmationNumber) && (() => {
+      {(initialQuotation?.bookingId ||
+        initialQuotation?.bookingCode ||
+        initialQuotation?.confirmationNumber) && (() => {
         const linkSource = existingBookingQuotation || initialQuotation;
         const bookingShortUrl = sanitizeShortQuotationUrl(linkSource?.documentUrl, {
           id: linkSource?.id,
           bookingId: linkSource?.bookingId,
+          bookingCode: linkSource?.bookingCode,
           confirmationNumber: linkSource?.confirmationNumber,
           quoteNumber: linkSource?.quoteNumber || (isEditing ? quoteNumber : undefined),
         });
@@ -3085,6 +3107,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     {initialQuotation.bookingId && (
                       <span className="font-mono text-[11px] bg-white px-2 py-0.5 rounded border border-emerald-200 text-emerald-800">
                         Booking ID: {initialQuotation.bookingId}
+                      </span>
+                    )}
+                    {initialQuotation.bookingCode && (
+                      <span className="font-mono text-[11px] bg-white px-2 py-0.5 rounded border border-emerald-200 text-emerald-800">
+                        Booking Code: {initialQuotation.bookingCode}
                       </span>
                     )}
                     {initialQuotation.confirmationNumber && (
@@ -3188,6 +3215,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
       {isEditing &&
         initialQuotation?.id &&
         !initialQuotation?.bookingId &&
+        !initialQuotation?.bookingCode &&
         !initialQuotation?.confirmationNumber && (() => {
           const standaloneShortUrl = sanitizeShortQuotationUrl(initialQuotation.documentUrl, {
             id: initialQuotation.id,
@@ -5903,12 +5931,19 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                 </div>
               </div>
 
-              {(initialQuotation?.bookingId || initialQuotation?.confirmationNumber) && (
+              {(initialQuotation?.bookingId ||
+                initialQuotation?.bookingCode ||
+                initialQuotation?.confirmationNumber) && (
                 <div className="flex flex-wrap items-center gap-2 text-[11px] bg-blue-50/80 border border-blue-200 text-blue-900 px-3 py-2 rounded-lg">
                   <span className="font-bold">🔗 เชื่อมต่อจากระบบจอง:</span>
                   {initialQuotation?.confirmationNumber && (
                     <span className="font-mono bg-white px-2 py-0.5 rounded border border-blue-200">
                       Confirm No: {initialQuotation.confirmationNumber}
+                    </span>
+                  )}
+                  {initialQuotation?.bookingCode && (
+                    <span className="font-mono bg-white px-2 py-0.5 rounded border border-blue-200">
+                      Booking Code: {initialQuotation.bookingCode}
                     </span>
                   )}
                   {initialQuotation?.bookingId && (

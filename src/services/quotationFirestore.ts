@@ -34,6 +34,7 @@ import {
   findQuotationInLocalStorage,
   normalizeLookupToken,
   normalizeQuoteNumberToken,
+  isRealQuotationNumberToken,
 } from '../utils/bookingParams';
 import {
   deduplicateFoodItems,
@@ -128,25 +129,35 @@ export function buildBookingQuotationRecord(
   quotation: Quotation
 ): BookingQuotationRecord | null {
   const effectiveBookingId =
-    quotation.bookingId?.trim() || quotation.confirmationNumber?.trim();
+    quotation.bookingId?.trim() ||
+    quotation.bookingCode?.trim() ||
+    quotation.confirmationNumber?.trim();
   if (!effectiveBookingId) return null;
 
   const cleanedItems = deduplicateFoodItems(quotation.items || []);
   const totalAmount = computeItemsTotalAmount(cleanedItems);
+  const cleanBookingId = quotation.bookingId?.trim() || undefined;
+  const cleanBookingCode = quotation.bookingCode?.trim() || undefined;
+  const cleanConfirmNo = quotation.confirmationNumber?.trim() || undefined;
   const links = buildQuotationLinks(
     quotation.id,
-    quotation.bookingId?.trim() || undefined,
+    cleanBookingId,
     quotation.quoteNumber,
     quotation.issueDate,
     undefined,
-    { confirmationNumber: quotation.confirmationNumber?.trim() || undefined }
+    {
+      confirmationNumber: cleanConfirmNo,
+      bookingCode: cleanBookingCode,
+    }
   );
   const nowIso = new Date().toISOString();
   const issuedAt = quotation.issuedAt || quotation.updatedAt || quotation.createdAt || nowIso;
   const compactSnapshot = createCompactQuotationSnapshot({
     ...quotation,
     items: cleanedItems,
-    bookingId: quotation.bookingId?.trim() || effectiveBookingId,
+    bookingId: cleanBookingId || effectiveBookingId,
+    bookingCode: cleanBookingCode,
+    confirmationNumber: cleanConfirmNo,
     documentUrl: links.documentUrl,
     quotationUrl: links.quotationUrl,
     fileUrl: links.fileUrl,
@@ -160,7 +171,8 @@ export function buildBookingQuotationRecord(
 
   return {
     bookingId: effectiveBookingId,
-    confirmationNumber: quotation.confirmationNumber?.trim() || undefined,
+    bookingCode: cleanBookingCode,
+    confirmationNumber: cleanConfirmNo,
     quotationId: quotation.id,
     quoteNumber: quotation.quoteNumber,
     quotationNumber: quotation.quoteNumber,
@@ -195,12 +207,20 @@ export function buildBookingQuotationRecord(
     summary: {
       itemCount: cleanedItems.length,
       items: cleanedItems.map((it) => ({
+        id: it.id,
         description: it.description,
         quantity: it.quantity,
         unit: it.unit,
         unitPrice: it.unitPrice,
         discountPercent: it.discountPercent,
         amount: it.amount,
+        usageDate: it.usageDate,
+        eventDate: it.eventDate,
+        usageTime: it.usageTime,
+        eventTime: it.eventTime,
+        roomName: it.roomName,
+        roomId: it.roomId,
+        jobTitle: it.jobTitle,
       })),
       paymentDueDate: quotation.paymentDueDate || '',
       cancellationNoticeDate: quotation.cancellationNoticeDate || '',
@@ -432,13 +452,16 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
   }
 
   const normalizedQuoteNumber = (quotation.quoteNumber || '').trim();
+  const cleanBookingId = quotation.bookingId?.trim() || undefined;
+  const cleanBookingCode = quotation.bookingCode?.trim() || undefined;
+  const cleanConfirmNo = quotation.confirmationNumber?.trim() || undefined;
   const links = buildQuotationLinks(
     quotation.id,
-    quotation.bookingId?.trim() || undefined,
+    cleanBookingId,
     normalizedQuoteNumber,
     quotation.issueDate,
     undefined,
-    { confirmationNumber: quotation.confirmationNumber?.trim() || undefined }
+    { confirmationNumber: cleanConfirmNo, bookingCode: cleanBookingCode }
   );
   const cleanedItems = deduplicateFoodItems(quotation.items || []);
   const totalAmount = computeItemsTotalAmount(cleanedItems);
@@ -449,8 +472,9 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
     ...quotation,
     items: cleanedItems,
     quoteNumber: normalizedQuoteNumber,
-    bookingId: quotation.bookingId?.trim() || undefined,
-    confirmationNumber: quotation.confirmationNumber?.trim() || undefined,
+    bookingId: cleanBookingId,
+    bookingCode: cleanBookingCode,
+    confirmationNumber: cleanConfirmNo,
     logoUrl,
     annexConfig: quotation.annexConfig ? { ...quotation.annexConfig, logoUrl: annexLogoUrl } : undefined,
     paymentSlip: quotation.paymentSlip ? { ...quotation.paymentSlip, imageUrl: slipUrl } : undefined,
@@ -542,7 +566,7 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
 
       const keysToWrite = Array.from(
         new Set(
-          [bookingRecord.bookingId, bookingRecord.confirmationNumber]
+          [bookingRecord.bookingId, bookingRecord.bookingCode, bookingRecord.confirmationNumber]
             .filter((v): v is string => Boolean(v && v.trim()))
             .map((v) => sanitizeDocId(v))
         )
@@ -633,7 +657,18 @@ export async function fetchQuotationByBookingId(
       return { quotation: quote, record: buildBookingQuotationRecord(quote) };
     }
 
-    // 3. Query quotations collection by confirmationNumber
+    // 3. Query quotations collection by bookingCode & confirmationNumber
+    const qByCode = query(
+      collection(db, QUOTATIONS_COLLECTION),
+      where('bookingCode', '==', key),
+      limit(1)
+    );
+    const snapByCode = await getDocs(qByCode);
+    if (!snapByCode.empty) {
+      const quote = sanitizeQuotationFoodItems(snapByCode.docs[0].data() as Quotation);
+      return { quotation: quote, record: buildBookingQuotationRecord(quote) };
+    }
+
     const qByConfirm = query(
       collection(db, QUOTATIONS_COLLECTION),
       where('confirmationNumber', '==', key),
@@ -683,71 +718,73 @@ export async function fetchQuotationByBookingId(
 }
 
 /**
- * Search and match a quotation across ALL accessible sources on mobile & desktop:
- * 1) Cloud Firestore (`quotations` & `bookingQuotations` by bookingId, confirmationNumber, quoteNumber, customerCode, quoteId)
+ * Search and match a quotation strictly across remote sources on mobile & desktop:
+ * 1) Cloud Firestore (`quotations` & `bookingQuotations` by bookingId, bookingCode, confirmationNumber, quoteNumber, quoteId)
  * 2) Express Server API (`/api/booking-quotations`, `/api/quotations`)
- * 3) localStorage caches
- * Reconstructs a Quotation from BookingQuotationRecord if only summary record exists.
+ * 3) localStorage ONLY as offline fallback when remote sources have no match
+ * Never matches by `customerCode` alone and never lets URL fallbackParams overwrite saved quotation fields.
  */
 export async function findQuotationAcrossAllSources(
   criteria: QuotationLookupCriteria,
-  fallbackParams?: BookingPrefillParams
+  _fallbackParams?: BookingPrefillParams
 ): Promise<{ quotation: Quotation | null; record: BookingQuotationRecord | null }> {
-  const quoteCandidates: Quotation[] = [];
+  const fullRemoteQuotes: Quotation[] = [];
+  const recordRemoteQuotes: Quotation[] = [];
   const recordCandidates: BookingQuotationRecord[] = [];
 
-  const hasAnyKey = Boolean(
-    criteria.quoteId?.trim() ||
-      criteria.bookingId?.trim() ||
-      criteria.confirmationNumber?.trim() ||
-      criteria.quotationNumber?.trim() ||
-      criteria.customerCode?.trim()
+  const cleanQuoteId = criteria.quoteId?.trim() || undefined;
+  const cleanBookingId = criteria.bookingId?.trim() || undefined;
+  const cleanBookingCode = criteria.bookingCode?.trim() || undefined;
+  const cleanConfirm = criteria.confirmationNumber?.trim() || undefined;
+  const cleanQuoteNum =
+    criteria.quotationNumber?.trim() && isRealQuotationNumberToken(criteria.quotationNumber.trim())
+      ? criteria.quotationNumber.trim()
+      : undefined;
+
+  const hasPrimaryKey = Boolean(
+    cleanQuoteId || cleanBookingId || cleanBookingCode || cleanConfirm || cleanQuoteNum
   );
-  if (!hasAnyKey) {
+  if (!hasPrimaryKey) {
     return { quotation: null, record: null };
   }
 
-  const pushQuote = (q?: Quotation | null) => {
-    if (!q || typeof q !== 'object') return;
-    quoteCandidates.push(sanitizeQuotationFoodItems(q));
+  const normalizedCriteria: QuotationLookupCriteria = {
+    quoteId: cleanQuoteId,
+    bookingId: cleanBookingId,
+    bookingCode: cleanBookingCode,
+    confirmationNumber: cleanConfirm,
+    quotationNumber: cleanQuoteNum,
+    customerCode: criteria.customerCode?.trim() || undefined,
   };
 
-  const pushRecord = (rec?: BookingQuotationRecord | null) => {
+  const pushFullRemoteQuote = (q?: Quotation | null) => {
+    if (!q || typeof q !== 'object') return;
+    fullRemoteQuotes.push(sanitizeQuotationFoodItems(q));
+  };
+
+  const pushRemoteRecord = (rec?: BookingQuotationRecord | null) => {
     if (!rec || typeof rec !== 'object') return;
     recordCandidates.push(rec);
-    const built = buildQuotationFromBookingRecord(rec, fallbackParams);
-    if (built) quoteCandidates.push(built);
+    const built = buildQuotationFromBookingRecord(rec);
+    if (built) recordRemoteQuotes.push(built);
   };
 
-  // Run Firestore SDK lookups, Server API lookups, and localStorage scan in parallel
+  // Run Cloud Firestore SDK lookups and Express Server API lookups in parallel
   const tasks: Promise<void>[] = [];
 
-  // 1. LocalStorage lookup
-  try {
-    const localMatch = findQuotationInLocalStorage(criteria);
-    if (localMatch) pushQuote(localMatch);
-  } catch {
-    // ignore
-  }
-
-  // 2. Cloud Firestore direct doc & field queries
-  if (criteria.quoteId?.trim()) {
-    const qId = criteria.quoteId.trim();
+  // 1. Cloud Firestore direct doc & field queries
+  if (cleanQuoteId) {
     tasks.push(
-      getDoc(doc(db, QUOTATIONS_COLLECTION, sanitizeDocId(qId)))
+      getDoc(doc(db, QUOTATIONS_COLLECTION, sanitizeDocId(cleanQuoteId)))
         .then((snap) => {
-          if (snap.exists()) pushQuote(snap.data() as Quotation);
+          if (snap.exists()) pushFullRemoteQuote(snap.data() as Quotation);
         })
         .catch(() => {})
     );
   }
 
   const bookingKeys = Array.from(
-    new Set(
-      [criteria.bookingId, criteria.confirmationNumber]
-        .filter((v): v is string => Boolean(v && v.trim()))
-        .map((v) => v.trim())
-    )
+    new Set([cleanBookingId, cleanBookingCode, cleanConfirm].filter((v): v is string => Boolean(v)))
   );
 
   for (const bk of bookingKeys) {
@@ -756,63 +793,57 @@ export async function findQuotationAcrossAllSources(
         .then(async (snap) => {
           if (!snap.exists()) return;
           const rec = snap.data() as BookingQuotationRecord;
-          pushRecord(rec);
+          pushRemoteRecord(rec);
           if (rec.quotationId) {
             const q = await fetchQuotationById(rec.quotationId);
-            if (q) pushQuote(q);
+            if (q) pushFullRemoteQuote(q);
           }
         })
         .catch(() => {}),
       getDocs(query(collection(db, QUOTATIONS_COLLECTION), where('bookingId', '==', bk), limit(5)))
-        .then((snap) => snap.forEach((d) => pushQuote(d.data() as Quotation)))
+        .then((snap) => snap.forEach((d) => pushFullRemoteQuote(d.data() as Quotation)))
+        .catch(() => {}),
+      getDocs(query(collection(db, QUOTATIONS_COLLECTION), where('bookingCode', '==', bk), limit(5)))
+        .then((snap) => snap.forEach((d) => pushFullRemoteQuote(d.data() as Quotation)))
         .catch(() => {}),
       getDocs(query(collection(db, QUOTATIONS_COLLECTION), where('confirmationNumber', '==', bk), limit(5)))
-        .then((snap) => snap.forEach((d) => pushQuote(d.data() as Quotation)))
+        .then((snap) => snap.forEach((d) => pushFullRemoteQuote(d.data() as Quotation)))
         .catch(() => {}),
       getDocs(query(collection(db, BOOKING_QUOTATIONS_COLLECTION), where('bookingId', '==', bk), limit(5)))
-        .then((snap) => snap.forEach((d) => pushRecord(d.data() as BookingQuotationRecord)))
+        .then((snap) => snap.forEach((d) => pushRemoteRecord(d.data() as BookingQuotationRecord)))
+        .catch(() => {}),
+      getDocs(query(collection(db, BOOKING_QUOTATIONS_COLLECTION), where('bookingCode', '==', bk), limit(5)))
+        .then((snap) => snap.forEach((d) => pushRemoteRecord(d.data() as BookingQuotationRecord)))
         .catch(() => {}),
       getDocs(query(collection(db, BOOKING_QUOTATIONS_COLLECTION), where('confirmationNumber', '==', bk), limit(5)))
-        .then((snap) => snap.forEach((d) => pushRecord(d.data() as BookingQuotationRecord)))
+        .then((snap) => snap.forEach((d) => pushRemoteRecord(d.data() as BookingQuotationRecord)))
         .catch(() => {})
     );
   }
 
-  if (criteria.quotationNumber?.trim()) {
-    const qn = criteria.quotationNumber.trim();
+  if (cleanQuoteNum) {
     tasks.push(
-      getDocs(query(collection(db, QUOTATIONS_COLLECTION), where('quoteNumber', '==', qn), limit(5)))
-        .then((snap) => snap.forEach((d) => pushQuote(d.data() as Quotation)))
+      getDocs(query(collection(db, QUOTATIONS_COLLECTION), where('quoteNumber', '==', cleanQuoteNum), limit(5)))
+        .then((snap) => snap.forEach((d) => pushFullRemoteQuote(d.data() as Quotation)))
         .catch(() => {}),
-      getDocs(query(collection(db, BOOKING_QUOTATIONS_COLLECTION), where('quoteNumber', '==', qn), limit(5)))
-        .then((snap) => snap.forEach((d) => pushRecord(d.data() as BookingQuotationRecord)))
+      getDocs(query(collection(db, BOOKING_QUOTATIONS_COLLECTION), where('quoteNumber', '==', cleanQuoteNum), limit(5)))
+        .then((snap) => snap.forEach((d) => pushRemoteRecord(d.data() as BookingQuotationRecord)))
         .catch(() => {}),
-      getDocs(query(collection(db, BOOKING_QUOTATIONS_COLLECTION), where('quotationNumber', '==', qn), limit(5)))
-        .then((snap) => snap.forEach((d) => pushRecord(d.data() as BookingQuotationRecord)))
+      getDocs(query(collection(db, BOOKING_QUOTATIONS_COLLECTION), where('quotationNumber', '==', cleanQuoteNum), limit(5)))
+        .then((snap) => snap.forEach((d) => pushRemoteRecord(d.data() as BookingQuotationRecord)))
         .catch(() => {})
     );
   }
 
-  if (criteria.customerCode?.trim()) {
-    const cc = criteria.customerCode.trim();
-    tasks.push(
-      getDocs(query(collection(db, QUOTATIONS_COLLECTION), where('customer.customerCode', '==', cc), limit(10)))
-        .then((snap) => snap.forEach((d) => pushQuote(d.data() as Quotation)))
-        .catch(() => {}),
-      getDocs(query(collection(db, BOOKING_QUOTATIONS_COLLECTION), where('customerCode', '==', cc), limit(10)))
-        .then((snap) => snap.forEach((d) => pushRecord(d.data() as BookingQuotationRecord)))
-        .catch(() => {})
-    );
-  }
-
-  // 3. Express Server API multi-parameter queries
+  // 2. Express Server API multi-parameter queries
   if (typeof fetch !== 'undefined') {
     const qs = new URLSearchParams();
-    if (criteria.quoteId?.trim()) qs.set('quoteId', criteria.quoteId.trim());
-    if (criteria.bookingId?.trim()) qs.set('bookingId', criteria.bookingId.trim());
-    if (criteria.confirmationNumber?.trim()) qs.set('confirmationNumber', criteria.confirmationNumber.trim());
-    if (criteria.quotationNumber?.trim()) qs.set('quotationNumber', criteria.quotationNumber.trim());
-    if (criteria.customerCode?.trim()) qs.set('customerCode', criteria.customerCode.trim());
+    if (cleanQuoteId) qs.set('quoteId', cleanQuoteId);
+    if (cleanBookingId) qs.set('bookingId', cleanBookingId);
+    if (cleanBookingCode) qs.set('bookingCode', cleanBookingCode);
+    if (cleanConfirm) qs.set('confirmationNumber', cleanConfirm);
+    if (cleanQuoteNum) qs.set('quotationNumber', cleanQuoteNum);
+    if (normalizedCriteria.customerCode) qs.set('customerCode', normalizedCriteria.customerCode);
     const qsStr = qs.toString();
 
     if (qsStr) {
@@ -821,20 +852,20 @@ export async function findQuotationAcrossAllSources(
           .then(async (resp) => {
             if (!resp.ok) return;
             const json = await resp.json();
-            if (json?.quotation) pushQuote(json.quotation as Quotation);
-            if (json?.quotationData) pushQuote(json.quotationData as Quotation);
-            if (json?.record) pushRecord(json.record as BookingQuotationRecord);
+            if (json?.quotation) pushFullRemoteQuote(json.quotation as Quotation);
+            if (json?.quotationData) pushRemoteRecord({ ...(json.record || {}), quotationData: json.quotationData } as BookingQuotationRecord);
+            if (json?.record) pushRemoteRecord(json.record as BookingQuotationRecord);
           })
           .catch(() => {}),
         fetch(`/api/quotations?${qsStr}`)
           .then(async (resp) => {
             if (!resp.ok) return;
             const json = await resp.json();
-            if (json?.quotation) pushQuote(json.quotation as Quotation);
+            if (json?.quotation) pushFullRemoteQuote(json.quotation as Quotation);
             if (Array.isArray(json?.items)) {
-              (json.items as Quotation[]).forEach(pushQuote);
+              (json.items as Quotation[]).forEach(pushFullRemoteQuote);
             }
-            if (json?.record) pushRecord(json.record as BookingQuotationRecord);
+            if (json?.record) pushRemoteRecord(json.record as BookingQuotationRecord);
           })
           .catch(() => {})
       );
@@ -843,16 +874,29 @@ export async function findQuotationAcrossAllSources(
 
   await Promise.all(tasks);
 
-  let bestQuote = pickBestMatchingQuotation(quoteCandidates, criteria);
+  const pickBestRemote = () => {
+    const bestFull = pickBestMatchingQuotation(fullRemoteQuotes, normalizedCriteria);
+    const bestRec = pickBestMatchingQuotation(recordRemoteQuotes, normalizedCriteria);
+    if (bestFull && bestRec) {
+      const fullTime =
+        new Date(bestFull.updatedAt || bestFull.issuedAt || bestFull.createdAt || 0).getTime() || 0;
+      const recTime =
+        new Date(bestRec.updatedAt || bestRec.issuedAt || bestRec.createdAt || 0).getTime() || 0;
+      return fullTime >= recTime ? bestFull : bestRec;
+    }
+    return bestFull || bestRec || null;
+  };
 
-  // 4. Case-insensitive / slash-dash normalized fallback scan in Cloud Firestore if exact queries missed
-  if (!bestQuote) {
+  let bestRemote = pickBestRemote();
+
+  // 3. Case-insensitive / slash-dash normalized fallback scan in Cloud Firestore if exact queries missed
+  if (!bestRemote) {
     const scanPromises: Promise<void>[] = [
       getDocs(query(collection(db, QUOTATIONS_COLLECTION), limit(150)))
         .then((snap) => {
           snap.forEach((d) => {
             const q = d.data() as Quotation;
-            if (q) pushQuote(q);
+            if (q) pushFullRemoteQuote(q);
           });
         })
         .catch(() => {}),
@@ -862,22 +906,30 @@ export async function findQuotationAcrossAllSources(
             const rec = d.data() as BookingQuotationRecord;
             if (!rec) return;
             const recMatch =
-              (criteria.bookingId && normalizeLookupToken(rec.bookingId) === normalizeLookupToken(criteria.bookingId)) ||
-              (criteria.confirmationNumber &&
-                normalizeLookupToken(rec.confirmationNumber) === normalizeLookupToken(criteria.confirmationNumber)) ||
-              (criteria.quotationNumber &&
+              (cleanQuoteId && normalizeLookupToken(rec.quotationId) === normalizeLookupToken(cleanQuoteId)) ||
+              (cleanBookingId && normalizeLookupToken(rec.bookingId) === normalizeLookupToken(cleanBookingId)) ||
+              (cleanBookingCode &&
+                (normalizeLookupToken(rec.bookingCode) === normalizeLookupToken(cleanBookingCode) ||
+                  normalizeLookupToken(rec.confirmationNumber) === normalizeLookupToken(cleanBookingCode) ||
+                  normalizeLookupToken(rec.bookingId) === normalizeLookupToken(cleanBookingCode))) ||
+              (cleanConfirm &&
+                (normalizeLookupToken(rec.confirmationNumber) === normalizeLookupToken(cleanConfirm) ||
+                  normalizeLookupToken(rec.bookingCode) === normalizeLookupToken(cleanConfirm) ||
+                  normalizeLookupToken(rec.bookingId) === normalizeLookupToken(cleanConfirm))) ||
+              (cleanQuoteNum &&
                 normalizeQuoteNumberToken(rec.quotationNumber || rec.quoteNumber) ===
-                  normalizeQuoteNumberToken(criteria.quotationNumber)) ||
-              (criteria.customerCode &&
-                normalizeLookupToken(rec.customerCode) === normalizeLookupToken(criteria.customerCode));
-            if (recMatch) pushRecord(rec);
+                  normalizeQuoteNumberToken(cleanQuoteNum));
+            if (recMatch) pushRemoteRecord(rec);
           });
         })
         .catch(() => {}),
     ];
     await Promise.all(scanPromises);
-    bestQuote = pickBestMatchingQuotation(quoteCandidates, criteria);
+    bestRemote = pickBestRemote();
   }
+
+  // 4. Only check localStorage as offline fallback when remote sources returned nothing
+  const bestQuote = bestRemote || findQuotationInLocalStorage(normalizedCriteria);
 
   const matchedRecord =
     recordCandidates.find((r) => bestQuote && r.quotationId === bestQuote.id) ||
@@ -897,11 +949,12 @@ export async function findQuotationAcrossAllSources(
 export async function deleteQuotationFromFirestore(
   id: string,
   bookingId?: string,
-  confirmationNumber?: string
+  confirmationNumber?: string,
+  bookingCode?: string
 ): Promise<void> {
   const cached = loadQuotationsLocalCache();
   saveQuotationsLocalCache(cached.filter((q) => q.id !== id));
-  deleteBookingQuotationFromLocalStorage(id, bookingId, confirmationNumber);
+  deleteBookingQuotationFromLocalStorage(id, bookingId, confirmationNumber, bookingCode);
 
   if (typeof fetch !== 'undefined') {
     fetch(`/api/quotations/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
@@ -919,7 +972,7 @@ export async function deleteQuotationFromFirestore(
 
     const keysToClean = Array.from(
       new Set(
-        [bookingId, confirmationNumber]
+        [bookingId, bookingCode, confirmationNumber]
           .filter((v): v is string => Boolean(v && v.trim()))
           .map((v) => sanitizeDocId(v))
       )
