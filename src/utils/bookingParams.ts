@@ -24,6 +24,7 @@ import {
   inferFoodUnit,
   buildUpstreamFoodDescription,
   deduplicateFoodItems,
+  cleanItemDescription,
 } from './foodDeduplication';
 
 export interface BookingIncomingLineItem {
@@ -2299,7 +2300,7 @@ function buildLineFromFee(opts: {
 
   return {
     id: `${opts.idPrefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    description: opts.description,
+    description: cleanItemDescription(opts.description),
     quantity: qty,
     unit,
     unitPrice,
@@ -2497,7 +2498,9 @@ export function buildBookingPrefillQuotation(
 
   if (hasIncomingItems && params.items) {
     params.items.forEach((inc, idx) => {
-      const desc = (inc.description || inc.name || inc.title || inc.label || 'รายการบริการ').trim();
+      const desc =
+        cleanItemDescription((inc.description || inc.name || inc.title || inc.label || 'รายการบริการ').trim()) ||
+        'รายการบริการ';
       const isFood = isFoodOrCateringItem({
         id: inc.id,
         description: desc,

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { QuotationItem } from '../types';
 import { formatCurrency } from '../utils/thaiBahtText';
+import { cleanItemDescription } from '../utils/foodDeduplication';
 import { Coffee, Utensils, Package, Clock, Plus, Check, Calendar, Sparkles, X, Users, Tag } from 'lucide-react';
 
 interface FoodCateringModalProps {
@@ -137,7 +138,7 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
     if (snackNote.trim()) {
       desc += ` • ${snackNote.trim()}`;
     }
-    return desc;
+    return cleanItemDescription(desc);
   };
 
   // Build Description for Meal Item
@@ -156,7 +157,7 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
     if (mealNote.trim()) {
       desc += ` • ${mealNote.trim()}`;
     }
-    return desc;
+    return cleanItemDescription(desc);
   };
 
   // Add Snack Item

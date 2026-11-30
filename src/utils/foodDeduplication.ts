@@ -272,14 +272,529 @@ export function inferFoodUnit(
   return qty > 1 ? 'ชุด' : 'รายการ';
 }
 
+const THAI_SESSION_MAP: Record<string, string> = {
+  เช้า: 'morning',
+  morning: 'morning',
+  บ่าย: 'afternoon',
+  afternoon: 'afternoon',
+  กลางวัน: 'lunch',
+  lunch: 'lunch',
+  เย็น: 'evening',
+  evening: 'evening',
+};
+
+function canonicalizePhrase(text: string): string {
+  return (text || '')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/（/g, '(')
+    .replace(/）/g, ')')
+    .toLowerCase()
+    .replace(/คอฟฟี่เบรก/g, 'คอฟฟี่เบรค')
+    .replace(/เบรก/g, 'เบรค')
+    .replace(/สแน[็๊]?ค\s*บ[็๊อ]?กซ์/g, 'สแน็คบ็อกซ์')
+    .replace(/บุฟเฟต์/g, 'บุฟเฟ่ต์')
+    .replace(/\s*\+\s*/g, ' + ')
+    .replace(/\s*\/\s*/g, ' / ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isPhraseBoundaryLeft(haystack: string, idx: number, firstChar: string): boolean {
+  if (idx <= 0) return true;
+  const prev = haystack[idx - 1];
+  if (/[\s([{/·•|,;:+–—\-]/.test(prev)) return true;
+  if (/\d/.test(firstChar)) {
+    return !/\d/.test(prev);
+  }
+  if (/[ก-๙]/.test(firstChar)) {
+    return !/[ก-๙a-z0-9]/i.test(prev);
+  }
+  return !/[a-z0-9]/i.test(prev);
+}
+
+function isPhraseBoundaryRight(haystack: string, endIdx: number, lastChar: string): boolean {
+  if (endIdx >= haystack.length) return true;
+  const next = haystack[endIdx];
+  if (/[\s)\]}./·•|,;:+–—\-(]/.test(next)) return true;
+  if (/\d/.test(lastChar)) {
+    return !/\d/.test(next);
+  }
+  if (/[ก-๙]/.test(lastChar)) {
+    return !/[ก-๙a-z0-9]/i.test(next);
+  }
+  return !/[a-z0-9]/i.test(next);
+}
+
+function containsCanonicalPhrase(haystackRaw: string, needleRaw: string): boolean {
+  const h = canonicalizePhrase(haystackRaw);
+  const n = canonicalizePhrase(needleRaw);
+  if (!h || !n) return false;
+  if (h === n) return true;
+
+  let start = 0;
+  while (start <= h.length - n.length) {
+    const idx = h.indexOf(n, start);
+    if (idx === -1) return false;
+    const end = idx + n.length;
+    if (
+      isPhraseBoundaryLeft(h, idx, n[0]) &&
+      isPhraseBoundaryRight(h, end, n[n.length - 1])
+    ) {
+      return true;
+    }
+    start = idx + 1;
+  }
+  return false;
+}
+
+function collapseAdjacentRepeatedTokens(text: string): string {
+  const trimmed = (text || '').replace(/\s+/g, ' ').trim();
+  if (!trimmed) return '';
+
+  const tokens = trimmed.split(' ');
+  for (let window = Math.min(6, Math.floor(tokens.length / 2)); window >= 1; window--) {
+    let i = 0;
+    while (i <= tokens.length - 2 * window) {
+      const left = tokens.slice(i, i + window).join(' ');
+      const right = tokens.slice(i + window, i + 2 * window).join(' ');
+      const cLeft = canonicalizePhrase(left);
+      const cRight = canonicalizePhrase(right);
+
+      const isSinglePunctOrNumber =
+        window === 1 && (cLeft.length < 2 || !/[ก-๙a-z]/i.test(cLeft));
+
+      if (!isSinglePunctOrNumber && cLeft && cLeft === cRight) {
+        tokens.splice(i + window, window);
+        continue;
+      }
+      i++;
+    }
+  }
+  return tokens.join(' ');
+}
+
+function normalizeBreakKey(numStr: string, unitRaw: string): string {
+  const u = canonicalizePhrase(unitRaw);
+  if (/^เบรค$|^เบรก$/.test(u)) return `${numStr} เบรค`;
+  if (/^breaks?$/i.test(u)) return `${numStr} break`;
+  if (/snack\s*box/i.test(u)) return `${numStr} snack box`;
+  return `${numStr} ${u}`;
+}
+
+function extractBreakKeyEntries(
+  text: string
+): Array<{ key: string; session?: string }> {
+  const entries: Array<{ key: string; session?: string }> = [];
+  const regex = /(\d+)\s*(เบรค|เบรก|breaks?|snack\s*box)(?![ก-๙a-z0-9])/gi;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(text)) !== null) {
+    const key = normalizeBreakKey(match[1], match[2]);
+    const before = text.slice(0, match.index).replace(/[(\s·•|,;:+–—\-]+$/g, '');
+    const sessionMatch = before.match(/(เช้า|บ่าย|กลางวัน|เย็น|morning|afternoon|lunch|evening)$/i);
+    const session = sessionMatch ? THAI_SESSION_MAP[sessionMatch[1].toLowerCase()] : undefined;
+    entries.push({ key, session });
+  }
+  return entries;
+}
+
+function stripDuplicateBreakCounts(
+  text: string,
+  externalBreakKeys: Set<string>
+): string {
+  if (!text) return '';
+  const regex = /(\d+)\s*(เบรค|เบรก|breaks?|snack\s*box)(?![ก-๙a-z0-9])/gi;
+  const seenLocal = new Set<string>();
+  const removals: Array<{ start: number; end: number }> = [];
+
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(text)) !== null) {
+    const key = normalizeBreakKey(match[1], match[2]);
+    const before = text.slice(0, match.index).replace(/[(\s·•|,;:+–—\-]+$/g, '');
+    const sessionMatch = before.match(/(เช้า|บ่าย|กลางวัน|เย็น|morning|afternoon|lunch|evening)$/i);
+    const session = sessionMatch ? THAI_SESSION_MAP[sessionMatch[1].toLowerCase()] : undefined;
+
+    if (session) {
+      const sessionKey = `${key}@${session}`;
+      if (seenLocal.has(sessionKey)) {
+        removals.push({ start: match.index, end: match.index + match[0].length });
+      } else {
+        seenLocal.add(sessionKey);
+      }
+    } else {
+      if (externalBreakKeys.has(key) || seenLocal.has(key)) {
+        removals.push({ start: match.index, end: match.index + match[0].length });
+      } else {
+        seenLocal.add(key);
+      }
+    }
+  }
+
+  if (removals.length === 0) return text;
+  let out = '';
+  let cursor = 0;
+  for (const r of removals) {
+    out += text.slice(cursor, r.start);
+    cursor = r.end;
+  }
+  out += text.slice(cursor);
+  return out;
+}
+
+function splitTopLevelByRegex(input: string, sepRegex: RegExp): { parts: string[]; seps: string[] } {
+  const parts: string[] = [];
+  const seps: string[] = [];
+  let depth = 0;
+  let lastIndex = 0;
+  const flags = sepRegex.flags.includes('g') ? sepRegex.flags : `${sepRegex.flags}g`;
+  const re = new RegExp(sepRegex.source, flags);
+
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    if (ch === '(') depth++;
+    else if (ch === ')' && depth > 0) depth--;
+
+    if (depth === 0) {
+      re.lastIndex = i;
+      const m = re.exec(input);
+      if (m && m.index === i) {
+        parts.push(input.slice(lastIndex, i));
+        seps.push(m[0]);
+        lastIndex = i + m[0].length;
+        i = lastIndex - 1;
+      }
+    }
+  }
+  parts.push(input.slice(lastIndex));
+  return { parts, seps };
+}
+
+function cleanupDanglingPunctuation(text: string): string {
+  return (text || '')
+    .replace(/\s+/g, ' ')
+    .replace(/\(\s+/g, '(')
+    .replace(/\s+\)/g, ')')
+    .replace(/(\s*[·•|;]\s*){2,}/g, ' · ')
+    .replace(/^[\s·•|;,+/–—\-]+/, '')
+    .replace(/[\s·•|;,+/–—\-]+$/, '')
+    .replace(/\(\s*[·•|;,+/–—\-]+\s*/g, '(')
+    .replace(/\s*[·•|;,+/–—\-]+\s*\)/g, ')')
+    .replace(/\(\s*\)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function deduplicateTopLevelDelimiters(
+  segment: string,
+  externalContext: string,
+  sepRegex: RegExp,
+  defaultJoiner: string,
+  dropIfInExternal: boolean
+): string {
+  const { parts, seps } = splitTopLevelByRegex(segment, sepRegex);
+  if (parts.length <= 1) return segment.trim();
+
+  const kept: string[] = [];
+  const keptSeps: string[] = [];
+
+  for (let i = 0; i < parts.length; i++) {
+    const rawPart = parts[i].trim();
+    if (!rawPart) continue;
+    const partCanon = canonicalizePhrase(rawPart);
+    if (!partCanon) continue;
+
+    if (dropIfInExternal && externalContext && containsCanonicalPhrase(externalContext, rawPart)) {
+      continue;
+    }
+
+    if (kept.some((k) => canonicalizePhrase(k) === partCanon || containsCanonicalPhrase(k, rawPart))) {
+      continue;
+    }
+
+    const subsumedIdx = kept.findIndex((k) => containsCanonicalPhrase(rawPart, k));
+    if (subsumedIdx >= 0) {
+      kept[subsumedIdx] = rawPart;
+      continue;
+    }
+
+    if (kept.length > 0) {
+      keptSeps.push(seps[i - 1] || defaultJoiner);
+    }
+    kept.push(rawPart);
+  }
+
+  if (kept.length === 0) return '';
+  let rebuilt = kept[0];
+  for (let i = 1; i < kept.length; i++) {
+    rebuilt += `${keptSeps[i - 1]}${kept[i]}`;
+  }
+  return rebuilt;
+}
+
+interface TopLevelSpan {
+  type: 'text' | 'paren';
+  value: string;
+}
+
+function parseTopLevelSpans(input: string): TopLevelSpan[] {
+  const spans: TopLevelSpan[] = [];
+  let depth = 0;
+  let bufStart = 0;
+
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    if (ch === '(') {
+      if (depth === 0) {
+        if (i > bufStart) {
+          spans.push({ type: 'text', value: input.slice(bufStart, i) });
+        }
+        bufStart = i + 1;
+      }
+      depth++;
+    } else if (ch === ')') {
+      if (depth > 0) {
+        depth--;
+        if (depth === 0) {
+          spans.push({ type: 'paren', value: input.slice(bufStart, i) });
+          bufStart = i + 1;
+        }
+      }
+    }
+  }
+
+  if (bufStart < input.length) {
+    if (depth > 0) {
+      // Unclosed paren at end: treat remainder cleanly as paren content
+      spans.push({ type: 'paren', value: input.slice(bufStart) });
+    } else {
+      spans.push({ type: 'text', value: input.slice(bufStart) });
+    }
+  }
+
+  return spans;
+}
+
+function cleanParentheticalContent(
+  rawInner: string,
+  externalContext: string,
+  externalBreakKeys: Set<string>
+): string {
+  const normalizedInner = (rawInner || '')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/（/g, '(')
+    .replace(/）/g, ')')
+    .trim();
+  if (!normalizedInner) return '';
+
+  // 1. Recursively clean any nested parentheses inside `rawInner`
+  let work = normalizedInner;
+  if (work.includes('(')) {
+    const innerSpans = parseTopLevelSpans(work);
+    const innerOuterText = innerSpans
+      .filter((s) => s.type === 'text')
+      .map((s) => s.value)
+      .join(' ');
+    let localContext = `${externalContext} ${innerOuterText}`.trim();
+    const localBreaks = new Set(externalBreakKeys);
+    for (const b of extractBreakKeyEntries(innerOuterText)) {
+      if (!b.session) localBreaks.add(b.key);
+    }
+
+    let rebuilt = '';
+    for (const sp of innerSpans) {
+      if (sp.type === 'text') {
+        rebuilt += sp.value;
+      } else {
+        const cleanedNested = cleanParentheticalContent(sp.value, localContext, localBreaks);
+        if (cleanedNested) {
+          const needsSpaceBefore = rebuilt.length > 0 && !/[\s(\[{/·•|+]$/.test(rebuilt);
+          rebuilt += `${needsSpaceBefore ? ' ' : ''}(${cleanedNested})`;
+          localContext += ` ${cleanedNested}`;
+          for (const b of extractBreakKeyEntries(cleanedNested)) {
+            if (!b.session) localBreaks.add(b.key);
+          }
+        }
+      }
+    }
+    work = rebuilt;
+  }
+
+  work = collapseAdjacentRepeatedTokens(work);
+  work = stripDuplicateBreakCounts(work, externalBreakKeys);
+  work = cleanupDanglingPunctuation(work);
+  if (!work) return '';
+
+  // 2. Deduplicate top-level clause delimiters (`·`, `•`, `|`, `;`, `,` non-numeric)
+  const clauseSep = /\s*[·•|;]\s*|\s*,\s+(?!\d)|\s*,(?=\s*[^\d\s])/g;
+  const { parts: rawClauses, seps: rawSeps } = splitTopLevelByRegex(work, clauseSep);
+
+  const keptClauses: string[] = [];
+  const keptSeps: string[] = [];
+
+  for (let i = 0; i < rawClauses.length; i++) {
+    let clause = collapseAdjacentRepeatedTokens(rawClauses[i]);
+    clause = cleanupDanglingPunctuation(clause);
+    if (!clause) continue;
+
+    // Deduplicate `/` subparts within a clause (keeping bilingual pairs like `บุฟเฟ่ต์ / Buffet`)
+    clause = deduplicateTopLevelDelimiters(clause, '', /\s*\/\s*/g, ' / ', false);
+    // Deduplicate `+` subparts within a clause (e.g. `เช้า + เช้า` -> `เช้า`, keeping `เช้า + บ่าย`)
+    clause = deduplicateTopLevelDelimiters(clause, '', /\s*\+\s*/g, ' + ', false);
+    clause = cleanupDanglingPunctuation(clause);
+    if (!clause) continue;
+
+    // Check against external context (text outside or in earlier parentheses)
+    if (externalContext && containsCanonicalPhrase(externalContext, clause)) {
+      continue;
+    }
+
+    const clauseCanon = canonicalizePhrase(clause);
+    if (!clauseCanon) continue;
+
+    // Check against clauses already kept in this parenthetical
+    if (
+      keptClauses.some(
+        (k) => canonicalizePhrase(k) === clauseCanon || containsCanonicalPhrase(k, clause)
+      )
+    ) {
+      continue;
+    }
+
+    const subsumedIdx = keptClauses.findIndex((k) => containsCanonicalPhrase(clause, k));
+    if (subsumedIdx >= 0) {
+      keptClauses[subsumedIdx] = clause;
+      continue;
+    }
+
+    if (keptClauses.length > 0) {
+      keptSeps.push(rawSeps[i - 1] || ' · ');
+    }
+    keptClauses.push(clause);
+  }
+
+  if (keptClauses.length === 0) return '';
+
+  let joined = keptClauses[0];
+  for (let i = 1; i < keptClauses.length; i++) {
+    const sep = /^\s*,\s*$/.test(keptSeps[i - 1]) ? ', ' : ` ${keptSeps[i - 1].trim()} `;
+    joined += `${sep}${keptClauses[i]}`;
+  }
+
+  joined = stripDuplicateBreakCounts(joined, externalBreakKeys);
+  joined = collapseAdjacentRepeatedTokens(joined);
+  joined = cleanupDanglingPunctuation(joined);
+
+  if (externalContext && joined && containsCanonicalPhrase(externalContext, joined)) {
+    return '';
+  }
+
+  return joined;
+}
+
+function cleanSingleLineDescription(rawLine: string, priorLinesContext: string): string {
+  const line = (rawLine || '')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/（/g, '(')
+    .replace(/）/g, ')')
+    .trim();
+  if (!line) return '';
+
+  const spans = parseTopLevelSpans(line);
+
+  // Clean outer text segments first so we have a clean outer context for parentheses
+  const outerBreakKeys = new Set<string>();
+  const cleanedSpans: TopLevelSpan[] = [];
+  let outerAllText = priorLinesContext ? `${priorLinesContext} ` : '';
+
+  for (const sp of spans) {
+    if (sp.type === 'text') {
+      const leadingMatch = sp.value.match(/^(\s*[·•|;]\s*|\s+)/);
+      const trailingMatch = sp.value.match(/(\s*[·•|;]\s*|\s+)$/);
+      const leadingSep = leadingMatch ? leadingMatch[0] : '';
+      const trailingSep =
+        trailingMatch && leadingSep.length < sp.value.length ? trailingMatch[0] : '';
+      const coreRaw = sp.value.slice(
+        leadingSep.length,
+        sp.value.length - trailingSep.length
+      );
+
+      let t = collapseAdjacentRepeatedTokens(coreRaw);
+      t = stripDuplicateBreakCounts(t, outerBreakKeys);
+      t = deduplicateTopLevelDelimiters(t, '', /\s*[·•|;]\s*/g, ' • ', false);
+      for (const b of extractBreakKeyEntries(t)) {
+        if (!b.session) outerBreakKeys.add(b.key);
+      }
+      outerAllText += ` ${t}`;
+      const restored = t
+        ? `${leadingSep}${t}${trailingSep}`
+        : leadingSep || trailingSep;
+      cleanedSpans.push({ type: 'text', value: restored });
+    } else {
+      cleanedSpans.push(sp);
+    }
+  }
+
+  let seenContext = outerAllText.trim();
+  const seenBreakKeys = new Set(outerBreakKeys);
+  let output = '';
+
+  for (const sp of cleanedSpans) {
+    if (sp.type === 'text') {
+      output += sp.value;
+    } else {
+      const cleanedInner = cleanParentheticalContent(sp.value, seenContext, seenBreakKeys);
+      if (cleanedInner) {
+        const needsSpaceBefore = output.length > 0 && !/[\s(\[{/·•|+]$/.test(output);
+        output += `${needsSpaceBefore ? ' ' : ''}(${cleanedInner})`;
+        seenContext += ` ${cleanedInner}`;
+        for (const b of extractBreakKeyEntries(cleanedInner)) {
+          if (!b.session) seenBreakKeys.add(b.key);
+        }
+      }
+    }
+  }
+
+  // Final tidy-up of spaces & dangling bullets left after dropping empty parens
+  output = output
+    .replace(/\s+/g, ' ')
+    .replace(/\(\s+/g, '(')
+    .replace(/\s+\)/g, ')')
+    .replace(/\)\(/g, ') (')
+    .replace(/([)\wก-๙])\(/g, '$1 (')
+    .replace(/(\s*[·•]\s*){2,}/g, ' • ')
+    .replace(/^\s*[·•|,;]+\s*/, '')
+    .replace(/\s*[·•|,;]+\s*$/, '')
+    .trim();
+
+  return output;
+}
+
+/**
+ * Clean redundant/duplicated words, clauses, or repeated break counts inside
+ * parentheses and across item/food descriptions for clean quotation, print, and PDF display.
+ */
+export function cleanItemDescription(rawDesc: string): string {
+  if (!rawDesc || typeof rawDesc !== 'string') return '';
+  const lines = rawDesc.split(/\r?\n/);
+  const cleanedLines: string[] = [];
+  let priorContext = '';
+
+  for (const line of lines) {
+    const cleaned = cleanSingleLineDescription(line, priorContext);
+    if (cleaned) {
+      cleanedLines.push(cleaned);
+      priorContext += ` ${cleaned}`;
+    }
+  }
+
+  return cleanedLines.join('\n').trim();
+}
+
 function appendUniqueClause(base: string, clause?: string): string {
   const c = (clause || '').trim();
-  if (!c) return base;
-  if (!base) return c;
-  const normBase = base.toLowerCase().replace(/\s+/g, ' ');
-  const normClause = c.toLowerCase().replace(/\s+/g, ' ');
-  if (normBase.includes(normClause)) return base;
-  return `${base} (${c})`;
+  if (!c) return cleanItemDescription(base);
+  if (!base) return cleanItemDescription(c);
+  if (containsCanonicalPhrase(base, c)) return cleanItemDescription(base);
+  return cleanItemDescription(`${base} (${c})`);
 }
 
 /**
@@ -289,16 +804,17 @@ export function buildUpstreamFoodDescription(
   meta: UpstreamFoodMeta,
   fallbackLabel?: string
 ): string {
-  let base = (
-    meta.name ||
-    meta.description ||
-    meta.title ||
-    meta.label ||
-    fallbackLabel ||
-    'ค่าบริการอาหารและเครื่องดื่ม'
-  ).trim();
+  let base = cleanItemDescription(
+    (
+      meta.name ||
+      meta.description ||
+      meta.title ||
+      meta.label ||
+      fallbackLabel ||
+      'ค่าบริการอาหารและเครื่องดื่ม'
+    ).trim()
+  );
 
-  // If raw formula/details string was passed directly in `details` with " · ", split and include only unseen parts
   const subOption = (meta.subOptionLabel || '').trim();
   const breakCount =
     meta.breakCount !== undefined && Number.isFinite(Number(meta.breakCount)) && Number(meta.breakCount) > 0
@@ -310,12 +826,19 @@ export function buildUpstreamFoodDescription(
 
   const detailSegments: string[] = [];
   const pushSegmentIfNew = (seg?: string) => {
-    const clean = (seg || '').trim();
+    const clean = cleanItemDescription((seg || '').trim());
     if (!clean) return;
-    const normBase = base.toLowerCase().replace(/\s+/g, ' ');
-    const normClean = clean.toLowerCase().replace(/\s+/g, ' ');
-    if (normBase.includes(normClean)) return;
-    if (detailSegments.some((s) => s.toLowerCase().replace(/\s+/g, ' ').includes(normClean))) {
+    if (containsCanonicalPhrase(base, clean)) return;
+    if (
+      detailSegments.some(
+        (s) => canonicalizePhrase(s) === canonicalizePhrase(clean) || containsCanonicalPhrase(s, clean)
+      )
+    ) {
+      return;
+    }
+    const subsumedIdx = detailSegments.findIndex((s) => containsCanonicalPhrase(clean, s));
+    if (subsumedIdx >= 0) {
+      detailSegments[subsumedIdx] = clean;
       return;
     }
     detailSegments.push(clean);
@@ -325,17 +848,21 @@ export function buildUpstreamFoodDescription(
   pushSegmentIfNew(breakLabel);
 
   if (meta.details) {
-    for (const part of meta.details.split(/\s*·\s*/)) {
+    for (const part of meta.details.split(/\s*[·•]\s*/)) {
       pushSegmentIfNew(part);
     }
   }
-  pushSegmentIfNew(meta.formulaNote);
+  if (meta.formulaNote) {
+    for (const part of meta.formulaNote.split(/\s*[·•]\s*/)) {
+      pushSegmentIfNew(part);
+    }
+  }
 
   if (detailSegments.length > 0) {
     base = appendUniqueClause(base, detailSegments.join(' · '));
   }
 
-  return base;
+  return cleanItemDescription(base);
 }
 
 const GENERIC_FOOD_DESC_SET = new Set([
@@ -583,13 +1110,21 @@ export function deduplicateFoodItems(
     if (!rawItem || typeof rawItem !== 'object') continue;
 
     if (!isFoodOrCateringItem(rawItem)) {
-      result.push(rawItem);
+      const cleanedNonFoodDesc = cleanItemDescription(rawItem.description || '');
+      result.push(
+        cleanedNonFoodDesc === (rawItem.description || '')
+          ? rawItem
+          : { ...rawItem, description: cleanedNonFoodDesc }
+      );
       continue;
     }
 
+    const cleanedFoodDesc = cleanItemDescription(
+      rawItem.description || 'ค่าบริการอาหารและเครื่องดื่ม'
+    );
     const normalizedFood: QuotationItem = {
       ...rawItem,
-      description: (rawItem.description || 'ค่าบริการอาหารและเครื่องดื่ม').trim(),
+      description: cleanedFoodDesc || 'ค่าบริการอาหารและเครื่องดื่ม',
       discountPercent: 0,
       usageTime: '',
       eventTime: '',

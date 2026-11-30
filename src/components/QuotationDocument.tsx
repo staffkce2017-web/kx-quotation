@@ -32,6 +32,7 @@ import {
   isFoodOrCateringItem,
   normalizeComparableDate,
   computeItemsTotalAmount,
+  cleanItemDescription,
 } from '../utils/foodDeduplication';
 
 function ProcessedSignatureImg({ src, alt, height, className }: { src: string; alt: string; height: number; className: string }) {
@@ -99,6 +100,8 @@ export function consolidateDocumentItems(items: QuotationItem[]): QuotationItem[
     if (openCount > closeCount) {
       cleanDesc += ')'.repeat(openCount - closeCount);
     }
+
+    cleanDesc = cleanItemDescription(cleanDesc);
 
     const isFood = isFoodOrCateringItem(item) || isFoodOrCateringItem(cleanDesc);
     const time = isFood ? '' : (item.usageTime || item.eventTime || '').trim();
@@ -771,7 +774,7 @@ export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
                       </div>
                     )}
                     <div className="font-normal text-neutral-900 whitespace-pre-line">
-                      {isEn ? translatePhrase(cleanDescription) : restorePhraseToThai(cleanDescription)}
+                      {cleanItemDescription(isEn ? translatePhrase(cleanDescription) : restorePhraseToThai(cleanDescription))}
                     </div>
                     {(hasDate || hasTime) && (
                       <div className="text-[11px] text-neutral-800 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-tight">
