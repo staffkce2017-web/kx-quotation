@@ -1130,7 +1130,11 @@ export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
             name: quotation.signatures.receivedBy.name,
             signatureUrl: quotation.signatures.receivedBy.signatureUrl,
             date: quotation.signatures.receivedBy.date,
-            mode: quotation.signatures.receivedBy.mode || (quotation.signatures.receivedBy.signatureUrl ? 'image' : quotation.signatures.receivedBy.name ? 'text' : 'handwrite'),
+            mode: quotation.signatures.receivedBy.mode === 'handwrite'
+              ? 'handwrite'
+              : quotation.signatures.receivedBy.signatureUrl
+              ? 'image'
+              : 'handwrite',
             enabled: quotation.signatures.receivedBy.enabled !== false,
           },
           {
@@ -1199,6 +1203,7 @@ export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
                 {rows.map((row, rIdx) => (
                   <tr key={rIdx}>
                     {row.map((sig, sIdx) => {
+                      const isReceivedBy = sig.id === 'receivedBy';
                       const isHandwrite = sig.mode === 'handwrite' || (!sig.signatureUrl && !sig.name);
                       return (
                         <td
@@ -1218,6 +1223,10 @@ export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
                                   height={sigHeight}
                                   className="max-w-[115px] object-contain mb-0.5"
                                 />
+                              ) : isReceivedBy ? (
+                                <div className="w-full flex flex-col items-center justify-end">
+                                  <div className="w-28 sm:w-34 border-b border-neutral-400 border-dotted mb-1"></div>
+                                </div>
                               ) : isHandwrite ? (
                                 <div className="w-full flex flex-col items-center justify-end">
                                   <div className="w-28 sm:w-34 border-b border-neutral-400 border-dotted mb-1"></div>
