@@ -230,6 +230,26 @@ export function buildBookingQuotationRecord(
       paymentDueDate: quotation.paymentDueDate || '',
       cancellationNoticeDate: quotation.cancellationNoticeDate || '',
       specialRemarks: quotation.specialRemarks || '',
+      paymentTermType: quotation.paymentTermType,
+      overtimeNote: quotation.overtimeNote,
+      customPaymentTermsText: quotation.customPaymentTermsText,
+      customPaymentTermsTextEn: quotation.customPaymentTermsTextEn,
+      paymentLanguage: quotation.paymentLanguage,
+      language: quotation.language,
+      customerAddress: quotation.customer?.address || '',
+      customerContactPerson: quotation.customer?.contactPerson || '',
+      customerDiscountRate: quotation.customer?.discountRate ?? 0,
+      bankInfo: quotation.bankInfo
+        ? {
+            bankName: quotation.bankInfo.bankName,
+            branch: quotation.bankInfo.branch,
+            accountName: quotation.bankInfo.accountName,
+            accountNumber: quotation.bankInfo.accountNumber,
+            qrPromptPayCode: quotation.bankInfo.qrPromptPayCode,
+            qrType: quotation.bankInfo.qrType,
+            qrCustomPayload: quotation.bankInfo.qrCustomPayload,
+          }
+        : undefined,
     },
     createdAt: quotation.createdAt || nowIso,
     updatedAt: quotation.updatedAt || nowIso,
@@ -737,6 +757,8 @@ export async function findQuotationAcrossAllSources(
 }> {
   const fullRemoteQuotes: Quotation[] = [];
   const recordRemoteQuotes: Quotation[] = [];
+  const externalRemoteQuotes: Quotation[] = [];
+  const externalRecordQuotes: Quotation[] = [];
   const recordCandidates: BookingQuotationRecord[] = [];
   let matchedApiBookingPrefill: BookingPrefillParams | null = null;
 
@@ -777,16 +799,21 @@ export async function findQuotationAcrossAllSources(
     customerCode: criteria.customerCode?.trim() || undefined,
   };
 
-  const pushFullRemoteQuote = (q?: Quotation | null) => {
+  const pushFullRemoteQuote = (q?: Quotation | null, isExternal = false) => {
     if (!q || typeof q !== 'object') return;
-    fullRemoteQuotes.push(sanitizeQuotationFoodItems(q));
+    const cleaned = sanitizeQuotationFoodItems(q);
+    if (isExternal) externalRemoteQuotes.push(cleaned);
+    else fullRemoteQuotes.push(cleaned);
   };
 
-  const pushRemoteRecord = (rec?: BookingQuotationRecord | null) => {
+  const pushRemoteRecord = (rec?: BookingQuotationRecord | null, isExternal = false) => {
     if (!rec || typeof rec !== 'object') return;
     recordCandidates.push(rec);
     const built = buildQuotationFromBookingRecord(rec);
-    if (built) recordRemoteQuotes.push(built);
+    if (built) {
+      if (isExternal) externalRecordQuotes.push(built);
+      else recordRemoteQuotes.push(built);
+    }
   };
 
   const mergeApiBookingPrefill = (candidate: BookingPrefillParams | null, sourceUrl: string) => {
@@ -873,28 +900,40 @@ export async function findQuotationAcrossAllSources(
       ? r.items
       : null;
 
+    const isExternalSourceUrl = (() => {
+      if (sourceUrl.startsWith('/api/')) return false;
+      if (typeof window !== 'undefined') {
+        try {
+          return new URL(sourceUrl, window.location.origin).origin !== window.location.origin;
+        } catch {
+          return true;
+        }
+      }
+      return true;
+    })();
+
     const inspectEntry = (entry: any) => {
       if (!entry || typeof entry !== 'object') return;
       if (Array.isArray(entry.items) && entry.items.length > 0 && entry.customer && typeof entry.customer === 'object') {
-        pushFullRemoteQuote(entry as Quotation);
+        pushFullRemoteQuote(entry as Quotation, isExternalSourceUrl);
       }
       if (entry.quotation && typeof entry.quotation === 'object') {
-        pushFullRemoteQuote(entry.quotation as Quotation);
+        pushFullRemoteQuote(entry.quotation as Quotation, isExternalSourceUrl);
       }
       if (entry.quotationData && typeof entry.quotationData === 'object') {
-        pushFullRemoteQuote(entry.quotationData as Quotation);
+        pushFullRemoteQuote(entry.quotationData as Quotation, isExternalSourceUrl);
       }
       if (entry.record && typeof entry.record === 'object') {
-        pushRemoteRecord(entry.record as BookingQuotationRecord);
+        pushRemoteRecord(entry.record as BookingQuotationRecord, isExternalSourceUrl);
         if (entry.record.quotationData) {
-          pushFullRemoteQuote(entry.record.quotationData as Quotation);
+          pushFullRemoteQuote(entry.record.quotationData as Quotation, isExternalSourceUrl);
         }
       }
       if (
         (entry.bookingId || entry.bookingCode || entry.confirmationNumber) &&
         (entry.quotationId || entry.summary?.items || entry.quotationData)
       ) {
-        pushRemoteRecord(entry as BookingQuotationRecord);
+        pushRemoteRecord(entry as BookingQuotationRecord, isExternalSourceUrl);
       }
       const parsedPrefill = parseBookingPrefillFromObject(entry);
       if (parsedPrefill) {
@@ -1121,7 +1160,7 @@ export async function findQuotationAcrossAllSources(
             const json = await resp.json();
             if (json?.quotation) pushFullRemoteQuote(json.quotation as Quotation);
             if (Array.isArray(json?.items)) {
-              (json.items as Quotation[]).forEach(pushFullRemoteQuote);
+              (json.items as Quotation[]).forEach((item) => pushFullRemoteQuote(item));
             }
             if (json?.record) pushRemoteRecord(json.record as BookingQuotationRecord);
           })
@@ -1216,21 +1255,29 @@ export async function findQuotationAcrossAllSources(
 
   await Promise.all(tasks);
 
-  const pickBestRemote = () => {
+  const pickFromBuckets = (fullList: Quotation[], recList: Quotation[]): Quotation | null => {
     const bestFull = hasPrimaryKey
-      ? pickBestMatchingQuotation(fullRemoteQuotes, normalizedCriteria)
-      : fullRemoteQuotes[0] || null;
+      ? pickBestMatchingQuotation(fullList, normalizedCriteria)
+      : fullList[0] || null;
     const bestRec = hasPrimaryKey
-      ? pickBestMatchingQuotation(recordRemoteQuotes, normalizedCriteria)
-      : recordRemoteQuotes[0] || null;
+      ? pickBestMatchingQuotation(recList, normalizedCriteria)
+      : recList[0] || null;
     if (bestFull && bestRec) {
       const fullTime =
         new Date(bestFull.updatedAt || bestFull.issuedAt || bestFull.createdAt || 0).getTime() || 0;
       const recTime =
         new Date(bestRec.updatedAt || bestRec.issuedAt || bestRec.createdAt || 0).getTime() || 0;
-      return fullTime >= recTime ? bestFull : bestRec;
+      // Prefer full authoritative Quotation over compact record whenever full is at least as new (or within 2s of same save)
+      return fullTime >= recTime - 2000 ? bestFull : bestRec;
     }
     return bestFull || bestRec || null;
+  };
+
+  const pickBestRemote = () => {
+    return (
+      pickFromBuckets(fullRemoteQuotes, recordRemoteQuotes) ||
+      pickFromBuckets(externalRemoteQuotes, externalRecordQuotes)
+    );
   };
 
   let bestRemote = pickBestRemote();

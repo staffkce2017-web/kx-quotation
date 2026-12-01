@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Quotation } from '../types';
 import { QuotationDocument } from './QuotationDocument';
 import { AnnexDocument } from './AnnexDocument';
@@ -44,8 +44,11 @@ export const PrintView: React.FC<PrintViewProps> = ({
     }
   };
 
+  const hasTriggeredAutoActionRef = useRef(false);
+
   // Automatically trigger PDF download (when download=pdf) or browser print dialog once fonts are loaded
   useEffect(() => {
+    if (hasTriggeredAutoActionRef.current) return;
     let isCancelled = false;
 
     const prepareAction = async () => {
@@ -59,7 +62,8 @@ export const PrintView: React.FC<PrintViewProps> = ({
 
       if (!isCancelled) {
         setTimeout(() => {
-          if (isCancelled) return;
+          if (isCancelled || hasTriggeredAutoActionRef.current) return;
+          hasTriggeredAutoActionRef.current = true;
           if (autoDownloadPdf) {
             handleDownloadPDF();
             return;
@@ -83,7 +87,7 @@ export const PrintView: React.FC<PrintViewProps> = ({
     return () => {
       isCancelled = true;
     };
-  }, [autoDownloadPdf, quotation.id, selectedPage]);
+  }, [autoDownloadPdf, quotation.id, quotation.updatedAt, selectedPage]);
 
   const handleManualPrint = () => {
     try {

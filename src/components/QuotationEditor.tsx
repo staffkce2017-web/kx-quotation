@@ -727,10 +727,14 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
           : hasExplicitTime
           ? (it.usageTime || it.eventTime || '')
           : (isNonRoom ? '' : (fallbackEventTime || ''));
+        const preserveExplicitDiscount = (Number(it.discountPercent) || 0) > 0;
         return normalizeQuotationItemUnit({
           ...it,
           description: desc,
-          discountPercent: isNonRoom ? 0 : (it.discountPercent ?? 0),
+          discountPercent:
+            isNonRoom && !preserveExplicitDiscount && !initialQuotation?.id
+              ? 0
+              : (Number(it.discountPercent) || 0),
           usageDate: resolvedDate,
           eventDate: resolvedDate,
           usageTime: resolvedTime,
@@ -819,6 +823,12 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     if (initialQuotation.cancellationNoticeDate) {
       setCancellationNoticeDate(initialQuotation.cancellationNoticeDate);
     }
+    if (initialQuotation.overtimeNote !== undefined) {
+      setOvertimeNote(initialQuotation.overtimeNote);
+    }
+    if (initialQuotation.specialRemarks !== undefined) {
+      setSpecialRemarks(initialQuotation.specialRemarks);
+    }
   }, [initialQuotation]);
   const [customPaymentTermsText, setCustomPaymentTermsText] = useState<string>(
     initialQuotation?.translations?.th?.customPaymentTermsText ||
@@ -840,6 +850,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
   );
   const [overtimeNote, setOvertimeNote] = useState(
     initialQuotation?.overtimeNote || 'กรณีใช้งานเกิน 18.00 จะมีค่าบริการจัดสถานที่'
+  );
+  const [specialRemarks, setSpecialRemarks] = useState(
+    initialQuotation?.specialRemarks || ''
   );
   // เพิ่ม State สำหรับเก็บรูปโลโก้และข้อความหัวกระดาษ + ข้อมูลบริษัท (โหลดค่าจาก localStorage หรือค่าเริ่มต้น)
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -2194,18 +2207,25 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
           }
         }
 
-        if (isNoDiscountItem(updated.description)) {
+        const preserveExistingDisc = (Number(updated.discountPercent) || 0) > 0;
+        const blockNoDiscount =
+          isNoDiscountItem(updated.description) &&
+          !preserveExistingDisc &&
+          field !== 'discountPercent';
+
+        if (blockNoDiscount) {
           updated.discountPercent = 0;
         }
 
         // Recalculate amount if quantity, unitPrice, or discount changes
         const qty = field === 'quantity' ? (value === '' ? 0 : Number(value)) : (updated.quantity || 1);
         const price = field === 'unitPrice' ? (value === '' ? 0 : Number(value)) : (updated.unitPrice || 0);
-        const disc = isNoDiscountItem(updated.description)
-          ? 0
-          : field === 'discountPercent'
-          ? (value === '' ? 0 : Number(value))
-          : (updated.discountPercent || 0);
+        const disc =
+          field === 'discountPercent'
+            ? (value === '' ? 0 : Number(value))
+            : blockNoDiscount
+            ? 0
+            : (updated.discountPercent || 0);
         
         const subtotal = (isNaN(qty) ? 0 : qty) * (isNaN(price) ? 0 : price);
         const validDisc = isNaN(disc) ? 0 : Math.max(0, Math.min(100, disc));
@@ -2633,7 +2653,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     customPaymentTermsText: customPaymentTermsText || '',
     customPaymentTermsTextEn: customPaymentTermsTextEn || '',
     overtimeNote,
-    specialRemarks: '',
+    specialRemarks,
     bankInfo: {
       bankName,
       branch: bankBranch,
@@ -2755,7 +2775,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     customPaymentTermsTextEn,
     paymentLanguage,
     overtimeNote,
-    specialRemarks: '',
+    specialRemarks,
     bankInfo: { ...currentQuotation.bankInfo },
     headerTitle,
     headerSubtitle,
@@ -2771,6 +2791,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     if (snapshot.customPaymentTermsTextEn !== undefined) setCustomPaymentTermsTextEn(snapshot.customPaymentTermsTextEn);
     if (snapshot.paymentLanguage) setPaymentLanguage(snapshot.paymentLanguage);
     if (snapshot.overtimeNote !== undefined) setOvertimeNote(snapshot.overtimeNote);
+    if (snapshot.specialRemarks !== undefined) setSpecialRemarks(snapshot.specialRemarks);
     if (snapshot.bankInfo) {
       if (snapshot.bankInfo.bankName) setBankName(snapshot.bankInfo.bankName);
       if (snapshot.bankInfo.branch) setBankBranch(snapshot.bankInfo.branch);
@@ -7388,7 +7409,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         <label className="block text-[10px] text-neutral-500 font-semibold mb-0.5">
                           ส่วนลด (%)
                         </label>
-                        {isNoDiscountItem(item.description) ? (
+                        {isNoDiscountItem(item.description) && !(Number(item.discountPercent) > 0) ? (
                           <div className="w-full px-2 py-1 border border-neutral-200 rounded bg-neutral-100 text-center font-mono text-neutral-400 text-xs font-semibold select-none" title="รายการนี้ไม่มีส่วนลด">
                             - (ไม่มี)
                           </div>
@@ -8095,6 +8116,19 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   onChange={(e) => setOvertimeNote(e.target.value)}
                   className="w-full text-sm border border-gray-300 rounded-md p-2 focus:ring-2 focus:ring-blue-500"
                   placeholder="พิมพ์หมายเหตุ 3 บรรทัดที่นี่..."
+                />
+              </div>
+
+              <div className="text-xs">
+                <label className="block text-xs font-medium text-gray-600 mb-1">
+                  หมายเหตุเพิ่มเติม (แสดงท้ายตารางใบเสนอราคา)
+                </label>
+                <textarea
+                  rows={2}
+                  value={specialRemarks}
+                  onChange={(e) => setSpecialRemarks(e.target.value)}
+                  className="w-full text-sm border border-gray-300 rounded-md p-2 focus:ring-2 focus:ring-blue-500"
+                  placeholder="ระบุหมายเหตุเพิ่มเติม เช่น เงื่อนไขเฉพาะงานหรือรายละเอียดจากการจอง..."
                 />
               </div>
 

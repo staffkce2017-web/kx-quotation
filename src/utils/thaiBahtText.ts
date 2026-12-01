@@ -282,14 +282,16 @@ export function formatThaiDateRange(datesInput: string[] | string): string {
  */
 export function isNoDiscountItem(description: string): boolean {
   const d = (description || '').toLowerCase();
-  return (
+
+  // First explicitly allow food/catering/beverage/corkage/overtime/equipment as non-discountable
+  const isExplicitNonDiscount =
     d.includes('อาหาร') ||
     d.includes('เบรค') ||
     d.includes('เบรก') ||
     d.includes('เครื่องดื่ม') ||
     d.includes('ของว่าง') ||
     d.includes('snack') ||
-    d.includes('break') ||
+    /(?:^|[\s(/\-:,])breaks?(?:$|[\s)/\-:,])/i.test(d) ||
     d.includes('coffee') ||
     d.includes('catering') ||
     d.includes('บุฟเฟ่ต์') ||
@@ -304,18 +306,41 @@ export function isNoDiscountItem(description: string): boolean {
     d.includes('breakfast') ||
     d.includes('นำเข้า') ||
     d.includes('corkage') ||
+    d.includes('โอที') ||
+    d.includes('ล่วงเวลา') ||
+    d.includes('เกินเวลา') ||
+    d.includes('overtime') ||
+    /(?:^|[\s(/\-:,])ot(?:$|[\s)/\-:,])/i.test(d) ||
+    d.includes('ค่าจั๊มไฟ') ||
+    d.includes('ค่าน้ำดื่ม') ||
+    d.includes('ค่าบริการจัดสถานที่') ||
+    d.includes('บริการจัดสถานที่') ||
+    d.includes('ค่าบริการล่วงเวลา') ||
+    d.includes('ค่าบริการเกินเวลา');
+
+  if (isExplicitNonDiscount) return true;
+
+  // Room/venue rentals can include words like "บริการสถานที่" or "บริการจองห้องสัมมนา" — they ARE discountable
+  const isRoomOrVenue =
+    d.includes('ค่าเช่าห้อง') ||
+    d.includes('ค่าห้อง') ||
+    d.includes('ห้องประชุม') ||
+    d.includes('ห้องสัมมนา') ||
+    d.includes('ห้องอบรม') ||
+    d.includes('ห้องจัดงาน') ||
+    d.includes('room rental') ||
+    d.includes('hall') ||
+    d.includes('auditorium');
+
+  if (isRoomOrVenue) return false;
+
+  return (
     d.includes('อุปกรณ์') ||
     d.includes('projector') ||
     d.includes('โปรเจคเตอร์') ||
     d.includes('ไมค์') ||
     d.includes('เครื่องเสียง') ||
-    d.includes('บริการ') ||
-    d.includes('ค่าบริการ') ||
-    d.includes('โอที') ||
-    d.includes('ล่วงเวลา') ||
-    d.includes('เกินเวลา') ||
-    d.includes('overtime') ||
-    /(?:^|[\s(/\-:,])ot(?:$|[\s)/\-:,])/i.test(d)
+    d.includes('ค่าบริการเพิ่มเติม')
   );
 }
 

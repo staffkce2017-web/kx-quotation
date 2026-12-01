@@ -186,10 +186,32 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
       return built;
     };
 
+    const criteriaKey = JSON.stringify({
+      bookingId: criteria.bookingId || '',
+      bookingCode: criteria.bookingCode || '',
+      confirmationNumber: criteria.confirmationNumber || '',
+      quotationNumber: criteria.quotationNumber || '',
+      customerCode: criteria.customerCode || '',
+      quoteId: criteria.quoteId || '',
+      apiUrl: effectiveApiUrl || '',
+    });
+
     const resolveAll = async () => {
-      setIsLoading(true);
-      setResolvedQuotation(null);
-      setResolvedFromPersistentSource(false);
+      const storageKey = '__kq_viewer_last_criteria__';
+      const prevKey =
+        typeof window !== 'undefined'
+          ? (window as unknown as Record<string, string>)[storageKey]
+          : undefined;
+      const isSameCriteria = prevKey === criteriaKey;
+      if (typeof window !== 'undefined') {
+        (window as unknown as Record<string, string>)[storageKey] = criteriaKey;
+      }
+
+      if (!isSameCriteria) {
+        setIsLoading(true);
+        setResolvedQuotation(null);
+        setResolvedFromPersistentSource(false);
+      }
 
       try {
         // 1. Query Cloud Firestore, Express Server API, and external apiUrl (with strict match check)
@@ -216,7 +238,7 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
           const memTime =
             new Date(memMatch.updatedAt || memMatch.issuedAt || memMatch.createdAt || 0).getTime() ||
             0;
-          bestPersistent = memTime >= remoteTime ? memMatch : remote.quotation;
+          bestPersistent = memTime > remoteTime ? memMatch : remote.quotation;
         } else {
           bestPersistent = remote.quotation || memMatch || null;
         }

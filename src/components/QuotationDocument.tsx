@@ -14,7 +14,6 @@ import {
   formatEnglishDateSmart,
   formatEnglishDateRange,
   translateThaiDateToEnglish,
-  isNoDiscountItem,
 } from '../utils/thaiBahtText';
 import { generatePromptPayPayload } from '../utils/promptpay';
 import { MapPin, Phone } from 'lucide-react';
@@ -75,20 +74,14 @@ export function consolidateDocumentItems(items: QuotationItem[]): QuotationItem[
 
   for (const item of uniqueItems) {
     let cleanDesc = (item.description || '')
-      // 1. Remove day notes
+      // 1. Remove day notes (weekday/weekend tags auto-appended during drafting)
       .replace(/\s*•\s*วันธรรมดา\s*จันทร์\s*-\s*ศุกร์/gi, '')
       .replace(/\s*\(วันธรรมดา\s*จันทร์\s*-\s*ศุกร์\)/gi, '')
       .replace(/วันธรรมดา\s*จันทร์\s*-\s*ศุกร์/gi, '')
       .replace(/\s*•\s*วันเสาร์\s*-\s*อาทิตย์/gi, '')
       .replace(/\s*\(วันเสาร์\s*-\s*อาทิตย์\)/gi, '')
       .replace(/วันเสาร์\s*-\s*อาทิตย์/gi, '')
-      // 2. Remove half-day / full-day / hourly notes in parenthesis or standalone
-      .replace(/\s*\(\s*ครึ่งวัน[^)]*\)/gi, '')
-      .replace(/\s*\(\s*เต็มวัน[^)]*\)/gi, '')
-      .replace(/\s*\(\s*\d+\s*ชม\.?[^)]*\)/gi, '')
-      .replace(/\s*•\s*ครึ่งวัน[^\n)]*/gi, '')
-      .replace(/\s*•\s*เต็มวัน[^\n)]*/gi, '')
-      // 3. Clean up empty parentheses, dangling bullets or spaces
+      // 2. Clean up empty parentheses, dangling bullets or spaces
       .replace(/\(\s*•\s*/g, '(')
       .replace(/\(\s*\)/g, '')
       .replace(/\s*•\s*$/g, '')
@@ -111,7 +104,7 @@ export function consolidateDocumentItems(items: QuotationItem[]): QuotationItem[
     const isFood = isFoodOrCateringItem(normalizedItem) || isFoodOrCateringItem(cleanDesc);
     const time = isFood ? '' : (normalizedItem.usageTime || normalizedItem.eventTime || '').trim();
     const unitPrice = Number(normalizedItem.unitPrice) || 0;
-    const discountPercent = isFood ? 0 : (Number(normalizedItem.discountPercent) || 0);
+    const discountPercent = Number(normalizedItem.discountPercent) || 0;
     const unit = (normalizedItem.unit || '').trim();
     const itemDate = (normalizedItem.usageDate || normalizedItem.eventDate || '').trim();
     const normItemDate = normalizeComparableDate(itemDate);
@@ -123,7 +116,7 @@ export function consolidateDocumentItems(items: QuotationItem[]): QuotationItem[
         (isFood || (r.usageTime || r.eventTime || '').trim() === time) &&
         (r.jobTitle || '').trim() === itemJobTitle &&
         (Number(r.unitPrice) || 0) === unitPrice &&
-        (isFood || (Number(r.discountPercent) || 0) === discountPercent) &&
+        (Number(r.discountPercent) || 0) === discountPercent &&
         (r.unit || '').trim() === unit
     );
 
@@ -146,9 +139,10 @@ export function consolidateDocumentItems(items: QuotationItem[]): QuotationItem[
         : existingNormDates;
 
       const mergedQty = (Number(existing.quantity) || 1) + (Number(normalizedItem.quantity) || 1);
-      const subtotal = mergedQty * unitPrice;
-      const discountAmount = (subtotal * discountPercent) / 100;
-      const mergedAmount = Math.max(0, Math.round((subtotal - discountAmount) * 100) / 100);
+      const mergedAmount = Math.max(
+        0,
+        Math.round(((Number(existing.amount) || 0) + (Number(normalizedItem.amount) || 0)) * 100) / 100
+      );
       const formattedDateRange = formatThaiDateRange(dates);
 
       result[existingIndex] = {
@@ -813,7 +807,7 @@ export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
                     {formatCurrency(item.unitPrice)}
                   </td>
                   <td className={`${spacingClass.tableCellPy} px-1 text-center align-top tabular-nums w-14`}>
-                    {isNoDiscountItem(cleanDescription) || item.discountPercent <= 0 ? '-' : `${item.discountPercent}%`}
+                    {item.discountPercent > 0 ? `${item.discountPercent}%` : '-'}
                   </td>
                   <td className={`${spacingClass.tableCellPy} px-2 text-right align-top tabular-nums font-medium w-20`}>
                     {formatCurrency(item.amount)}
@@ -845,18 +839,37 @@ export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
                   <span className="font-normal text-neutral-900">{isEn ? 'Cancellation Notice Deadline :' : 'หากต้องการยกเลิกการใช้งานกรุณาแจ้ง :'}</span>{' '}
                   {isEn ? `by ${formatEnglishDate(quotation.cancellationNoticeDate, 'full')}` : `ภายในวันที่ ${formatThaiDate(quotation.cancellationNoticeDate, 'full')}`}
                 </div>
-                {settings.showOvertimeNote && quotation.overtimeNote && (() => {
-                  const cleanedOvertimeNote = quotation.overtimeNote
-                    .split(/\r?\n/)
-                    .filter((line) => !/^\s*(หมายเหตุเพิ่มเติม|Additional Remarks)\s*[:：]/i.test(line))
-                    .join('\n')
-                    .trim();
-                  if (!cleanedOvertimeNote) return null;
+                {(() => {
+                  const cleanedOvertimeNote =
+                    settings.showOvertimeNote && quotation.overtimeNote
+                      ? quotation.overtimeNote
+                          .split(/\r?\n/)
+                          .filter((line) => !/^\s*(หมายเหตุเพิ่มเติม|Additional Remarks)\s*[:：]/i.test(line))
+                          .join('\n')
+                          .trim()
+                      : '';
+                  const trimmedSpecialRemarks = quotation.specialRemarks?.trim() || '';
+                  const showSpecialRemarks =
+                    Boolean(trimmedSpecialRemarks) &&
+                    (!cleanedOvertimeNote || !cleanedOvertimeNote.includes(trimmedSpecialRemarks));
+
                   return (
-                    <div className="text-neutral-700">
-                      <span className="font-normal text-neutral-900">{isEn ? 'Note :' : 'หมายเหตุ :'}</span>{' '}
-                      {isEn ? translatePhrase(cleanedOvertimeNote) : cleanedOvertimeNote}
-                    </div>
+                    <>
+                      {cleanedOvertimeNote && (
+                        <div className="text-neutral-700 whitespace-pre-line">
+                          <span className="font-normal text-neutral-900">{isEn ? 'Note :' : 'หมายเหตุ :'}</span>{' '}
+                          {isEn ? translatePhrase(cleanedOvertimeNote) : cleanedOvertimeNote}
+                        </div>
+                      )}
+                      {showSpecialRemarks && (
+                        <div className="text-neutral-700 whitespace-pre-line">
+                          <span className="font-normal text-neutral-900">
+                            {isEn ? 'Additional Remarks :' : 'หมายเหตุเพิ่มเติม :'}
+                          </span>{' '}
+                          {isEn ? translatePhrase(trimmedSpecialRemarks) : trimmedSpecialRemarks}
+                        </div>
+                      )}
+                    </>
                   );
                 })()}
               </td>

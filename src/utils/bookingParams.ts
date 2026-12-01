@@ -52,6 +52,7 @@ export interface BookingIncomingLineItem {
   unitPrice?: number;
   price?: number;
   rate?: number;
+  originalAmount?: number;
   discountPercent?: number;
   discountAmount?: number;
   amount?: number;
@@ -102,6 +103,7 @@ export interface BookingPrefillParams {
 
   // Pricing, Fees, Discounts & Totals from line-oa-kx
   roomFee?: number;
+  roomOriginalFee?: number;
   roomQuantity?: number;
   roomUnit?: string;
   roomUnitPrice?: number;
@@ -313,13 +315,16 @@ function parseLineItemsArray(rawInput: unknown): BookingIncomingLineItem[] | und
     const formulaNote = cleanObjectString(obj.formulaNote ?? obj.formula_note, 400);
     const qty = parseNumberValue(obj.quantity ?? obj.qty ?? obj.count ?? obj.hours);
     const unitPrice = parseNumberValue(obj.unitPrice ?? obj.unit_price ?? obj.price ?? obj.rate);
+    const originalAmount = parseNumberValue(
+      obj.originalAmount ?? obj.original_amount ?? obj.originalPrice ?? obj.original_price ?? obj.grossAmount ?? obj.gross_amount
+    );
     const discountPercent = parseNumberValue(
       obj.discountPercent ?? obj.discount_percent ?? obj.discountRate ?? obj.discount_rate
     );
     const discountAmount = parseNumberValue(obj.discountAmount ?? obj.discount_amount);
     const amount = parseNumberValue(obj.amount ?? obj.total ?? obj.netAmount ?? obj.net_amount ?? obj.subtotal);
 
-    if (!desc && unitPrice === undefined && amount === undefined) continue;
+    if (!desc && unitPrice === undefined && originalAmount === undefined && amount === undefined) continue;
 
     const rawItemDate = cleanObjectString(obj.usageDate ?? obj.eventDate ?? obj.date, 64);
     const rawItemTime = cleanObjectString(obj.usageTime ?? obj.eventTime ?? obj.time ?? obj.timeRange, 64);
@@ -342,6 +347,7 @@ function parseLineItemsArray(rawInput: unknown): BookingIncomingLineItem[] | und
       quantity: qty,
       unit: cleanObjectString(obj.unit, 64),
       unitPrice,
+      originalAmount,
       discountPercent,
       discountAmount,
       amount,
@@ -977,6 +983,8 @@ export function parseBookingParamsFromSearch(
 
     // Room pricing
     roomFee: getFirstNumber([
+      'baseRoomFee',
+      'base_room_fee',
       'roomFee',
       'room_fee',
       'roomPrice',
@@ -995,6 +1003,18 @@ export function parseBookingParamsFromSearch(
       'rental_fee',
       'venueFee',
       'venue_fee',
+    ]),
+    roomOriginalFee: getFirstNumber([
+      'originalBaseRoomFee',
+      'original_base_room_fee',
+      'roomOriginalFee',
+      'room_original_fee',
+      'originalRoomFee',
+      'original_room_fee',
+      'originalRoomPrice',
+      'original_room_price',
+      'originalEstimatedPrice',
+      'original_estimated_price',
     ]),
     roomQuantity: getFirstNumber(['roomQuantity', 'room_quantity', 'roomQty', 'room_qty']),
     roomUnit: getFirst(['roomUnit', 'room_unit'], 64),
@@ -1846,6 +1866,8 @@ export function parseBookingPrefillFromObject(rawInput: unknown): BookingPrefill
     // Room pricing
     roomFee:
       pickNumberFromSources(feeSearchContainers, [
+        'baseRoomFee',
+        'base_room_fee',
         'roomFee',
         'room_fee',
         'roomPrice',
@@ -1865,6 +1887,19 @@ export function parseBookingPrefillFromObject(rawInput: unknown): BookingPrefill
         'venueFee',
         'venue_fee',
       ]) ?? pickNumberFromSources(roomSubObjects, ['fee', 'price', 'amount', 'total', 'rate']),
+    roomOriginalFee:
+      pickNumberFromSources(feeSearchContainers, [
+        'originalBaseRoomFee',
+        'original_base_room_fee',
+        'roomOriginalFee',
+        'room_original_fee',
+        'originalRoomFee',
+        'original_room_fee',
+        'originalRoomPrice',
+        'original_room_price',
+        'originalEstimatedPrice',
+        'original_estimated_price',
+      ]) ?? pickNumberFromSources(roomSubObjects, ['originalAmount', 'originalPrice', 'grossAmount']),
     roomQuantity:
       pickNumberFromSources(feeSearchContainers, ['roomQuantity', 'room_quantity', 'roomQty']) ??
       pickNumberFromSources(roomSubObjects, ['quantity', 'qty']),
@@ -2189,6 +2224,7 @@ export function mergeBookingPrefillParams(
     apiUrl: primary.apiUrl || secondary.apiUrl,
 
     roomFee: primary.roomFee ?? secondary.roomFee,
+    roomOriginalFee: primary.roomOriginalFee ?? secondary.roomOriginalFee,
     roomQuantity: primary.roomQuantity ?? secondary.roomQuantity,
     roomUnit: primary.roomUnit || secondary.roomUnit,
     roomUnitPrice: primary.roomUnitPrice ?? secondary.roomUnitPrice,
@@ -2960,6 +2996,47 @@ export function buildBookingPrefillQuotation(
           : 0;
 
       let amount = inc.amount !== undefined ? round2(inc.amount) : inc.total !== undefined ? round2(inc.total) : undefined;
+      const explicitOriginalAmount =
+        inc.originalAmount !== undefined && inc.originalAmount > 0 ? round2(inc.originalAmount) : undefined;
+
+      // line-oa-kx sends ROOM items with unitPrice = discounted net rate and originalAmount = gross pre-discount rate.
+      // Reconstruct gross unitPrice and keep exact net amount so discount% is shown once and never double-discounted.
+      if (
+        explicitOriginalAmount !== undefined &&
+        (explicitOriginalAmount > (amount ?? 0) + 0.01 || discPct > 0 || (inc.discountAmount ?? 0) > 0)
+      ) {
+        unitPrice = qty > 0 ? round2(explicitOriginalAmount / qty) : explicitOriginalAmount;
+        if (amount === undefined) {
+          const discAmt =
+            inc.discountAmount !== undefined
+              ? inc.discountAmount
+              : (explicitOriginalAmount * discPct) / 100;
+          amount = Math.max(0, round2(explicitOriginalAmount - discAmt));
+        }
+        if (discPct === 0 && !noDiscount && explicitOriginalAmount > amount + 0.01) {
+          const derivedPct = Math.min(
+            100,
+            round4(((explicitOriginalAmount - amount) / explicitOriginalAmount) * 100)
+          );
+          const pct2 = round2(derivedPct);
+          discPct =
+            Math.abs(round2(explicitOriginalAmount * (1 - pct2 / 100)) - amount) <= 0.01
+              ? pct2
+              : derivedPct;
+        }
+      } else if (
+        amount !== undefined &&
+        !noDiscount &&
+        discPct > 0 &&
+        discPct < 100 &&
+        unitPrice > 0 &&
+        Math.abs(round2(qty * unitPrice) - amount) <= 0.5 &&
+        Math.abs(round2(qty * unitPrice * (1 - discPct / 100)) - amount) > 0.5
+      ) {
+        // Legacy payload where unitPrice already reflects discounted price equal to amount
+        unitPrice = round2(amount / (qty * (1 - discPct / 100)));
+      }
+
       if (amount !== undefined && unitPrice === 0 && qty > 0) {
         unitPrice = discPct > 0 && discPct < 100
           ? round2(amount / (qty * (1 - discPct / 100)))
@@ -2972,6 +3049,10 @@ export function buildBookingPrefillQuotation(
         if (inc.discountAmount !== undefined && sub > 0 && !noDiscount && inc.discountPercent === undefined) {
           discPct = Math.min(100, round2((discAmt / sub) * 100));
         }
+      }
+
+      if (isRoom && discPct > resolvedDiscountRate) {
+        resolvedDiscountRate = discPct;
       }
 
       const itemDate = inc.usageDate || inc.eventDate || eventDate;
@@ -3277,11 +3358,26 @@ export function buildBookingPrefillQuotation(
         ? 0
         : undefined;
 
-    let roomGross = explicitRoomTotal !== undefined ? explicitRoomTotal : catalogGross;
+    const explicitRoomOriginal =
+      params.roomOriginalFee !== undefined && params.roomOriginalFee > 0
+        ? round2(params.roomOriginalFee)
+        : undefined;
+
+    let roomGross = explicitRoomOriginal ?? (explicitRoomTotal !== undefined ? explicitRoomTotal : catalogGross);
     let roomDiscountPct = resolvedDiscountRate;
     let roomNet = Math.max(0, round2(roomGross * (1 - roomDiscountPct / 100)));
 
-    if (params.totalAmount !== undefined && params.totalAmount >= 0) {
+    if (explicitRoomOriginal !== undefined && explicitRoomTotal !== undefined && explicitRoomOriginal >= explicitRoomTotal - 0.01) {
+      roomGross = explicitRoomOriginal;
+      roomNet = explicitRoomTotal;
+      if (explicitPercentDiscount !== undefined && explicitPercentDiscount > 0) {
+        roomDiscountPct = explicitPercentDiscount;
+      } else if (roomGross > roomNet + 0.01) {
+        roomDiscountPct = Math.min(100, round4(((roomGross - roomNet) / roomGross) * 100));
+      } else {
+        roomDiscountPct = 0;
+      }
+    } else if (params.totalAmount !== undefined && params.totalAmount >= 0) {
       const targetTotal = round2(params.totalAmount);
       const targetRoomNet = Math.max(0, round2(targetTotal - nonRoomExtraSum));
 
@@ -4366,8 +4462,9 @@ export function buildQuotationFromBookingRecord(
   }
 
   const computedTotal = computeItemsTotalAmountForRecord(reconstructedItems);
+  const resolvedTermType: PaymentTermType = record.summary?.paymentTermType || 'PRIVATE_7_DAYS';
   const { paymentDueDate: defaultPayDue, cancellationNoticeDate: defaultCancelNotice } =
-    computeBookingTermDates(eventDate, 'PRIVATE_7_DAYS');
+    computeBookingTermDates(eventDate, resolvedTermType);
 
   return sanitizeQuotationFoodItems({
     id: resolvedId,
@@ -4381,23 +4478,30 @@ export function buildQuotationFromBookingRecord(
     customer: {
       name: record.customerName || '',
       taxId: record.customerTaxId || '',
-      address: '',
+      address: record.summary?.customerAddress || '',
       customerCode: record.customerCode || '',
-      contactPerson: '',
+      contactPerson: record.summary?.customerContactPerson || '',
       mobile: record.customerPhone || '',
       phone: record.customerPhone || '',
       email: record.customerEmail || '',
-      discountRate: 0,
+      discountRate: record.summary?.customerDiscountRate ?? 0,
     },
     items: reconstructedItems,
     totalAmount: record.totalAmount ?? computedTotal,
-    paymentTermType: 'PRIVATE_7_DAYS',
+    paymentTermType: resolvedTermType,
     paymentDueDate: record.summary?.paymentDueDate || defaultPayDue,
     cancellationNoticeDate: record.summary?.cancellationNoticeDate || defaultCancelNotice,
-    overtimeNote: 'กรณีใช้งานเกิน 18.00 จะมีค่าบริการจัดสถานที่',
+    paymentLanguage: record.summary?.paymentLanguage,
+    language: record.summary?.language,
+    customPaymentTermsText: record.summary?.customPaymentTermsText,
+    customPaymentTermsTextEn: record.summary?.customPaymentTermsTextEn,
+    overtimeNote:
+      record.summary?.overtimeNote !== undefined
+        ? record.summary.overtimeNote
+        : 'กรณีใช้งานเกิน 18.00 จะมีค่าบริการจัดสถานที่',
     specialRemarks: record.summary?.specialRemarks || '',
-    bankInfo: {
-      bankName: 'ธนาคารกรุงเทพ',
+    bankInfo: record.summary?.bankInfo || {
+      bankName: 'ธนาคารกรุงไทย',
       branch: 'สาขา ม.เทคโนโลยีพระจอมเกล้าธนบุรี',
       accountName: 'มจธ.สำนักเคเอกซ์',
       accountNumber: '037-7-14212-0',

@@ -462,6 +462,24 @@ export interface BookingQuotationRecord {
     paymentDueDate: string;
     cancellationNoticeDate: string;
     specialRemarks?: string;
+    paymentTermType?: PaymentTermType;
+    overtimeNote?: string;
+    customPaymentTermsText?: string;
+    customPaymentTermsTextEn?: string;
+    paymentLanguage?: 'auto' | 'th' | 'en';
+    language?: 'th' | 'en';
+    customerAddress?: string;
+    customerContactPerson?: string;
+    customerDiscountRate?: number;
+    bankInfo?: {
+      bankName: string;
+      branch: string;
+      accountName: string;
+      accountNumber: string;
+      qrPromptPayCode?: string;
+      qrType?: 'promptpay' | 'image' | 'custom_payload';
+      qrCustomPayload?: string;
+    };
   };
   createdAt: string;
   updatedAt: string;

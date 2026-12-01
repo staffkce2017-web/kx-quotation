@@ -1125,7 +1125,11 @@ const GENERIC_FOOD_DESC_SET = new Set([
   'ค่าบริการอาหารและเครื่องดื่ม จัดเลี้ยงของสถานที่',
   'ค่าอาหารและเครื่องดื่ม',
   'ค่าอาหารและเครื่องดื่มเพิ่มเติม',
+  'ค่าอาหารว่างและเครื่องดื่ม',
+  'ค่าอาหารจัดเลี้ยง',
+  'ค่าอาหารกลางวัน',
   'ค่าอาหาร',
+  'จัดเลี้ยงของสถานที่',
   'catering',
   'food & beverage',
   'food & beverage fee',
@@ -1189,8 +1193,15 @@ function extractFoodFacets(desc: string): FoodFacets {
   if (/เย็น|dinner|evening/.test(d)) sessions.add('evening');
 
   const styles = new Set<string>();
+  const genericDesc = isGenericFoodDescription(desc);
   if (/snack\s*box|สแน็คบ็อกซ์|สแน็คบอกซ์/.test(d)) styles.add('snack_box');
-  if (/coffee\s*break|คอฟฟี่เบรค|แบบเบรค/.test(d)) styles.add('coffee_break');
+  if (/coffee\s*break|คอฟฟี่เบรค|แบบเบรค|อาหารว่าง/.test(d)) {
+    styles.add('coffee_break');
+    if (genericDesc) {
+      // Generic "ค่าอาหารว่างและเครื่องดื่ม" may summarize either Coffee Break or Snack Box
+      styles.add('snack_box');
+    }
+  }
   if (/meal\s*box|boxed\s*lunch|อาหารกล่อง|ข้าวกล่อง|แบบกล่อง/.test(d)) styles.add('boxed');
   if (/บุฟเฟ่ต์|บุฟเฟต์|buffet/.test(d)) styles.add('buffet');
   if (/ค็อกเทล|cocktail/.test(d)) styles.add('cocktail');
@@ -1271,7 +1282,7 @@ function pickPreferredFoodItem(a: QuotationItem, b: QuotationItem): QuotationIte
     eventDate: resolvedDate,
     usageTime: '',
     eventTime: '',
-    discountPercent: 0,
+    discountPercent: primary.discountPercent ?? secondary.discountPercent ?? 0,
   });
 }
 
@@ -1380,7 +1391,7 @@ export function deduplicateFoodItems(
     const normalizedFood: QuotationItem = normalizeQuotationItemUnit({
       ...rawItem,
       description: cleanedFoodDesc || 'ค่าบริการอาหารและเครื่องดื่ม',
-      discountPercent: 0,
+      discountPercent: Number(rawItem.discountPercent) || 0,
       usageTime: '',
       eventTime: '',
     });

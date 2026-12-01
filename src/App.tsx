@@ -774,7 +774,19 @@ function AppContent() {
       (pid ? quotations.find((q) => q.id === pid) : undefined) ||
       (hasPrimary ? pickBestMatchingQuotation(quotations, criteria) : null);
     if (inState) {
-      setRemotePrintQuotation(inState);
+      setRemotePrintQuotation((prev) => {
+        if (!prev) return inState;
+        const prevTime = new Date(prev.updatedAt || prev.issuedAt || prev.createdAt || 0).getTime() || 0;
+        const stateTime = new Date(inState.updatedAt || inState.issuedAt || inState.createdAt || 0).getTime() || 0;
+        return stateTime > prevTime ? inState : prev;
+      });
+    }
+
+    const shouldResolveRemotely = Boolean(
+      hasPrimary || initialBookingParams.apiUrl || (pid && !pid.startsWith('url-'))
+    );
+    if (!shouldResolveRemotely) {
+      setIsResolvingRemotePrint(false);
       return;
     }
 
@@ -789,10 +801,15 @@ function AppContent() {
             prefillParams: initialBookingParams,
           });
           if (!cancelled && remote.quotation) {
-            setRemotePrintQuotation(remote.quotation);
+            setRemotePrintQuotation((prev) => {
+              if (!prev) return remote.quotation!;
+              const prevTime = new Date(prev.updatedAt || prev.issuedAt || prev.createdAt || 0).getTime() || 0;
+              const remTime = new Date(remote.quotation!.updatedAt || remote.quotation!.issuedAt || remote.quotation!.createdAt || 0).getTime() || 0;
+              return remTime >= prevTime ? remote.quotation! : prev;
+            });
             return;
           }
-          if (!cancelled && remote.syncedPrefill) {
+          if (!cancelled && remote.syncedPrefill && !inState) {
             const merged = mergeBookingPrefillParams(remote.syncedPrefill, initialBookingParams);
             if (!hasPrimary || doesBookingPrefillMatchCriteria(merged, criteria)) {
               const built = buildFallbackQuotationFromPrefill(merged);
@@ -807,7 +824,12 @@ function AppContent() {
         if (pid && !pid.startsWith('url-')) {
           const byId = await fetchQuotationById(pid);
           if (!cancelled && byId) {
-            setRemotePrintQuotation(byId);
+            setRemotePrintQuotation((prev) => {
+              if (!prev) return byId;
+              const prevTime = new Date(prev.updatedAt || prev.issuedAt || prev.createdAt || 0).getTime() || 0;
+              const byIdTime = new Date(byId.updatedAt || byId.issuedAt || byId.createdAt || 0).getTime() || 0;
+              return byIdTime >= prevTime ? byId : prev;
+            });
             return;
           }
         }
@@ -1345,6 +1367,20 @@ function AppContent() {
       }
     }
 
+    // Wait for remote/server verification before rendering/printing so we don't trigger window.print on stale cache or draft prefill
+    if (isResolvingRemotePrint || (!printQuotation && isLoadingQuotations)) {
+      return (
+        <div className="min-h-screen bg-neutral-900 flex items-center justify-center text-white">
+          <div className="text-center space-y-3">
+            <div className="w-10 h-10 border-3 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
+            <p className="text-xs text-neutral-400 font-medium tracking-wide">
+              กำลังโหลดเอกสารสำหรับการพิมพ์...
+            </p>
+          </div>
+        </div>
+      );
+    }
+
     if (printQuotation) {
       return (
         <PrintView
@@ -1360,20 +1396,6 @@ function AppContent() {
             }
           }}
         />
-      );
-    }
-
-    // Only show loading if we are still fetching and haven't found the quote yet
-    if (isLoadingQuotations || isResolvingRemotePrint) {
-      return (
-        <div className="min-h-screen bg-neutral-900 flex items-center justify-center text-white">
-          <div className="text-center space-y-3">
-            <div className="w-10 h-10 border-3 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
-            <p className="text-xs text-neutral-400 font-medium tracking-wide">
-              กำลังโหลดเอกสารสำหรับการพิมพ์...
-            </p>
-          </div>
-        </div>
       );
     }
 

@@ -1239,14 +1239,15 @@ async function startServer() {
       });
 
       if (resolved && (resolved.quotation || resolved.record)) {
-        const quotationData = resolved.record?.quotationData || resolved.quotation || null;
+        const bestQuotation = resolved.quotation || resolved.record?.quotationData || null;
+        const quotationData = bestQuotation || resolved.record?.quotationData || null;
         return res.json({
           success: true,
           found: true,
           ...(resolved.record || {}),
           record: resolved.record ? { ...resolved.record, quotationData } : null,
           quotationData,
-          quotation: resolved.quotation || quotationData,
+          quotation: bestQuotation,
         });
       }
       return res.status(404).json({ success: false, found: false, error: 'Not found' });
@@ -1273,14 +1274,15 @@ async function startServer() {
       anyBookingKey: rawId.trim(),
     });
     if (resolved && (resolved.quotation || resolved.record)) {
-      const quotationData = resolved.record?.quotationData || resolved.quotation || null;
+      const bestQuotation = resolved.quotation || resolved.record?.quotationData || null;
+      const quotationData = bestQuotation || resolved.record?.quotationData || null;
       return res.json({
         success: true,
         found: true,
         ...(resolved.record || {}),
         record: resolved.record ? { ...resolved.record, quotationData } : null,
         quotationData,
-        quotation: resolved.quotation || quotationData,
+        quotation: bestQuotation,
       });
     }
 
@@ -1471,6 +1473,26 @@ async function startServer() {
             paymentDueDate: quotation?.paymentDueDate || '',
             cancellationNoticeDate: quotation?.cancellationNoticeDate || '',
             specialRemarks: quotation?.specialRemarks || '',
+            paymentTermType: quotation?.paymentTermType,
+            overtimeNote: quotation?.overtimeNote,
+            customPaymentTermsText: quotation?.customPaymentTermsText,
+            customPaymentTermsTextEn: quotation?.customPaymentTermsTextEn,
+            paymentLanguage: quotation?.paymentLanguage,
+            language: quotation?.language,
+            customerAddress: quotation?.customer?.address || '',
+            customerContactPerson: quotation?.customer?.contactPerson || '',
+            customerDiscountRate: quotation?.customer?.discountRate ?? 0,
+            bankInfo: quotation?.bankInfo
+              ? {
+                  bankName: quotation.bankInfo.bankName,
+                  branch: quotation.bankInfo.branch,
+                  accountName: quotation.bankInfo.accountName,
+                  accountNumber: quotation.bankInfo.accountNumber,
+                  qrPromptPayCode: quotation.bankInfo.qrPromptPayCode,
+                  qrType: quotation.bankInfo.qrType,
+                  qrCustomPayload: quotation.bankInfo.qrCustomPayload,
+                }
+              : undefined,
           },
           createdAt: record?.createdAt || quotation?.createdAt || nowIso,
           updatedAt: nowIso,
