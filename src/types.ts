@@ -401,7 +401,8 @@ export interface Quotation {
   issuedAt?: string;
   totalAmount?: number;
 
-  // Timestamps
+  // Timestamps & Creator
+  userId?: string;
   createdAt: string;
   updatedAt: string;
 }

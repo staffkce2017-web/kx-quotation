@@ -9,6 +9,7 @@ interface NavbarProps {
   onSelectTab: (tab: 'list' | 'analytics' | 'create') => void;
   quotationCount: number;
   isCloudConnected?: boolean;
+  cloudStatusMode?: 'realtime' | 'server' | 'offline';
   isSyncing?: boolean;
   onOpenSyncModal?: () => void;
   onToggleSidebar?: () => void;
@@ -19,10 +20,13 @@ export const Navbar: React.FC<NavbarProps> = ({
   onSelectTab,
   quotationCount,
   isCloudConnected = true,
+  cloudStatusMode,
   isSyncing = false,
   onOpenSyncModal,
   onToggleSidebar,
 }) => {
+  const effectiveStatusMode: 'realtime' | 'server' | 'offline' =
+    cloudStatusMode || (isCloudConnected ? 'realtime' : 'offline');
   const { userProfile, logout } = useAuth();
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [isLogoModalOpen, setIsLogoModalOpen] = useState(false);
@@ -71,29 +75,49 @@ export const Navbar: React.FC<NavbarProps> = ({
                   Quotation
                 </span>
                 {/* Real-time Cloud Firestore Indicator */}
-                <span
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (effectiveStatusMode !== 'realtime') {
+                      onOpenSyncModal?.();
+                    }
+                  }}
                   className={`hidden sm:inline-flex items-center gap-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-full border transition-all ${
-                    isCloudConnected
-                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                      : 'bg-amber-50 text-amber-700 border-amber-200'
+                    effectiveStatusMode === 'realtime'
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200 cursor-default'
+                      : effectiveStatusMode === 'server'
+                      ? 'bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100 cursor-pointer'
+                      : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100 cursor-pointer'
                   }`}
                   title={
-                    isCloudConnected
-                      ? 'ระบบเชื่อมต่อและซิงค์ข้อมูลกับ Firebase Cloud Firestore แบบ Real-time (onSnapshot) อัตโนมัติตลอดเวลา ไม่จำเป็นต้องกดปุ่มใดๆ'
-                      : 'กำลังเชื่อมต่อฐานข้อมูลบนคลาวด์...'
+                    effectiveStatusMode === 'realtime'
+                      ? 'ระบบเชื่อมต่อและซิงค์ข้อมูลกับ Firebase Cloud Firestore แบบ Real-time (onSnapshot) อัตโนมัติตลอดเวลา'
+                      : effectiveStatusMode === 'server'
+                      ? 'เชื่อมต่อออนไลน์ผ่าน Server API แล้ว (คลิกเพื่อเชื่อมต่อ Google Sign-In สำหรับซิงก์ Cloud Firestore Real-time)'
+                      : 'ไม่สามารถเชื่อมต่อ Cloud ได้ชั่วคราว (ข้อมูลยังถูกบันทึกในเครื่องและรอซิงก์อัตโนมัติ)'
                   }
                 >
                   <span
                     className={`w-2 h-2 rounded-full ${
                       isSyncing
                         ? 'bg-blue-500 animate-spin'
-                        : isCloudConnected
+                        : effectiveStatusMode === 'realtime'
                         ? 'bg-emerald-500 animate-pulse ring-2 ring-emerald-300/60'
+                        : effectiveStatusMode === 'server'
+                        ? 'bg-sky-500'
                         : 'bg-amber-500'
                     }`}
                   ></span>
-                  <span>{isSyncing ? 'กำลังบันทึกลงคลาวด์...' : isCloudConnected ? 'Real-time อัตโนมัติ' : 'Offline'}</span>
-                </span>
+                  <span>
+                    {isSyncing
+                      ? 'กำลังบันทึกลงคลาวด์...'
+                      : effectiveStatusMode === 'realtime'
+                      ? 'Real-time อัตโนมัติ'
+                      : effectiveStatusMode === 'server'
+                      ? 'ออนไลน์ (Server Sync)'
+                      : 'Offline'}
+                  </span>
+                </button>
               </div>
             </div>
 

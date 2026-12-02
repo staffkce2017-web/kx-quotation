@@ -9,14 +9,17 @@ import {
   Upload,
   Check,
   RefreshCw,
-  Trash2,
+  LogIn,
 } from 'lucide-react';
 import { Quotation } from '../types';
 import { formatCurrency, formatThaiDate } from '../utils/thaiBahtText';
 import {
   scanLocalStorageQuotations,
   batchUploadQuotationsToFirestore,
+  syncBookingQuotationToServerApi,
 } from '../services/quotationFirestore';
+import { useAuth } from '../context/AuthContext';
+import { firebaseConfig } from '../firebase';
 
 interface SyncToCloudModalProps {
   isOpen: boolean;
@@ -24,14 +27,41 @@ interface SyncToCloudModalProps {
   existingCloudQuoteIds: string[];
 }
 
+function formatSyncErrorMessage(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err || '');
+  if (raw === 'FIREBASE_AUTH_REQUIRED') {
+    return 'กรุณาเข้าสู่ระบบด้วย Google Sign-In ก่อนส่งข้อมูลขึ้น Cloud Firestore';
+  }
+  let innerError = raw;
+  if (raw.trim().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed?.error) innerError = String(parsed.error);
+    } catch {
+      // keep raw
+    }
+  }
+  const lower = innerError.toLowerCase();
+  if (
+    lower.includes('missing or insufficient permissions') ||
+    lower.includes('permission-denied') ||
+    lower.includes('permission_denied')
+  ) {
+    return `บัญชีหรือโปรเจกต์ Firebase (${firebaseConfig.projectId}) ยังไม่มีสิทธิ์เขียนข้อมูลลง Cloud Firestore (Missing or insufficient permissions) กรุณาตรวจสอบว่าเข้าสู่ระบบด้วยบัญชี Google ที่ได้รับสิทธิ์ และเผยแพร่ firestore.rules บน Firebase Console แล้ว`;
+  }
+  return innerError || 'เกิดข้อผิดพลาดในการส่งข้อมูลขึ้น Cloud Firestore';
+}
+
 export const SyncToCloudModal: React.FC<SyncToCloudModalProps> = ({
   isOpen,
   onClose,
   existingCloudQuoteIds,
 }) => {
+  const { user, loginWithGoogle } = useAuth();
   const [localQuotes, setLocalQuotes] = useState<Quotation[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [isUploading, setIsUploading] = useState<boolean>(false);
+  const [isSigningIn, setIsSigningIn] = useState<boolean>(false);
   const [uploadSuccessCount, setUploadSuccessCount] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [clearLocalAfterSync, setClearLocalAfterSync] = useState<boolean>(true);
@@ -70,10 +100,27 @@ export const SyncToCloudModal: React.FC<SyncToCloudModalProps> = ({
     }
   };
 
+  const handleConnectGoogle = async () => {
+    setIsSigningIn(true);
+    setErrorMessage('');
+    try {
+      await loginWithGoogle();
+    } catch (err) {
+      setErrorMessage(formatSyncErrorMessage(err));
+    } finally {
+      setIsSigningIn(false);
+    }
+  };
+
   const handleUpload = async () => {
     const toUpload = localQuotes.filter((q) => selectedIds.has(q.id));
     if (toUpload.length === 0) {
       setErrorMessage('กรุณาเลือกอย่างน้อย 1 รายการเพื่อส่งขึ้น Cloud');
+      return;
+    }
+
+    if (!user) {
+      setErrorMessage('กรุณาเชื่อมต่อด้วยบัญชี Google Sign-In ด้านบนก่อนส่งข้อมูลขึ้น Cloud Firestore');
       return;
     }
 
@@ -93,11 +140,14 @@ export const SyncToCloudModal: React.FC<SyncToCloudModalProps> = ({
             'kx_quotations_realtime_cache',
           ];
           keys.forEach((k) => localStorage.removeItem(k));
-        } catch (e) {}
+        } catch {
+          // ignore
+        }
       }
-    } catch (err: any) {
-      console.error('Failed to sync to Firestore:', err);
-      setErrorMessage(err?.message || 'เกิดข้อผิดพลาดในการส่งข้อมูลขึ้น Cloud Firestore');
+    } catch (err) {
+      // Fallback: still ensure Express Server API holds the selected quotations
+      await Promise.all(toUpload.map((q) => syncBookingQuotationToServerApi(q).catch(() => false)));
+      setErrorMessage(formatSyncErrorMessage(err));
     } finally {
       setIsUploading(false);
     }
@@ -130,7 +180,7 @@ export const SyncToCloudModal: React.FC<SyncToCloudModalProps> = ({
         } else {
           setErrorMessage('ข้อมูลในไฟล์ JSON ต้องเป็น Array ของใบเสนอราคา');
         }
-      } catch (err) {
+      } catch {
         setErrorMessage('ไม่สามารถอ่านไฟล์ JSON ได้ กรุณาตรวจสอบรูปแบบไฟล์');
       }
     };
@@ -151,7 +201,8 @@ export const SyncToCloudModal: React.FC<SyncToCloudModalProps> = ({
                 <span>ส่งข้อมูลขึ้น Cloud Firestore (Sync Data to Cloud)</span>
               </h3>
               <p className="text-xs text-neutral-400">
-                นำข้อมูลใบเสนอราคาจาก LocalStorage ในเครื่องส่งขึ้นฐานข้อมูล Cloud Firestore Real-time
+                นำข้อมูลใบเสนอราคาจาก LocalStorage ส่งขึ้น Cloud Firestore โปรเจกต์{' '}
+                <span className="font-mono text-orange-300">{firebaseConfig.projectId}</span>
               </p>
             </div>
           </div>
@@ -189,6 +240,30 @@ export const SyncToCloudModal: React.FC<SyncToCloudModalProps> = ({
             </div>
           ) : (
             <>
+              {/* Firebase Auth Requirement Notice when using Preset / Local Session */}
+              {!user && (
+                <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5 text-xs text-amber-900 min-w-0 flex-1">
+                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-semibold">ยังไม่ได้ยืนยันตัวตนกับ Google Firebase Auth</p>
+                      <p className="text-[11px] text-amber-800 mt-0.5">
+                        บัญชีเข้าสู่ระบบด่วนจะบันทึกเฉพาะในเครื่องและ Server API เท่านั้น กรุณาเชื่อมต่อด้วย Google เพื่อส่งข้อมูลขึ้น Cloud Firestore
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleConnectGoogle}
+                    disabled={isSigningIn}
+                    className="px-3.5 py-2 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer"
+                  >
+                    <LogIn className="w-3.5 h-3.5 text-orange-400" />
+                    <span>{isSigningIn ? 'กำลังเชื่อมต่อ...' : 'เข้าสู่ระบบด้วย Google'}</span>
+                  </button>
+                </div>
+              )}
+
               {/* Scan Status Summary */}
               <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 bg-neutral-50 rounded-xl border border-neutral-200">
                 <div className="flex items-center gap-2.5">
@@ -348,7 +423,7 @@ export const SyncToCloudModal: React.FC<SyncToCloudModalProps> = ({
             <button
               type="button"
               onClick={handleUpload}
-              disabled={isUploading || selectedIds.size === 0}
+              disabled={isUploading || selectedIds.size === 0 || !user}
               className="px-5 py-2.5 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 text-white rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-2"
             >
               {isUploading ? (

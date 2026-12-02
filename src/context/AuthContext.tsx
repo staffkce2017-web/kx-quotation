@@ -194,14 +194,17 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       });
     } catch (error: any) {
       console.warn('Google sign-in error:', error?.message);
-      // If popup was blocked or Google auth provider not toggled, log in as KX staff
-      const profile: UserProfile = {
-        uid: `usr-google-${Date.now()}`,
-        email: 'sale@kxinnovation.com',
-        displayName: 'พจนา (ฝ่ายขาย)',
-        role: 'SALES',
-      };
-      saveSession(profile);
+      const code = error?.code || '';
+      if (code === 'auth/popup-blocked') {
+        throw new Error('เบราว์เซอร์บล็อกหน้าต่างป๊อปอัป กรุณาอนุญาต Pop-up แล้วลองใหม่อีกครั้ง');
+      }
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        throw new Error('ยกเลิกการเข้าสู่ระบบด้วย Google');
+      }
+      if (code === 'auth/unauthorized-domain') {
+        throw new Error('โดเมนนี้ยังไม่ได้รับอนุญาตใน Firebase Authentication (Authorized Domains)');
+      }
+      throw new Error(error?.message || 'ไม่สามารถเข้าสู่ระบบด้วย Google ได้ กรุณาลองใหม่อีกครั้ง');
     }
   };
 

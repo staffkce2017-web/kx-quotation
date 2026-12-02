@@ -32,6 +32,7 @@ import {
 import { upsertCustomerRecord } from './utils/customerSync';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LoginScreen } from './components/LoginScreen';
+import { verifyFirestoreConnection } from './firebase';
 
 const AddAppModal = lazy(() => import('./components/AddAppModal').then((m) => ({ default: m.AddAppModal })));
 const AppWorkspaceView = lazy(() => import('./components/AppWorkspaceView').then((m) => ({ default: m.AppWorkspaceView })));
@@ -162,7 +163,13 @@ function AppContent() {
   // 100% Cloud Firestore state - driven purely by onSnapshot
   const [quotations, setQuotations] = useState<Quotation[]>([]);
   const [isLoadingQuotations, setIsLoadingQuotations] = useState<boolean>(true);
-  const [isCloudConnected, setIsCloudConnected] = useState<boolean>(true);
+  const [isCloudConnected, setIsCloudConnected] = useState<boolean>(
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  const [isBrowserOnline, setIsBrowserOnline] = useState<boolean>(
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  const [firestoreReconnectTick, setFirestoreReconnectTick] = useState<number>(0);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
 
   // Navigation State
@@ -281,6 +288,25 @@ function AppContent() {
     statusModalQuotationRef.current = statusModalQuotation;
   }, [statusModalQuotation]);
 
+  // Recover automatically when browser network returns online
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleOnline = () => {
+      setIsBrowserOnline(true);
+      setFirestoreReconnectTick((t) => t + 1);
+    };
+    const handleOffline = () => {
+      setIsBrowserOnline(false);
+      setIsCloudConnected(false);
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
   // -------------------------------------------------------------
   // Hydrate quotations from localStorage + Express Server API + Cloud Firestore
   // -------------------------------------------------------------
@@ -319,12 +345,26 @@ function AppContent() {
 
     if (user) {
       autoSyncLocalStorageToFirestore().catch(() => {});
+      void verifyFirestoreConnection().then((status) => {
+        if (!isCancelled && status.offline) {
+          setIsCloudConnected(false);
+        }
+      });
     }
     if (userProfile && !user) {
       setQuotations(loadQuotationsLocalCache());
     }
     setIsSyncing(true);
     hydrateFallbackSources().catch(() => {});
+
+    if (!user) {
+      setIsLoadingQuotations(false);
+      setIsCloudConnected(isBrowserOnline);
+      setIsSyncing(false);
+      return () => {
+        isCancelled = true;
+      };
+    }
 
     const unsubscribe = subscribeToQuotations(
       (realtimeQuotes) => {
@@ -370,7 +410,15 @@ function AppContent() {
       isCancelled = true;
       unsubscribe();
     };
-  }, [loading, user?.uid, Boolean(userProfile), showPublicBookingViewer, initialBookingParams.mode]);
+  }, [
+    loading,
+    user?.uid,
+    Boolean(userProfile),
+    showPublicBookingViewer,
+    initialBookingParams.mode,
+    isBrowserOnline,
+    firestoreReconnectTick,
+  ]);
 
   // Listen for inbound booking / customerCode prefill from line-oa-kx via postMessage, BroadcastChannel, and localStorage
   useEffect(() => {
@@ -887,6 +935,7 @@ function AppContent() {
       printUrl: links.printUrl,
       issuedAt,
       totalAmount,
+      userId: saved.userId || user?.uid || undefined,
       updatedAt: nowIso,
     };
 
@@ -1528,6 +1577,15 @@ function AppContent() {
               }}
               quotationCount={quotations.length}
               isCloudConnected={isCloudConnected}
+              cloudStatusMode={
+                !isBrowserOnline
+                  ? 'offline'
+                  : user
+                  ? isCloudConnected
+                    ? 'realtime'
+                    : 'offline'
+                  : 'server'
+              }
               isSyncing={isSyncing}
               onOpenSyncModal={() => setIsGlobalSyncModalOpen(true)}
               onToggleSidebar={() => setIsMobileSidebarOpen(true)}

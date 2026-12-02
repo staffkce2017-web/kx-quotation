@@ -1,12 +1,11 @@
 {
-  "projectId": "opportune-retina-9g33w",
-  "appId": "1:130504834915:web:d1f703ffe508720a501d56",
-  "apiKey": "AIzaSyAwt03H_v8zOb-o9da3waRjVoJeuwHIXmQ",
-  "authDomain": "opportune-retina-9g33w.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-kxquotation-3dd881cf-be86-4488-ba54-9dd6df9300fa",
-  "storageBucket": "opportune-retina-9g33w.firebasestorage.app",
-  "messagingSenderId": "130504834915",
-  "measurementId": "",
-  "oAuthClientId": "130504834915-a9qnqc5c02np88q8kc93dli39221kop7.apps.googleusercontent.com",
+  "projectId": "kxspace-quotation",
+  "appId": "1:1002391781262:web:ad75b3a9b8eaafa7312edf",
+  "apiKey": "AIzaSyCyZAPvhWGDx4T4oH8qd7U45QPUXy0HGbw",
+  "authDomain": "kxspace-quotation.firebaseapp.com",
+  "firestoreDatabaseId": "(default)",
+  "storageBucket": "kxspace-quotation.firebasestorage.app",
+  "messagingSenderId": "1002391781262",
+  "measurementId": "G-9G67E5QDH9",
   "recaptchaSiteKey": ""
 }

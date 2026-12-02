@@ -2,17 +2,450 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Allow read and write for quotations so real-time onSnapshot syncs across all devices
-    match /quotations/{quotationId} {
-      allow read, write: if true;
-    }
-
-    match /users/{userId} {
-      allow read, write: if true;
-    }
-
+    // Global default-deny safety net
     match /{document=**} {
-      allow read, write: if true;
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Helpers
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == '5631L10059@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_.\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalNullableString(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalNullableNumber(data, key) {
+      return !(key in data) || data[key] == null || data[key] is int || data[key] is float;
+    }
+
+    function isValidStatus(status) {
+      return status in ['DRAFT', 'SENT', 'CONFIRMED', 'PAID', 'COMPLETED', 'CANCELLED'];
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprints
+    // =========================================================================
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'role']) &&
+        data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'role',
+          'photoURL',
+          'department',
+          'createdAt'
+        ]) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.role in ['SALES', 'ACCOUNTING', 'ADMIN'] &&
+        isOptionalString(data, 'displayName', 200) &&
+        isOptionalString(data, 'photoURL', 2048) &&
+        isOptionalString(data, 'department', 200) &&
+        isOptionalString(data, 'createdAt', 64);
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email']) &&
+        data.keys().hasOnly(['uid', 'email', 'createdAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        isOptionalString(data, 'createdAt', 64);
+    }
+
+    function isValidBrandSettings(data) {
+      return data.keys().hasOnly(['logoUrl', 'logoStyle', 'updatedAt']) &&
+        isOptionalNullableString(data, 'logoUrl', 500000) &&
+        isOptionalString(data, 'logoStyle', 64) &&
+        isOptionalString(data, 'updatedAt', 64);
+    }
+
+    function isValidQuotation(data) {
+      return data.keys().hasAll(['id', 'quoteNumber', 'status']) &&
+        data.keys().hasOnly([
+          'id',
+          'quoteNumber',
+          'issueDate',
+          'jobTitle',
+          'eventDate',
+          'usageDate',
+          'eventTime',
+          'customer',
+          'items',
+          'paymentTermType',
+          'paymentDueDate',
+          'cancellationNoticeDate',
+          'customPaymentTermsText',
+          'customPaymentTermsTextEn',
+          'overtimeNote',
+          'specialRemarks',
+          'bankInfo',
+          'bankInfoEn',
+          'paymentLanguage',
+          'signatures',
+          'logoUrl',
+          'headerTitle',
+          'headerSubtitle',
+          'companyInfo',
+          'layoutSettings',
+          'annexConfig',
+          'status',
+          'statusLogs',
+          'paymentSlip',
+          'language',
+          'translations',
+          'bookingId',
+          'bookingCode',
+          'confirmationNumber',
+          'attendees',
+          'bookingNotes',
+          'bookingRoomName',
+          'bookingRoomCode',
+          'bookingRoomLabel',
+          'bookingFloor',
+          'documentUrl',
+          'viewUrl',
+          'printUrl',
+          'quotationUrl',
+          'fileUrl',
+          'pdfUrl',
+          'fileName',
+          'issuedAt',
+          'totalAmount',
+          'createdAt',
+          'updatedAt',
+          'userId'
+        ]) &&
+        isValidId(data.id) &&
+        data.quoteNumber is string && data.quoteNumber.size() >= 1 && data.quoteNumber.size() <= 128 &&
+        isValidStatus(data.status) &&
+        isOptionalNullableString(data, 'issueDate', 64) &&
+        isOptionalNullableString(data, 'jobTitle', 500) &&
+        isOptionalNullableString(data, 'eventDate', 128) &&
+        isOptionalNullableString(data, 'usageDate', 128) &&
+        isOptionalNullableString(data, 'eventTime', 128) &&
+        (!('customer' in data) || data.customer is map) &&
+        (!('items' in data) || (data.items is list && data.items.size() <= 200 && (data.items.size() == 0 || data.items[0] is map))) &&
+        isOptionalNullableString(data, 'paymentTermType', 64) &&
+        isOptionalNullableString(data, 'paymentDueDate', 64) &&
+        isOptionalNullableString(data, 'cancellationNoticeDate', 64) &&
+        isOptionalNullableString(data, 'customPaymentTermsText', 10000) &&
+        isOptionalNullableString(data, 'customPaymentTermsTextEn', 10000) &&
+        isOptionalNullableString(data, 'overtimeNote', 2000) &&
+        isOptionalNullableString(data, 'specialRemarks', 5000) &&
+        (!('bankInfo' in data) || data.bankInfo is map) &&
+        (!('bankInfoEn' in data) || data.bankInfoEn is map) &&
+        isOptionalNullableString(data, 'paymentLanguage', 16) &&
+        (!('signatures' in data) || data.signatures is map) &&
+        isOptionalNullableString(data, 'logoUrl', 400000) &&
+        isOptionalNullableString(data, 'headerTitle', 500) &&
+        isOptionalNullableString(data, 'headerSubtitle', 500) &&
+        (!('companyInfo' in data) || data.companyInfo is map) &&
+        (!('layoutSettings' in data) || data.layoutSettings is map) &&
+        (!('annexConfig' in data) || data.annexConfig is map) &&
+        (!('statusLogs' in data) || (data.statusLogs is list && data.statusLogs.size() <= 200 && (data.statusLogs.size() == 0 || data.statusLogs[0] is map))) &&
+        (!('paymentSlip' in data) || data.paymentSlip is map) &&
+        isOptionalNullableString(data, 'language', 16) &&
+        (!('translations' in data) || data.translations is map) &&
+        isOptionalNullableString(data, 'bookingId', 128) &&
+        isOptionalNullableString(data, 'bookingCode', 128) &&
+        isOptionalNullableString(data, 'confirmationNumber', 128) &&
+        isOptionalNullableNumber(data, 'attendees') &&
+        isOptionalNullableString(data, 'bookingNotes', 5000) &&
+        isOptionalNullableString(data, 'bookingRoomName', 256) &&
+        isOptionalNullableString(data, 'bookingRoomCode', 128) &&
+        isOptionalNullableString(data, 'bookingRoomLabel', 256) &&
+        isOptionalNullableString(data, 'bookingFloor', 64) &&
+        isOptionalNullableString(data, 'documentUrl', 2048) &&
+        isOptionalNullableString(data, 'viewUrl', 2048) &&
+        isOptionalNullableString(data, 'printUrl', 2048) &&
+        isOptionalNullableString(data, 'quotationUrl', 2048) &&
+        isOptionalNullableString(data, 'fileUrl', 2048) &&
+        isOptionalNullableString(data, 'pdfUrl', 2048) &&
+        isOptionalNullableString(data, 'fileName', 256) &&
+        isOptionalNullableString(data, 'issuedAt', 64) &&
+        isOptionalNullableNumber(data, 'totalAmount') &&
+        isOptionalNullableString(data, 'createdAt', 64) &&
+        isOptionalNullableString(data, 'updatedAt', 64) &&
+        isOptionalNullableString(data, 'userId', 128);
+    }
+
+    function isValidBookingQuotation(data) {
+      return data.keys().hasAll(['bookingId', 'quotationId', 'quoteNumber', 'status', 'documentUrl']) &&
+        data.keys().hasOnly([
+          'bookingId',
+          'bookingCode',
+          'confirmationNumber',
+          'quotationId',
+          'quoteNumber',
+          'quotationNumber',
+          'status',
+          'issueDate',
+          'issuedAt',
+          'eventDate',
+          'eventTime',
+          'jobTitle',
+          'customerCode',
+          'customerName',
+          'customerTaxId',
+          'customerEmail',
+          'customerPhone',
+          'roomName',
+          'roomCode',
+          'roomLabel',
+          'floor',
+          'attendees',
+          'totalAmount',
+          'currency',
+          'preparedBy',
+          'documentUrl',
+          'quotationUrl',
+          'fileUrl',
+          'pdfUrl',
+          'fileName',
+          'viewUrl',
+          'printUrl',
+          'apiUrl',
+          'quotationData',
+          'summary',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.bookingId is string && data.bookingId.size() >= 1 && data.bookingId.size() <= 128 &&
+        isValidId(data.quotationId) &&
+        data.quoteNumber is string && data.quoteNumber.size() >= 1 && data.quoteNumber.size() <= 128 &&
+        isValidStatus(data.status) &&
+        data.documentUrl is string && data.documentUrl.size() >= 1 && data.documentUrl.size() <= 2048 &&
+        isOptionalNullableString(data, 'bookingCode', 128) &&
+        isOptionalNullableString(data, 'confirmationNumber', 128) &&
+        isOptionalNullableString(data, 'quotationNumber', 128) &&
+        isOptionalNullableString(data, 'issueDate', 64) &&
+        isOptionalNullableString(data, 'issuedAt', 64) &&
+        isOptionalNullableString(data, 'eventDate', 128) &&
+        isOptionalNullableString(data, 'eventTime', 128) &&
+        isOptionalNullableString(data, 'jobTitle', 500) &&
+        isOptionalNullableString(data, 'customerCode', 128) &&
+        isOptionalNullableString(data, 'customerName', 500) &&
+        isOptionalNullableString(data, 'customerTaxId', 64) &&
+        isOptionalNullableString(data, 'customerEmail', 254) &&
+        isOptionalNullableString(data, 'customerPhone', 64) &&
+        isOptionalNullableString(data, 'roomName', 256) &&
+        isOptionalNullableString(data, 'roomCode', 128) &&
+        isOptionalNullableString(data, 'roomLabel', 256) &&
+        isOptionalNullableString(data, 'floor', 64) &&
+        isOptionalNullableNumber(data, 'attendees') &&
+        isOptionalNullableNumber(data, 'totalAmount') &&
+        isOptionalNullableString(data, 'currency', 16) &&
+        isOptionalNullableString(data, 'preparedBy', 200) &&
+        isOptionalNullableString(data, 'quotationUrl', 2048) &&
+        isOptionalNullableString(data, 'fileUrl', 2048) &&
+        isOptionalNullableString(data, 'pdfUrl', 2048) &&
+        isOptionalNullableString(data, 'fileName', 256) &&
+        isOptionalNullableString(data, 'viewUrl', 2048) &&
+        isOptionalNullableString(data, 'printUrl', 2048) &&
+        isOptionalNullableString(data, 'apiUrl', 2048) &&
+        (!('quotationData' in data) || data.quotationData is map) &&
+        (!('summary' in data) || data.summary is map) &&
+        isOptionalNullableString(data, 'createdAt', 64) &&
+        isOptionalNullableString(data, 'updatedAt', 64);
+    }
+
+    // =========================================================================
+    // Collection Match Blocks
+    // =========================================================================
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isVerifiedUser() && (isOwner(userId) || isAdmin());
+      allow list: if isVerifiedUser() && resource.data.uid == request.auth.uid;
+      allow create: if isValidId(userId) &&
+        isVerifiedUser() &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        (incoming().role in ['SALES', 'ACCOUNTING'] || isAdmin());
+      allow update: if isValidId(userId) &&
+        isVerifiedUser() &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        (
+          (isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'department'])) ||
+          isAdmin()
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && isVerifiedUser() && (isOwner(userId) || request.auth.token.email == '5631L10059@gmail.com');
+      allow list: if isVerifiedUser() && request.auth.token.email == '5631L10059@gmail.com';
+      allow create: if isValidId(userId) && isAdmin() && isValidAdminUser(incoming());
+      allow update: if isValidId(userId) && isAdmin() && isValidAdminUser(incoming()) && incoming().uid == existing().uid;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && isVerifiedUser();
+      allow list: if false;
+      allow create: if isValidId(settingId) && isVerifiedUser() && isValidBrandSettings(incoming());
+      allow update: if isValidId(settingId) &&
+        isVerifiedUser() &&
+        isValidBrandSettings(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['logoUrl', 'logoStyle', 'updatedAt']);
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    match /quotations/{quotationId} {
+      allow get: if isValidId(quotationId) && isVerifiedUser();
+      allow list: if isVerifiedUser() && resource.data.id is string && resource.data.status is string;
+      allow create: if isValidId(quotationId) &&
+        isVerifiedUser() &&
+        isValidQuotation(incoming()) &&
+        incoming().id == quotationId &&
+        (!('userId' in incoming()) || incoming().userId == null || incoming().userId == request.auth.uid || isAdmin());
+      allow update: if isValidId(quotationId) &&
+        isVerifiedUser() &&
+        isValidQuotation(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'quoteNumber',
+          'issueDate',
+          'jobTitle',
+          'eventDate',
+          'usageDate',
+          'eventTime',
+          'customer',
+          'items',
+          'paymentTermType',
+          'paymentDueDate',
+          'cancellationNoticeDate',
+          'customPaymentTermsText',
+          'customPaymentTermsTextEn',
+          'overtimeNote',
+          'specialRemarks',
+          'bankInfo',
+          'bankInfoEn',
+          'paymentLanguage',
+          'signatures',
+          'logoUrl',
+          'headerTitle',
+          'headerSubtitle',
+          'companyInfo',
+          'layoutSettings',
+          'annexConfig',
+          'status',
+          'statusLogs',
+          'paymentSlip',
+          'language',
+          'translations',
+          'bookingId',
+          'bookingCode',
+          'confirmationNumber',
+          'attendees',
+          'bookingNotes',
+          'bookingRoomName',
+          'bookingRoomCode',
+          'bookingRoomLabel',
+          'bookingFloor',
+          'documentUrl',
+          'viewUrl',
+          'printUrl',
+          'quotationUrl',
+          'fileUrl',
+          'pdfUrl',
+          'fileName',
+          'issuedAt',
+          'totalAmount',
+          'createdAt',
+          'updatedAt',
+          'userId'
+        ]);
+      allow delete: if isValidId(quotationId) && isVerifiedUser();
+    }
+
+    match /bookingQuotations/{bookingId} {
+      allow get: if isValidId(bookingId) && isVerifiedUser();
+      allow list: if isVerifiedUser() && resource.data.bookingId is string && resource.data.quotationId is string;
+      allow create: if isValidId(bookingId) &&
+        isVerifiedUser() &&
+        isValidBookingQuotation(incoming());
+      allow update: if isValidId(bookingId) &&
+        isVerifiedUser() &&
+        isValidBookingQuotation(incoming()) &&
+        incoming().bookingId == existing().bookingId &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'bookingCode',
+          'confirmationNumber',
+          'quotationId',
+          'quoteNumber',
+          'quotationNumber',
+          'status',
+          'issueDate',
+          'issuedAt',
+          'eventDate',
+          'eventTime',
+          'jobTitle',
+          'customerCode',
+          'customerName',
+          'customerTaxId',
+          'customerEmail',
+          'customerPhone',
+          'roomName',
+          'roomCode',
+          'roomLabel',
+          'floor',
+          'attendees',
+          'totalAmount',
+          'currency',
+          'preparedBy',
+          'documentUrl',
+          'quotationUrl',
+          'fileUrl',
+          'pdfUrl',
+          'fileName',
+          'viewUrl',
+          'printUrl',
+          'apiUrl',
+          'quotationData',
+          'summary',
+          'createdAt',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(bookingId) && isVerifiedUser();
     }
   }
 }

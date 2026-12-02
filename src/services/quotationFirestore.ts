@@ -127,7 +127,8 @@ export function handleFirestoreError(
 }
 
 function sanitizeDocId(rawId: string): string {
-  return rawId.trim().replace(/[/\\]/g, '_');
+  const cleaned = rawId.trim().replace(/[^a-zA-Z0-9_.\-]/g, '_');
+  return cleaned.slice(0, 128) || `doc_${Date.now()}`;
 }
 
 export function buildBookingQuotationRecord(
@@ -363,6 +364,16 @@ export function sanitizeForFirestore<T>(data: T): T {
   return JSON.parse(JSON.stringify(data));
 }
 
+export function isFirestorePermissionError(err: unknown): boolean {
+  const code = (err as any)?.code ? String((err as any).code).toLowerCase() : '';
+  const msg = err instanceof Error ? err.message.toLowerCase() : String(err || '').toLowerCase();
+  return (
+    code.includes('permission-denied') ||
+    msg.includes('permission-denied') ||
+    msg.includes('missing or insufficient permissions')
+  );
+}
+
 /**
  * Real-time listener for Quotations collection directly from Firebase Cloud Firestore.
  * Listens for live updates (Add / Modify / Delete) using onSnapshot.
@@ -372,6 +383,10 @@ export function subscribeToQuotations(
   onUpdate: (quotations: Quotation[]) => void,
   onError?: (error: Error) => void
 ): Unsubscribe {
+  if (!auth.currentUser) {
+    return () => {};
+  }
+
   const colRef = collection(db, QUOTATIONS_COLLECTION);
 
   const unsubscribe = onSnapshot(
@@ -397,9 +412,19 @@ export function subscribeToQuotations(
       onUpdate(items);
     },
     (error) => {
+      if (isFirestorePermissionError(error)) {
+        try {
+          handleFirestoreError(error, OperationType.LIST, QUOTATIONS_COLLECTION);
+        } catch (structuredErr) {
+          if (onError) {
+            onError(structuredErr instanceof Error ? structuredErr : new Error(String(structuredErr)));
+          }
+        }
+        return;
+      }
       console.warn('Firestore onSnapshot notice:', error?.message || error);
       if (onError) {
-        onError(error);
+        onError(error instanceof Error ? error : new Error(String(error)));
       }
     }
   );
@@ -584,8 +609,20 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
   // 3. Always sync to Express Server API first/unconditionally (does not depend on Firestore rules)
   await syncBookingQuotationToServerApi(parsedPayload, bookingRecord);
 
-  // 4. Prepare Firestore-safe payload under 1MB limit and write non-blockingly
+  // 4. Skip Firestore SDK writes when no Firebase Auth session is active (local/preset mode uses Server API + localStorage)
+  if (!auth.currentUser) {
+    return;
+  }
+
+  // 5. Prepare Firestore-safe payload under 1MB limit and write when signed in
   let firestorePayload = JSON.parse(JSON.stringify(fullSanitized)) as Quotation;
+  if (
+    !firestorePayload.userId ||
+    firestorePayload.userId.startsWith('user-') ||
+    firestorePayload.userId.startsWith('usr-')
+  ) {
+    firestorePayload.userId = auth.currentUser.uid;
+  }
   if (JSON.stringify(firestorePayload).length > 880 * 1024) {
     if (firestorePayload.paymentSlip?.imageUrl) {
       firestorePayload.paymentSlip.imageUrl = undefined;
@@ -609,13 +646,13 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
     firestorePayload = sanitizeForFirestore(firestorePayload);
   }
 
+  const safeQuotationDocId = sanitizeDocId(quotation.id);
   try {
-    await setDoc(doc(db, QUOTATIONS_COLLECTION, quotation.id), firestorePayload, { merge: true });
+    await setDoc(doc(db, QUOTATIONS_COLLECTION, safeQuotationDocId), firestorePayload, {
+      merge: true,
+    });
   } catch (error) {
-    console.warn(
-      `Firestore write notice (${QUOTATIONS_COLLECTION}/${quotation.id}):`,
-      error instanceof Error ? error.message : error
-    );
+    handleFirestoreError(error, OperationType.WRITE, `${QUOTATIONS_COLLECTION}/${safeQuotationDocId}`);
   }
 
   if (bookingRecord) {
@@ -641,10 +678,7 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
           merge: true,
         });
       } catch (error) {
-        console.warn(
-          `Firestore write notice (${BOOKING_QUOTATIONS_COLLECTION}/${keyId}):`,
-          error instanceof Error ? error.message : error
-        );
+        handleFirestoreError(error, OperationType.WRITE, `${BOOKING_QUOTATIONS_COLLECTION}/${keyId}`);
       }
     }
   }
@@ -1432,13 +1466,15 @@ export async function deleteQuotationFromFirestore(
     fetch(`/api/quotations/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
   }
 
+  if (!auth.currentUser) {
+    return;
+  }
+
+  const safeId = sanitizeDocId(id);
   try {
-    await deleteDoc(doc(db, QUOTATIONS_COLLECTION, id));
+    await deleteDoc(doc(db, QUOTATIONS_COLLECTION, safeId));
   } catch (error) {
-    console.warn(
-      `Firestore delete notice (${QUOTATIONS_COLLECTION}/${id}):`,
-      error instanceof Error ? error.message : error
-    );
+    handleFirestoreError(error, OperationType.DELETE, `${QUOTATIONS_COLLECTION}/${safeId}`);
   }
 
   const keysToClean = Array.from(
@@ -1457,7 +1493,7 @@ export async function deleteQuotationFromFirestore(
         await deleteDoc(bookingRef);
       }
     } catch (err) {
-      console.warn('Booking link cleanup notice:', err);
+      handleFirestoreError(err, OperationType.DELETE, `${BOOKING_QUOTATIONS_COLLECTION}/${keyId}`);
     }
   }
 }
@@ -1531,14 +1567,18 @@ export async function clearAllQuotationsFromFirestore(): Promise<void> {
   saveQuotationsLocalCache([]);
   if (!auth.currentUser) return;
 
-  const snapshot = await getDocs(collection(db, QUOTATIONS_COLLECTION));
-  if (snapshot.empty) return;
+  try {
+    const snapshot = await getDocs(collection(db, QUOTATIONS_COLLECTION));
+    if (snapshot.empty) return;
 
-  const batch = writeBatch(db);
-  snapshot.forEach((d) => {
-    batch.delete(d.ref);
-  });
-  await batch.commit();
+    const batch = writeBatch(db);
+    snapshot.forEach((d) => {
+      batch.delete(d.ref);
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, QUOTATIONS_COLLECTION);
+  }
 }
 
 /**
@@ -1548,12 +1588,24 @@ export async function restoreDemoQuotationsToFirestore(): Promise<void> {
   saveQuotationsLocalCache([...INITIAL_QUOTATIONS]);
   if (!auth.currentUser) return;
 
-  const batch = writeBatch(db);
-  for (const q of INITIAL_QUOTATIONS) {
-    const docRef = doc(db, QUOTATIONS_COLLECTION, q.id);
-    batch.set(docRef, sanitizeForFirestore(q));
+  try {
+    const batch = writeBatch(db);
+    for (const q of INITIAL_QUOTATIONS) {
+      const safeId = sanitizeDocId(q.id);
+      const docRef = doc(db, QUOTATIONS_COLLECTION, safeId);
+      batch.set(
+        docRef,
+        sanitizeForFirestore({
+          ...q,
+          id: safeId,
+          userId: auth.currentUser.uid,
+        })
+      );
+    }
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, QUOTATIONS_COLLECTION);
   }
-  await batch.commit();
 }
 
 /**
@@ -1611,27 +1663,73 @@ export function scanLocalStorageQuotations(): Quotation[] {
  */
 export async function batchUploadQuotationsToFirestore(items: Quotation[]): Promise<number> {
   if (!items || items.length === 0) return 0;
+  if (!auth.currentUser) {
+    throw new Error('FIREBASE_AUTH_REQUIRED');
+  }
 
-  // Firestore allows up to 500 writes per batch
-  const batchSize = 400;
+  invalidateServerLookupCaches();
+  const uid = auth.currentUser.uid;
+
+  // Prepare sanitized, size-safe quotation payloads and also sync to Express Server API
+  const preparedItems: Quotation[] = await Promise.all(
+    items.map(async (raw) => {
+      const cleanedItems = deduplicateFoodItems(raw.items || []);
+      const totalAmount = computeItemsTotalAmount(cleanedItems);
+      const [logoUrl, slipUrl, qrImageUrl] = await Promise.all([
+        compressImageDataUrl(raw.logoUrl, 220, 0.5),
+        compressImageDataUrl(raw.paymentSlip?.imageUrl, 250, 0.5),
+        compressImageDataUrl(raw.bankInfo?.qrImageUrl, 180, 0.4),
+      ]);
+
+      const safeId = sanitizeDocId(raw.id);
+      const existingOwner =
+        raw.userId && !raw.userId.startsWith('user-') && !raw.userId.startsWith('usr-')
+          ? raw.userId
+          : uid;
+
+      let candidate = sanitizeForFirestore<Quotation>({
+        ...raw,
+        id: safeId,
+        quoteNumber: (raw.quoteNumber || safeId).trim(),
+        status: raw.status || 'DRAFT',
+        items: cleanedItems,
+        totalAmount,
+        logoUrl,
+        paymentSlip: raw.paymentSlip ? { ...raw.paymentSlip, imageUrl: slipUrl } : undefined,
+        bankInfo: raw.bankInfo ? { ...raw.bankInfo, qrImageUrl } : raw.bankInfo,
+        userId: existingOwner,
+        updatedAt: raw.updatedAt || new Date().toISOString(),
+      });
+
+      if (JSON.stringify(candidate).length > 880 * 1024) {
+        if (candidate.paymentSlip?.imageUrl) candidate.paymentSlip.imageUrl = undefined;
+        if (candidate.logoUrl) candidate.logoUrl = undefined;
+        candidate = sanitizeForFirestore(candidate);
+      }
+
+      // Persist to Express Server API in parallel (non-blocking)
+      syncBookingQuotationToServerApi(candidate).catch(() => {});
+      return candidate;
+    })
+  );
+
+  // Firestore allows up to 500 writes per batch; keep chunks compact to respect 10MB batch payload cap
+  const batchSize = 50;
   let count = 0;
 
-  for (let i = 0; i < items.length; i += batchSize) {
-    const chunk = items.slice(i, i + batchSize);
+  for (let i = 0; i < preparedItems.length; i += batchSize) {
+    const chunk = preparedItems.slice(i, i + batchSize);
     const batch = writeBatch(db);
     for (const q of chunk) {
       const docRef = doc(db, QUOTATIONS_COLLECTION, q.id);
-      batch.set(
-        docRef,
-        sanitizeForFirestore({
-          ...q,
-          updatedAt: q.updatedAt || new Date().toISOString(),
-        }),
-        { merge: true }
-      );
+      batch.set(docRef, q, { merge: true });
     }
-    await batch.commit();
-    count += chunk.length;
+    try {
+      await batch.commit();
+      count += chunk.length;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, QUOTATIONS_COLLECTION);
+    }
   }
 
   return count;

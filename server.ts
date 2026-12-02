@@ -18,6 +18,10 @@ const __dirname = path.dirname(__filename);
 const DATA_DIR = path.resolve(__dirname, '.kx-runtime-data');
 const STORE_FILE = path.resolve(DATA_DIR, 'booking-quotations.json');
 
+const DEFAULT_FIREBASE_PROJECT_ID = 'kxspace-quotation';
+const DEFAULT_FIREBASE_DATABASE_ID = '(default)';
+const DEFAULT_FIREBASE_API_KEY = 'AIzaSyCyZAPvhWGDx4T4oH8qd7U45QPUXy0HGbw';
+
 let appletFirebaseConfig: { projectId?: string; firestoreDatabaseId?: string; apiKey?: string } = {};
 try {
   const cfgPath = path.resolve(__dirname, 'firebase-applet-config.json');
@@ -28,10 +32,18 @@ try {
   // ignore config read error
 }
 const FIREBASE_PROJECT_ID =
-  appletFirebaseConfig.projectId || process.env.VITE_FIREBASE_PROJECT_ID || 'kx-quotation-app';
-const FIREBASE_DATABASE_ID = appletFirebaseConfig.firestoreDatabaseId || '(default)';
+  process.env.VITE_FIREBASE_PROJECT_ID?.trim() ||
+  appletFirebaseConfig.projectId ||
+  DEFAULT_FIREBASE_PROJECT_ID;
+const FIREBASE_DATABASE_ID =
+  process.env.VITE_FIREBASE_DATABASE_ID?.trim() ||
+  appletFirebaseConfig.firestoreDatabaseId ||
+  DEFAULT_FIREBASE_DATABASE_ID;
 const FIREBASE_API_KEY =
-  appletFirebaseConfig.apiKey || process.env.VITE_FIREBASE_API_KEY || process.env.FIREBASE_API_KEY || '';
+  process.env.VITE_FIREBASE_API_KEY?.trim() ||
+  process.env.FIREBASE_API_KEY?.trim() ||
+  appletFirebaseConfig.apiKey ||
+  DEFAULT_FIREBASE_API_KEY;
 
 interface StoredData {
   byBookingId: Record<string, any>;
