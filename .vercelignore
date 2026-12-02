@@ -1,0 +1,8 @@
+node_modules
+dist
+.kx-runtime-data
+public/assets/aistudio
+*.log
+.env
+.env.local
+.env.*.local

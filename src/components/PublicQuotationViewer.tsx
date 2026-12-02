@@ -81,6 +81,8 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [resolvedFromPersistentSource, setResolvedFromPersistentSource] = useState<boolean>(false);
   const hasTriggeredAutoPdfRef = useRef<boolean>(false);
+  const quotationsRef = useRef<Quotation[]>(quotations);
+  quotationsRef.current = quotations;
 
   const shouldAutoDownloadPdf = (() => {
     if (typeof window === 'undefined') return false;
@@ -224,7 +226,9 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
             : { quotation: null, record: null, syncedPrefill: null };
 
         // 2. Also check live authenticated in-memory quotations with strict criteria
-        const memMatch = hasPrimaryCriteria ? pickBestMatchingQuotation(quotations, criteria) : null;
+        const memMatch = hasPrimaryCriteria
+          ? pickBestMatchingQuotation(quotationsRef.current, criteria)
+          : null;
 
         let bestPersistent: Quotation | null = null;
         if (remote.quotation && memMatch) {
@@ -305,7 +309,6 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
       cancelled = true;
     };
   }, [
-    quotations,
     bookingId,
     bookingCode,
     confirmationNumber,
@@ -316,6 +319,46 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
     attachedQuotation,
     apiUrl,
   ]);
+
+  // Reconcile live in-memory quotation updates without re-firing remote API/Firestore lookups
+  useEffect(() => {
+    const rawQuoteNum = quotationNumber?.trim() || prefillParams?.quoteNumber?.trim() || undefined;
+    const criteria: QuotationLookupCriteria = {
+      quoteId: quoteId?.trim() || prefillParams?.viewQuoteId?.trim() || undefined,
+      bookingId: bookingId?.trim() || prefillParams?.bookingId?.trim() || undefined,
+      bookingCode: bookingCode?.trim() || prefillParams?.bookingCode?.trim() || undefined,
+      confirmationNumber:
+        confirmationNumber?.trim() || prefillParams?.confirmationNumber?.trim() || undefined,
+      quotationNumber:
+        rawQuoteNum && isRealQuotationNumberToken(rawQuoteNum) ? rawQuoteNum : undefined,
+      customerCode: customerCode?.trim() || prefillParams?.customerCode?.trim() || undefined,
+    };
+    const hasPrimary = Boolean(
+      criteria.quoteId ||
+        criteria.bookingId ||
+        criteria.bookingCode ||
+        criteria.confirmationNumber ||
+        criteria.quotationNumber
+    );
+    if (!hasPrimary || quotations.length === 0) return;
+
+    const memMatch = pickBestMatchingQuotation(quotations, criteria);
+    if (!memMatch) return;
+
+    setResolvedQuotation((prev) => {
+      const memTime = new Date(memMatch.updatedAt || memMatch.issuedAt || memMatch.createdAt || 0).getTime() || 0;
+      const prevTime = prev ? new Date(prev.updatedAt || prev.issuedAt || prev.createdAt || 0).getTime() || 0 : -1;
+      if (!prev || memTime > prevTime) {
+        const cleaned = sanitizeQuotationFoodItems(memMatch);
+        return {
+          ...cleaned,
+          totalAmount: computeItemsTotalAmount(cleaned.items || []),
+        };
+      }
+      return prev;
+    });
+    setResolvedFromPersistentSource(true);
+  }, [quotations, bookingId, bookingCode, confirmationNumber, quotationNumber, customerCode, quoteId, prefillParams]);
 
   const shortDocumentUrl = resolvedQuotation
     ? sanitizeShortQuotationUrl(resolvedQuotation.documentUrl, {

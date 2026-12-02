@@ -1,18 +1,8 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, Suspense, lazy } from 'react';
 import { Quotation, QuotationStatus, PaymentSlip, StatusAttachment, WorkspaceApp } from './types';
 import { Navbar } from './components/Navbar';
 import { Sidebar } from './components/Sidebar';
-import { AddAppModal } from './components/AddAppModal';
-import { AppWorkspaceView } from './components/AppWorkspaceView';
 import { QuotationList } from './components/QuotationList';
-import { QuotationEditor } from './components/QuotationEditor';
-import { DataAnalyticsView } from './components/DataAnalyticsView';
-import { DocumentViewerModal } from './components/DocumentViewerModal';
-import { StatusTrackerModal } from './components/StatusTrackerModal';
-import { PaymentSlipModal } from './components/PaymentSlipModal';
-import { DeleteConfirmationModal } from './components/DeleteConfirmationModal';
-import { SyncToCloudModal } from './components/SyncToCloudModal';
-import { PublicQuotationViewer } from './components/PublicQuotationViewer';
 import { getNextQuotationNumber } from './utils/numberGenerator';
 import {
   BookingPrefillParams,
@@ -42,7 +32,18 @@ import {
 import { upsertCustomerRecord } from './utils/customerSync';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LoginScreen } from './components/LoginScreen';
-import { PrintView } from './components/PrintView';
+
+const AddAppModal = lazy(() => import('./components/AddAppModal').then((m) => ({ default: m.AddAppModal })));
+const AppWorkspaceView = lazy(() => import('./components/AppWorkspaceView').then((m) => ({ default: m.AppWorkspaceView })));
+const QuotationEditor = lazy(() => import('./components/QuotationEditor').then((m) => ({ default: m.QuotationEditor })));
+const DataAnalyticsView = lazy(() => import('./components/DataAnalyticsView').then((m) => ({ default: m.DataAnalyticsView })));
+const DocumentViewerModal = lazy(() => import('./components/DocumentViewerModal').then((m) => ({ default: m.DocumentViewerModal })));
+const StatusTrackerModal = lazy(() => import('./components/StatusTrackerModal').then((m) => ({ default: m.StatusTrackerModal })));
+const PaymentSlipModal = lazy(() => import('./components/PaymentSlipModal').then((m) => ({ default: m.PaymentSlipModal })));
+const DeleteConfirmationModal = lazy(() => import('./components/DeleteConfirmationModal').then((m) => ({ default: m.DeleteConfirmationModal })));
+const SyncToCloudModal = lazy(() => import('./components/SyncToCloudModal').then((m) => ({ default: m.SyncToCloudModal })));
+const PublicQuotationViewer = lazy(() => import('./components/PublicQuotationViewer').then((m) => ({ default: m.PublicQuotationViewer })));
+const PrintView = lazy(() => import('./components/PrintView').then((m) => ({ default: m.PrintView })));
 import {
   subscribeToQuotations,
   saveQuotationToFirestore,
@@ -236,6 +237,8 @@ function AppContent() {
   const [remotePrintQuotation, setRemotePrintQuotation] = useState<Quotation | null>(null);
   const [isResolvingRemotePrint, setIsResolvingRemotePrint] = useState<boolean>(false);
   const hasAppliedBookingPrefillRef = useRef<boolean>(false);
+  const serverFallbackItemsRef = useRef<Quotation[]>([]);
+  const resolvedPrintLookupKeyRef = useRef<string>('');
   const quotationsRef = useRef<Quotation[]>([]);
   const currentTabRef = useRef<'list' | 'analytics' | 'create'>(currentTab);
   const editingQuotationRef = useRef<Partial<Quotation> | null>(editingQuotation);
@@ -289,6 +292,7 @@ function AppContent() {
       const localCached = loadQuotationsLocalCache();
       const serverItems = await fetchAllQuotationsFromServerApi();
       if (isCancelled) return;
+      serverFallbackItemsRef.current = serverItems;
       const merged = mergeQuotationLists(serverItems, localCached);
       saveQuotationsLocalCache(merged);
       setQuotations((prev) => (prev.length > 0 ? mergeQuotationLists(prev, merged) : merged));
@@ -297,16 +301,12 @@ function AppContent() {
     // Wait for sign-in before subscribing when not in public/print mode
     if (!user && !userProfile) {
       if (showPublicBookingViewer || initialBookingParams.mode === 'print') {
-        fetchAllQuotationsFromServerApi()
-          .then((serverItems) => {
-            if (!isCancelled && serverItems.length > 0) {
-              setQuotations(serverItems);
-            }
-          })
-          .catch(() => {})
-          .finally(() => {
-            if (!isCancelled) setIsLoadingQuotations(false);
-          });
+        // Public viewer & print mode already query targeted endpoints directly; only hydrate local cache if needed
+        const localCached = loadQuotationsLocalCache();
+        if (localCached.length > 0) {
+          setQuotations(localCached);
+        }
+        setIsLoadingQuotations(false);
       } else {
         setIsLoadingQuotations(false);
       }
@@ -328,39 +328,31 @@ function AppContent() {
 
     const unsubscribe = subscribeToQuotations(
       (realtimeQuotes) => {
-        fetchAllQuotationsFromServerApi()
-          .then((serverItems) => {
-            if (isCancelled) return;
-            const merged = mergeQuotationLists(realtimeQuotes, serverItems);
-            setQuotations(merged);
-            saveQuotationsLocalCache(merged);
-            setIsLoadingQuotations(false);
-            setIsCloudConnected(true);
-            setIsSyncing(false);
+        if (isCancelled) return;
+        const merged =
+          serverFallbackItemsRef.current.length > 0
+            ? mergeQuotationLists(realtimeQuotes, serverFallbackItemsRef.current)
+            : realtimeQuotes;
+        setQuotations(merged);
+        saveQuotationsLocalCache(merged);
+        setIsLoadingQuotations(false);
+        setIsCloudConnected(true);
+        setIsSyncing(false);
 
-            const activeView = viewingQuotationRef.current;
-            if (activeView) {
-              const fresh = merged.find((q) => q.id === activeView.id);
-              if (fresh && fresh.updatedAt !== activeView.updatedAt) {
-                setViewingQuotation(fresh);
-              }
-            }
-            const activeStatus = statusModalQuotationRef.current;
-            if (activeStatus) {
-              const fresh = merged.find((q) => q.id === activeStatus.id);
-              if (fresh && fresh.updatedAt !== activeStatus.updatedAt) {
-                setStatusModalQuotation(fresh);
-              }
-            }
-          })
-          .catch(() => {
-            if (isCancelled) return;
-            setQuotations(realtimeQuotes);
-            saveQuotationsLocalCache(realtimeQuotes);
-            setIsLoadingQuotations(false);
-            setIsCloudConnected(true);
-            setIsSyncing(false);
-          });
+        const activeView = viewingQuotationRef.current;
+        if (activeView) {
+          const fresh = merged.find((q) => q.id === activeView.id);
+          if (fresh && fresh.updatedAt !== activeView.updatedAt) {
+            setViewingQuotation(fresh);
+          }
+        }
+        const activeStatus = statusModalQuotationRef.current;
+        if (activeStatus) {
+          const fresh = merged.find((q) => q.id === activeStatus.id);
+          if (fresh && fresh.updatedAt !== activeStatus.updatedAt) {
+            setStatusModalQuotation(fresh);
+          }
+        }
       },
       (error) => {
         console.warn('Real-time onSnapshot sync notice:', error.message);
@@ -789,6 +781,12 @@ function AppContent() {
       setIsResolvingRemotePrint(false);
       return;
     }
+
+    const printLookupKey = JSON.stringify({ pid, criteria, apiUrl: initialBookingParams.apiUrl || '' });
+    if (resolvedPrintLookupKeyRef.current === printLookupKey) {
+      return;
+    }
+    resolvedPrintLookupKeyRef.current = printLookupKey;
 
     let cancelled = false;
     setIsResolvingRemotePrint(true);
@@ -1383,19 +1381,27 @@ function AppContent() {
 
     if (printQuotation) {
       return (
-        <PrintView
-          quotation={sanitizeQuotationFoodItems(printQuotation)}
-          page={printPage}
-          autoDownloadPdf={autoDownloadPdf}
-          onClose={() => {
-            if (window.opener) {
-              window.close();
-            } else {
-              window.history.replaceState({}, '', window.location.pathname);
-              window.location.reload();
-            }
-          }}
-        />
+        <Suspense
+          fallback={
+            <div className="min-h-screen bg-neutral-900 flex items-center justify-center text-white">
+              <div className="w-10 h-10 border-3 border-amber-500 border-t-transparent rounded-full animate-spin" />
+            </div>
+          }
+        >
+          <PrintView
+            quotation={sanitizeQuotationFoodItems(printQuotation)}
+            page={printPage}
+            autoDownloadPdf={autoDownloadPdf}
+            onClose={() => {
+              if (window.opener) {
+                window.close();
+              } else {
+                window.history.replaceState({}, '', window.location.pathname);
+                window.location.reload();
+              }
+            }}
+          />
+        </Suspense>
       );
     }
 
@@ -1421,44 +1427,52 @@ function AppContent() {
   // Placed BEFORE userProfile auth guard so linked documents open immediately without login
   if (showPublicBookingViewer) {
     return (
-      <PublicQuotationViewer
-        quotations={quotations}
-        bookingId={initialBookingParams.bookingId}
-        bookingCode={initialBookingParams.bookingCode}
-        confirmationNumber={initialBookingParams.confirmationNumber}
-        quotationNumber={initialBookingParams.quoteNumber}
-        customerCode={initialBookingParams.customerCode}
-        quoteId={initialBookingParams.viewQuoteId}
-        prefillParams={initialBookingParams}
-        attachedQuotation={attachedUrlQuotation}
-        callbackUrl={activeCallbackUrl}
-        apiUrl={initialBookingParams.apiUrl}
-        onOpenInApp={(q) => {
-          hasAppliedBookingPrefillRef.current = true;
-          setHasDismissedPublicView(true);
-          setIsPublicViewActive(false);
-          setActiveAppId('quotation');
-          setEditingQuotation(q);
-          setCurrentTab('create');
-        }}
-        onCreateFromBooking={() => {
-          hasAppliedBookingPrefillRef.current = true;
-          setHasDismissedPublicView(true);
-          setIsPublicViewActive(false);
-          setActiveAppId('quotation');
-          syncCustomerFromPrefillParams(initialBookingParams);
-          const prefilled = buildBookingPrefillQuotation(initialBookingParams);
-          setEditingQuotation(prefilled);
-          setCurrentTab('create');
-        }}
-        onBackHome={() => {
-          setHasDismissedPublicView(true);
-          setIsPublicViewActive(false);
-          try {
-            window.history.replaceState({}, '', window.location.pathname);
-          } catch {}
-        }}
-      />
+      <Suspense
+        fallback={
+          <div className="min-h-screen bg-neutral-100 flex items-center justify-center">
+            <div className="w-10 h-10 border-3 border-amber-500 border-t-transparent rounded-full animate-spin" />
+          </div>
+        }
+      >
+        <PublicQuotationViewer
+          quotations={quotations}
+          bookingId={initialBookingParams.bookingId}
+          bookingCode={initialBookingParams.bookingCode}
+          confirmationNumber={initialBookingParams.confirmationNumber}
+          quotationNumber={initialBookingParams.quoteNumber}
+          customerCode={initialBookingParams.customerCode}
+          quoteId={initialBookingParams.viewQuoteId}
+          prefillParams={initialBookingParams}
+          attachedQuotation={attachedUrlQuotation}
+          callbackUrl={activeCallbackUrl}
+          apiUrl={initialBookingParams.apiUrl}
+          onOpenInApp={(q) => {
+            hasAppliedBookingPrefillRef.current = true;
+            setHasDismissedPublicView(true);
+            setIsPublicViewActive(false);
+            setActiveAppId('quotation');
+            setEditingQuotation(q);
+            setCurrentTab('create');
+          }}
+          onCreateFromBooking={() => {
+            hasAppliedBookingPrefillRef.current = true;
+            setHasDismissedPublicView(true);
+            setIsPublicViewActive(false);
+            setActiveAppId('quotation');
+            syncCustomerFromPrefillParams(initialBookingParams);
+            const prefilled = buildBookingPrefillQuotation(initialBookingParams);
+            setEditingQuotation(prefilled);
+            setCurrentTab('create');
+          }}
+          onBackHome={() => {
+            setHasDismissedPublicView(true);
+            setIsPublicViewActive(false);
+            try {
+              window.history.replaceState({}, '', window.location.pathname);
+            } catch {}
+          }}
+        />
+      </Suspense>
     );
   }
 
@@ -1544,114 +1558,154 @@ function AppContent() {
               )}
 
               {currentTab === 'analytics' && (
-                <DataAnalyticsView
-                  quotations={quotations}
-                  onSelectQuotation={(q) => setViewingQuotation(q)}
-                />
+                <Suspense
+                  fallback={
+                    <div className="py-16 flex items-center justify-center">
+                      <div className="w-8 h-8 border-3 border-amber-500 border-t-transparent rounded-full animate-spin" />
+                    </div>
+                  }
+                >
+                  <DataAnalyticsView
+                    quotations={quotations}
+                    onSelectQuotation={(q) => setViewingQuotation(q)}
+                  />
+                </Suspense>
               )}
 
               {currentTab === 'create' && (
-                <QuotationEditor
-                  key={
-                    editingQuotation
-                      ? editingQuotation.id ||
-                        `prefill-${editingQuotation.bookingId || editingQuotation.bookingCode || editingQuotation.confirmationNumber || 'draft'}-${editingQuotation.updatedAt || ''}`
-                      : 'new-quotation'
+                <Suspense
+                  fallback={
+                    <div className="py-16 flex items-center justify-center">
+                      <div className="w-8 h-8 border-3 border-amber-500 border-t-transparent rounded-full animate-spin" />
+                    </div>
                   }
-                  quotations={quotations}
-                  initialQuotation={editingQuotation}
-                  onSave={handleSaveQuotation}
-                  onOpenExistingQuotation={(existing) => {
-                    setEditingQuotation(existing);
-                    setViewingQuotation(existing);
-                  }}
-                  onCancel={() => {
-                    setEditingQuotation(null);
-                    setCurrentTab('list');
-                  }}
-                />
+                >
+                  <QuotationEditor
+                    key={
+                      editingQuotation
+                        ? editingQuotation.id ||
+                          `prefill-${editingQuotation.bookingId || editingQuotation.bookingCode || editingQuotation.confirmationNumber || 'draft'}-${editingQuotation.updatedAt || ''}`
+                        : 'new-quotation'
+                    }
+                    quotations={quotations}
+                    initialQuotation={editingQuotation}
+                    onSave={handleSaveQuotation}
+                    onOpenExistingQuotation={(existing) => {
+                      setEditingQuotation(existing);
+                      setViewingQuotation(existing);
+                    }}
+                    onCancel={() => {
+                      setEditingQuotation(null);
+                      setCurrentTab('list');
+                    }}
+                  />
+                </Suspense>
               )}
             </main>
           </>
         ) : (
-          <AppWorkspaceView
-            app={currentActiveApp}
-            onBackToQuotation={() => handleSelectApp('quotation')}
-            quotations={quotations}
-            onSelectQuotation={(q) => {
-              setViewingQuotation(q);
-              handleSelectApp('quotation');
-            }}
-          />
+          <Suspense
+            fallback={
+              <div className="flex-1 flex items-center justify-center">
+                <div className="w-8 h-8 border-3 border-amber-500 border-t-transparent rounded-full animate-spin" />
+              </div>
+            }
+          >
+            <AppWorkspaceView
+              app={currentActiveApp}
+              onBackToQuotation={() => handleSelectApp('quotation')}
+              quotations={quotations}
+              onSelectQuotation={(q) => {
+                setViewingQuotation(q);
+                handleSelectApp('quotation');
+              }}
+            />
+          </Suspense>
         )}
       </div>
 
       {/* Add App Modal */}
-      <AddAppModal
-        isOpen={isAddAppModalOpen}
-        onClose={() => setIsAddAppModalOpen(false)}
-        onSaveApp={handleSaveApp}
-      />
+      {isAddAppModalOpen && (
+        <Suspense fallback={null}>
+          <AddAppModal
+            isOpen={isAddAppModalOpen}
+            onClose={() => setIsAddAppModalOpen(false)}
+            onSaveApp={handleSaveApp}
+          />
+        </Suspense>
+      )}
 
       {/* Document Viewer Modal (A4 Print / Save PDF / View) */}
       {viewingQuotation && (
-        <DocumentViewerModal
-          quotation={viewingQuotation}
-          isOpen={!!viewingQuotation}
-          onClose={() => setViewingQuotation(null)}
-          onEdit={(q) => {
-            setEditingQuotation(q);
-            setCurrentTab('create');
-          }}
-          onUpdateQuotation={handleSaveQuotation}
-          onOpenStatusModal={(q) => setStatusModalQuotation(q)}
-          onOpenSlipModal={(q) => setSlipModalQuotation(q)}
-          callbackUrl={activeCallbackUrl}
-        />
+        <Suspense fallback={null}>
+          <DocumentViewerModal
+            quotation={viewingQuotation}
+            isOpen={!!viewingQuotation}
+            onClose={() => setViewingQuotation(null)}
+            onEdit={(q) => {
+              setEditingQuotation(q);
+              setCurrentTab('create');
+            }}
+            onUpdateQuotation={handleSaveQuotation}
+            onOpenStatusModal={(q) => setStatusModalQuotation(q)}
+            onOpenSlipModal={(q) => setSlipModalQuotation(q)}
+            callbackUrl={activeCallbackUrl}
+          />
+        </Suspense>
       )}
 
       {/* Status Tracker Modal */}
       {statusModalQuotation && (
-        <StatusTrackerModal
-          key={statusModalQuotation.id}
-          quotation={statusModalQuotation}
-          isOpen={!!statusModalQuotation}
-          onClose={() => setStatusModalQuotation(null)}
-          onUpdateStatus={handleUpdateStatus}
-          onAddAttachmentToLog={handleAddAttachmentToLog}
-          onOpenSlipModal={() => {
-            setSlipModalQuotation(statusModalQuotation);
-          }}
-        />
+        <Suspense fallback={null}>
+          <StatusTrackerModal
+            key={statusModalQuotation.id}
+            quotation={statusModalQuotation}
+            isOpen={!!statusModalQuotation}
+            onClose={() => setStatusModalQuotation(null)}
+            onUpdateStatus={handleUpdateStatus}
+            onAddAttachmentToLog={handleAddAttachmentToLog}
+            onOpenSlipModal={() => {
+              setSlipModalQuotation(statusModalQuotation);
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Payment Slip Modal */}
       {slipModalQuotation && (
-        <PaymentSlipModal
-          key={slipModalQuotation.id}
-          quotation={slipModalQuotation}
-          isOpen={!!slipModalQuotation}
-          onClose={() => setSlipModalQuotation(null)}
-          onSaveSlip={handleSaveSlip}
-        />
+        <Suspense fallback={null}>
+          <PaymentSlipModal
+            key={slipModalQuotation.id}
+            quotation={slipModalQuotation}
+            isOpen={!!slipModalQuotation}
+            onClose={() => setSlipModalQuotation(null)}
+            onSaveSlip={handleSaveSlip}
+          />
+        </Suspense>
       )}
 
       {/* Delete Confirmation Modal */}
       {deletingQuotation && (
-        <DeleteConfirmationModal
-          quotation={deletingQuotation}
-          isOpen={!!deletingQuotation}
-          onClose={() => setDeletingQuotation(null)}
-          onConfirmDelete={handleConfirmDeleteQuotation}
-        />
+        <Suspense fallback={null}>
+          <DeleteConfirmationModal
+            quotation={deletingQuotation}
+            isOpen={!!deletingQuotation}
+            onClose={() => setDeletingQuotation(null)}
+            onConfirmDelete={handleConfirmDeleteQuotation}
+          />
+        </Suspense>
       )}
 
       {/* Global Sync / Export LocalStorage to Cloud Firestore Modal */}
-      <SyncToCloudModal
-        isOpen={isGlobalSyncModalOpen}
-        onClose={() => setIsGlobalSyncModalOpen(false)}
-        existingCloudQuoteIds={quotations.map((q) => q.id)}
-      />
+      {isGlobalSyncModalOpen && (
+        <Suspense fallback={null}>
+          <SyncToCloudModal
+            isOpen={isGlobalSyncModalOpen}
+            onClose={() => setIsGlobalSyncModalOpen(false)}
+            existingCloudQuoteIds={quotations.map((q) => q.id)}
+          />
+        </Suspense>
+      )}
 
       {/* Non-blocking Confirmation Toast */}
       {statusToast && (

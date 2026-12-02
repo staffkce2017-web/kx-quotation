@@ -256,11 +256,30 @@ export function buildBookingQuotationRecord(
   };
 }
 
+const SERVER_LIST_CACHE_TTL_MS = 30_000;
+const LOOKUP_CACHE_TTL_MS = 15_000;
+let serverListCache: { expiresAt: number; items: Quotation[] } | null = null;
+let serverListInFlight: Promise<Quotation[]> | null = null;
+
+type FindQuotationResult = {
+  quotation: Quotation | null;
+  record: BookingQuotationRecord | null;
+  syncedPrefill: BookingPrefillParams | null;
+};
+const findSourceCache = new Map<string, { expiresAt: number; result: FindQuotationResult }>();
+const findSourceInFlight = new Map<string, Promise<FindQuotationResult>>();
+
+export function invalidateServerLookupCaches(): void {
+  serverListCache = null;
+  findSourceCache.clear();
+}
+
 export async function syncBookingQuotationToServerApi(
   quotation: Quotation,
   record?: BookingQuotationRecord | null
 ): Promise<boolean> {
   if (typeof fetch === 'undefined') return false;
+  invalidateServerLookupCaches();
   try {
     const resp = await fetch('/api/booking-quotations', {
       method: 'POST',
@@ -277,19 +296,38 @@ export async function syncBookingQuotationToServerApi(
   }
 }
 
-export async function fetchAllQuotationsFromServerApi(): Promise<Quotation[]> {
+export async function fetchAllQuotationsFromServerApi(forceRefresh = false): Promise<Quotation[]> {
   if (typeof fetch === 'undefined') return [];
-  try {
-    const resp = await fetch('/api/quotations');
-    if (!resp.ok) return [];
-    const json = await resp.json();
-    if (Array.isArray(json?.items)) {
-      return (json.items as Quotation[]).map((q) => sanitizeQuotationFoodItems(q));
-    }
-  } catch {
-    // ignore API fallback error
+  const now = Date.now();
+  if (!forceRefresh && serverListCache && serverListCache.expiresAt > now) {
+    return serverListCache.items;
   }
-  return [];
+  if (!forceRefresh && serverListInFlight) {
+    return serverListInFlight;
+  }
+
+  serverListInFlight = (async () => {
+    try {
+      const resp = await fetch('/api/quotations');
+      if (!resp.ok) return [];
+      const json = await resp.json();
+      if (Array.isArray(json?.items)) {
+        const cleaned = (json.items as Quotation[]).map((q) => sanitizeQuotationFoodItems(q));
+        serverListCache = {
+          expiresAt: Date.now() + SERVER_LIST_CACHE_TTL_MS,
+          items: cleaned,
+        };
+        return cleaned;
+      }
+    } catch {
+      // ignore API fallback error
+    } finally {
+      serverListInFlight = null;
+    }
+    return [];
+  })();
+
+  return serverListInFlight;
 }
 
 export function mergeQuotationLists(primary: Quotation[], secondary: Quotation[]): Quotation[] {
@@ -430,6 +468,7 @@ function compressImageDataUrl(dataUrl?: string, maxWidth = 180, quality = 0.45):
  * to prevent 1MB Firestore document limit errors.
  */
 export async function saveQuotationToFirestore(quotation: Quotation): Promise<void> {
+  invalidateServerLookupCaches();
   const [
     logoUrl,
     annexLogoUrl,
@@ -750,18 +789,7 @@ export interface FindQuotationOptions {
 export async function findQuotationAcrossAllSources(
   criteria: QuotationLookupCriteria,
   optionsOrFallback?: FindQuotationOptions | BookingPrefillParams
-): Promise<{
-  quotation: Quotation | null;
-  record: BookingQuotationRecord | null;
-  syncedPrefill: BookingPrefillParams | null;
-}> {
-  const fullRemoteQuotes: Quotation[] = [];
-  const recordRemoteQuotes: Quotation[] = [];
-  const externalRemoteQuotes: Quotation[] = [];
-  const externalRecordQuotes: Quotation[] = [];
-  const recordCandidates: BookingQuotationRecord[] = [];
-  let matchedApiBookingPrefill: BookingPrefillParams | null = null;
-
+): Promise<FindQuotationResult> {
   const explicitOptions: FindQuotationOptions =
     optionsOrFallback &&
     ('apiUrl' in optionsOrFallback || 'prefillParams' in optionsOrFallback) &&
@@ -789,6 +817,32 @@ export async function findQuotationAcrossAllSources(
   if (!hasPrimaryKey && !resolvedApiUrl) {
     return { quotation: null, record: null, syncedPrefill: null };
   }
+
+  const lookupCacheKey = JSON.stringify([
+    cleanQuoteId || '',
+    cleanBookingId || '',
+    cleanBookingCode || '',
+    cleanConfirm || '',
+    cleanQuoteNum || '',
+    criteria.customerCode?.trim() || '',
+    resolvedApiUrl || '',
+  ]);
+  const cachedLookup = findSourceCache.get(lookupCacheKey);
+  if (cachedLookup && cachedLookup.expiresAt > Date.now()) {
+    return cachedLookup.result;
+  }
+  const existingInFlight = findSourceInFlight.get(lookupCacheKey);
+  if (existingInFlight) {
+    return existingInFlight;
+  }
+
+  const runLookup = async (): Promise<FindQuotationResult> => {
+  const fullRemoteQuotes: Quotation[] = [];
+  const recordRemoteQuotes: Quotation[] = [];
+  const externalRemoteQuotes: Quotation[] = [];
+  const externalRecordQuotes: Quotation[] = [];
+  const recordCandidates: BookingQuotationRecord[] = [];
+  let matchedApiBookingPrefill: BookingPrefillParams | null = null;
 
   const normalizedCriteria: QuotationLookupCriteria = {
     quoteId: cleanQuoteId,
@@ -1143,6 +1197,7 @@ export async function findQuotationAcrossAllSources(
     if (normalizedCriteria.customerCode) qs.set('customerCode', normalizedCriteria.customerCode);
     const qsStr = qs.toString();
 
+    // Single unified Origin API call (server resolves across bookingQuotations & quotations)
     if (qsStr) {
       tasks.push(
         fetch(`/api/booking-quotations?${qsStr}`)
@@ -1150,32 +1205,23 @@ export async function findQuotationAcrossAllSources(
             if (!resp.ok) return;
             const json = await resp.json();
             if (json?.quotation) pushFullRemoteQuote(json.quotation as Quotation);
-            if (json?.quotationData) pushRemoteRecord({ ...(json.record || {}), quotationData: json.quotationData } as BookingQuotationRecord);
-            if (json?.record) pushRemoteRecord(json.record as BookingQuotationRecord);
-          })
-          .catch(() => {}),
-        fetch(`/api/quotations?${qsStr}`)
-          .then(async (resp) => {
-            if (!resp.ok) return;
-            const json = await resp.json();
-            if (json?.quotation) pushFullRemoteQuote(json.quotation as Quotation);
-            if (Array.isArray(json?.items)) {
-              (json.items as Quotation[]).forEach((item) => pushFullRemoteQuote(item));
+            if (json?.quotationData) {
+              pushRemoteRecord({ ...(json.record || {}), quotationData: json.quotationData } as BookingQuotationRecord);
             }
             if (json?.record) pushRemoteRecord(json.record as BookingQuotationRecord);
           })
           .catch(() => {})
       );
-    }
-
-    if (bookingKeys[0]) {
+    } else if (bookingKeys[0]) {
       tasks.push(
         fetch(`/api/booking-quotations/${encodeURIComponent(bookingKeys[0])}`)
           .then(async (resp) => {
             if (!resp.ok) return;
             const json = await resp.json();
             if (json?.quotation) pushFullRemoteQuote(json.quotation as Quotation);
-            if (json?.quotationData) pushRemoteRecord({ ...(json.record || {}), quotationData: json.quotationData } as BookingQuotationRecord);
+            if (json?.quotationData) {
+              pushRemoteRecord({ ...(json.record || {}), quotationData: json.quotationData } as BookingQuotationRecord);
+            }
             if (json?.record) pushRemoteRecord(json.record as BookingQuotationRecord);
           })
           .catch(() => {})
@@ -1288,7 +1334,7 @@ export async function findQuotationAcrossAllSources(
     const matchedRecordIdsToHydrate: string[] = [];
     const scanPromises: Promise<void>[] = [
       withFirestoreTimeout(
-        getDocs(query(collection(db, QUOTATIONS_COLLECTION), limit(250))).then((snap) => {
+        getDocs(query(collection(db, QUOTATIONS_COLLECTION), limit(100))).then((snap) => {
           snap.forEach((d) => {
             const q = d.data() as Quotation;
             if (q) pushFullRemoteQuote(q);
@@ -1298,7 +1344,7 @@ export async function findQuotationAcrossAllSources(
         undefined
       ),
       withFirestoreTimeout(
-        getDocs(query(collection(db, BOOKING_QUOTATIONS_COLLECTION), limit(250))).then((snap) => {
+        getDocs(query(collection(db, BOOKING_QUOTATIONS_COLLECTION), limit(100))).then((snap) => {
           snap.forEach((d) => {
             const rec = d.data() as BookingQuotationRecord;
             if (!rec) return;
@@ -1348,11 +1394,23 @@ export async function findQuotationAcrossAllSources(
     recordCandidates[0] ||
     (bestQuote ? buildBookingQuotationRecord(bestQuote) : null);
 
-  return {
+  const finalResult: FindQuotationResult = {
     quotation: bestQuote,
     record: matchedRecord,
     syncedPrefill: matchedApiBookingPrefill,
   };
+  findSourceCache.set(lookupCacheKey, {
+    expiresAt: Date.now() + LOOKUP_CACHE_TTL_MS,
+    result: finalResult,
+  });
+  return finalResult;
+  };
+
+  const lookupPromise = runLookup().finally(() => {
+    findSourceInFlight.delete(lookupCacheKey);
+  });
+  findSourceInFlight.set(lookupCacheKey, lookupPromise);
+  return lookupPromise;
 }
 
 /**
@@ -1365,6 +1423,7 @@ export async function deleteQuotationFromFirestore(
   confirmationNumber?: string,
   bookingCode?: string
 ): Promise<void> {
+  invalidateServerLookupCaches();
   const cached = loadQuotationsLocalCache();
   saveQuotationsLocalCache(cached.filter((q) => q.id !== id));
   deleteBookingQuotationFromLocalStorage(id, bookingId, confirmationNumber, bookingCode);

@@ -2,7 +2,12 @@ import React, { useState, useMemo } from 'react';
 import { Quotation, QuotationStatus } from '../types';
 import { formatCurrency, formatThaiDate } from '../utils/thaiBahtText';
 import { exportQuotationsToCSV, exportDetailedItemsCSV } from '../utils/csvExport';
-import { loadPreparedByPresets, SignerPreset } from './QuotationEditor';
+import {
+  loadPreparedByPresets,
+  SignerPreset,
+  getQuotationPreparedBy,
+  isMatchingPreparedBy,
+} from '../utils/signerPresets';
 import {
   BarChart3,
   Download,
@@ -31,30 +36,7 @@ interface DataAnalyticsViewProps {
   onSelectQuotation: (quotation: Quotation) => void;
 }
 
-// Helper to get Prepared By name from quotation
-export const getQuotationPreparedBy = (q: Quotation): string => {
-  const name = q.signatures?.preparedBy?.name;
-  if (name && name.trim()) {
-    return name.trim();
-  }
-  return 'ไม่ระบุผู้จัดทำ';
-};
-
-// Helper to match preparedBy filter
-export const isMatchingPreparedBy = (qPreparedBy: string, filterName: string): boolean => {
-  if (!filterName || filterName === 'ALL') return true;
-  if (!qPreparedBy) return false;
-
-  const cleanQ = qPreparedBy.toLowerCase().replace(/\s*\(.*\)$/, '').replace(/คุณ/g, '').trim();
-  const cleanFilter = filterName.toLowerCase().replace(/\s*\(.*\)$/, '').replace(/คุณ/g, '').trim();
-
-  return (
-    qPreparedBy === filterName ||
-    cleanQ === cleanFilter ||
-    cleanQ.includes(cleanFilter) ||
-    cleanFilter.includes(cleanQ)
-  );
-};
+export { getQuotationPreparedBy, isMatchingPreparedBy };
 
 export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
   quotations,

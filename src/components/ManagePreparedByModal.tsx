@@ -18,7 +18,7 @@ import {
   SignerPreset,
   DEFAULT_PRESET_PREPARED_BY,
   createTextSvgSignature,
-} from './QuotationEditor';
+} from '../utils/signerPresets';
 import {
   processSignatureFile,
 } from '../utils/signatureProcessor';

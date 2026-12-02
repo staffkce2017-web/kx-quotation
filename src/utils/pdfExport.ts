@@ -1,6 +1,3 @@
-import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas-pro';
-
 export type PDFPageSelection = 'quotation' | 'annex' | 'both';
 
 export interface ExportPDFParams {
@@ -130,6 +127,11 @@ export async function generateAndDownloadPDF({
 
   // Small delay to ensure layout re-calculations finish
   await new Promise((r) => setTimeout(r, 160));
+
+  const [{ default: jsPDF }, { default: html2canvas }] = await Promise.all([
+    import('jspdf'),
+    import('html2canvas-pro'),
+  ]);
 
   const pdf = new jsPDF({
     orientation: 'portrait',

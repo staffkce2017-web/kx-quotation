@@ -7,6 +7,8 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import dns from 'node:dns/promises';
 import net from 'node:net';
+import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 
 dotenv.config();
 
@@ -82,6 +84,14 @@ function readStore(): StoredData {
   }
 }
 
+const LIST_CACHE_TTL_MS = 20_000;
+const firestoreListCache = new Map<string, { expiresAt: number; items: any[] }>();
+const firestoreListInFlight = new Map<string, Promise<any[]>>();
+
+function invalidateServerReadCaches(): void {
+  firestoreListCache.clear();
+}
+
 function writeStore(data: StoredData): void {
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -91,8 +101,105 @@ function writeStore(data: StoredData): void {
     throw new Error('Invalid store file path');
   }
   const tmpFile = path.resolve(DATA_DIR, `booking-quotations.${Date.now()}.tmp.json`);
-  fs.writeFileSync(tmpFile, JSON.stringify(data, null, 2), 'utf-8');
+  fs.writeFileSync(tmpFile, JSON.stringify(data), 'utf-8');
   fs.renameSync(tmpFile, resolved);
+  invalidateServerReadCaches();
+}
+
+function stripLargeInlineDataUrl(val: unknown, maxLen = 12 * 1024): any {
+  if (typeof val === 'string' && val.startsWith('data:') && val.length > maxLen) {
+    return undefined;
+  }
+  return val;
+}
+
+function compactQuotationForList(q: any, maxDataUrlLen = 12 * 1024): any {
+  if (!q || typeof q !== 'object') return q;
+  return {
+    ...q,
+    logoUrl: stripLargeInlineDataUrl(q.logoUrl, maxDataUrlLen),
+    annexConfig: q.annexConfig
+      ? { ...q.annexConfig, logoUrl: stripLargeInlineDataUrl(q.annexConfig.logoUrl, maxDataUrlLen) }
+      : q.annexConfig,
+    paymentSlip: q.paymentSlip
+      ? { ...q.paymentSlip, imageUrl: stripLargeInlineDataUrl(q.paymentSlip.imageUrl, maxDataUrlLen) }
+      : q.paymentSlip,
+    bankInfo: q.bankInfo
+      ? { ...q.bankInfo, qrImageUrl: stripLargeInlineDataUrl(q.bankInfo.qrImageUrl, maxDataUrlLen) }
+      : q.bankInfo,
+    signatures: q.signatures
+      ? {
+          ...q.signatures,
+          receivedBy: q.signatures.receivedBy
+            ? { ...q.signatures.receivedBy, signatureUrl: stripLargeInlineDataUrl(q.signatures.receivedBy.signatureUrl, maxDataUrlLen) }
+            : q.signatures.receivedBy,
+          preparedBy: q.signatures.preparedBy
+            ? { ...q.signatures.preparedBy, signatureUrl: stripLargeInlineDataUrl(q.signatures.preparedBy.signatureUrl, maxDataUrlLen) }
+            : q.signatures.preparedBy,
+          approvedBy: q.signatures.approvedBy
+            ? { ...q.signatures.approvedBy, signatureUrl: stripLargeInlineDataUrl(q.signatures.approvedBy.signatureUrl, maxDataUrlLen) }
+            : q.signatures.approvedBy,
+          authorizedSignature: q.signatures.authorizedSignature
+            ? { ...q.signatures.authorizedSignature, signatureUrl: stripLargeInlineDataUrl(q.signatures.authorizedSignature.signatureUrl, maxDataUrlLen) }
+            : q.signatures.authorizedSignature,
+          additionalSignatures: Array.isArray(q.signatures.additionalSignatures)
+            ? q.signatures.additionalSignatures.map((sig: any) => ({
+                ...sig,
+                signatureUrl: stripLargeInlineDataUrl(sig?.signatureUrl, maxDataUrlLen),
+              }))
+            : q.signatures.additionalSignatures,
+        }
+      : q.signatures,
+    statusLogs: Array.isArray(q.statusLogs)
+      ? q.statusLogs.map((log: any) => ({
+          ...log,
+          attachments: Array.isArray(log?.attachments)
+            ? log.attachments.map((att: any) => ({
+                ...att,
+                url: att?.type === 'file' ? stripLargeInlineDataUrl(att.url, maxDataUrlLen) || '' : att?.url,
+              }))
+            : log?.attachments,
+        }))
+      : q.statusLogs,
+  };
+}
+
+function slimBookingRecordForApi(record: any): any {
+  if (!record || typeof record !== 'object') return null;
+  const { quotationData: _omitted, ...rest } = record;
+  return rest;
+}
+
+function sendCachedJson(
+  req: express.Request,
+  res: express.Response,
+  payload: unknown,
+  cacheControl = 'public, max-age=5, s-maxage=15, stale-while-revalidate=60'
+) {
+  const jsonStr = JSON.stringify(payload);
+  const etag = `W/"${crypto.createHash('sha1').update(jsonStr).digest('base64url')}"`;
+  res.setHeader('Cache-Control', cacheControl);
+  res.setHeader('ETag', etag);
+  res.setHeader('Vary', 'Accept-Encoding');
+
+  const ifNoneMatch = req.headers['if-none-match'];
+  if (typeof ifNoneMatch === 'string' && ifNoneMatch.split(',').some((tag) => tag.trim() === etag)) {
+    return res.status(304).end();
+  }
+
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  const acceptEncoding = String(req.headers['accept-encoding'] || '');
+  if (jsonStr.length >= 1024 && /\bgzip\b/i.test(acceptEncoding)) {
+    zlib.gzip(Buffer.from(jsonStr, 'utf-8'), (err, compressed) => {
+      if (err || !compressed) {
+        return res.send(jsonStr);
+      }
+      res.setHeader('Content-Encoding', 'gzip');
+      return res.send(compressed);
+    });
+    return;
+  }
+  return res.send(jsonStr);
 }
 
 function fromFirestoreValue(val: any): any {
@@ -230,23 +337,45 @@ async function runFirestoreStructuredQuery(
 }
 
 async function listFirestoreDocuments(collectionId: string, pageSize = 80): Promise<any[]> {
-  try {
-    const url = withFirebaseApiKey(
-      `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/${encodeURIComponent(FIREBASE_DATABASE_ID)}/documents/${encodeURIComponent(collectionId)}?pageSize=${pageSize}`
-    );
-    const resp = await fetch(url, { method: 'GET', signal: AbortSignal.timeout(2500) });
-    if (!resp.ok) return [];
-    const json = await resp.json();
-    if (!Array.isArray(json?.documents)) return [];
-    const out: any[] = [];
-    for (const docJson of json.documents) {
-      const parsed = parseFirestoreDoc(docJson);
-      if (parsed) out.push(parsed);
-    }
-    return out;
-  } catch {
-    return [];
+  const cacheKey = `${collectionId}:${pageSize}`;
+  const now = Date.now();
+  const cached = firestoreListCache.get(cacheKey);
+  if (cached && cached.expiresAt > now) {
+    return cached.items;
   }
+  const inFlight = firestoreListInFlight.get(cacheKey);
+  if (inFlight) {
+    return inFlight;
+  }
+
+  const task = (async () => {
+    try {
+      const url = withFirebaseApiKey(
+        `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/${encodeURIComponent(FIREBASE_DATABASE_ID)}/documents/${encodeURIComponent(collectionId)}?pageSize=${pageSize}`
+      );
+      const resp = await fetch(url, { method: 'GET', signal: AbortSignal.timeout(2500) });
+      if (!resp.ok) return [];
+      const json = await resp.json();
+      if (!Array.isArray(json?.documents)) return [];
+      const out: any[] = [];
+      for (const docJson of json.documents) {
+        const parsed = parseFirestoreDoc(docJson);
+        if (parsed) out.push(parsed);
+      }
+      firestoreListCache.set(cacheKey, {
+        expiresAt: Date.now() + LIST_CACHE_TTL_MS,
+        items: out,
+      });
+      return out;
+    } catch {
+      return [];
+    } finally {
+      firestoreListInFlight.delete(cacheKey);
+    }
+  })();
+
+  firestoreListInFlight.set(cacheKey, task);
+  return task;
 }
 
 interface ServerLookupCriteria {
@@ -944,8 +1073,13 @@ async function startServer() {
   app.use(express.json({ limit: '10mb' }));
 
   // Health check endpoint
-  app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok', hasGeminiKey: Boolean(process.env.GEMINI_API_KEY) });
+  app.get('/api/health', (req, res) => {
+    return sendCachedJson(
+      req,
+      res,
+      { status: 'ok', hasGeminiKey: Boolean(process.env.GEMINI_API_KEY) },
+      'public, max-age=60, s-maxage=300, stale-while-revalidate=600'
+    );
   });
 
   // Read-only CORS preflight for line-oa-kx / external lookup routes
@@ -1152,16 +1286,22 @@ async function startServer() {
         customerCode: customerCodeParam || undefined,
       });
       if (!resolved) {
-        return res.json({ success: true, found: false, count: 0, items: [], quotation: null, record: null });
+        return sendCachedJson(
+          req,
+          res,
+          { success: true, found: false, count: 0, items: [], quotation: null, record: null },
+          'public, max-age=5, s-maxage=10, stale-while-revalidate=30'
+        );
       }
+      const slimRecord = slimBookingRecordForApi(resolved.record);
       const items = resolved.quotation ? [resolved.quotation] : [];
-      return res.json({
+      return sendCachedJson(req, res, {
         success: true,
         found: true,
         count: items.length,
         items,
         quotation: resolved.quotation,
-        record: resolved.record,
+        record: slimRecord,
       });
     }
 
@@ -1184,12 +1324,19 @@ async function startServer() {
         map.set(fq.id, fq);
       }
     }
-    const items = Array.from(map.values()).sort((a: any, b: any) =>
-      String(b?.updatedAt || b?.createdAt || '').localeCompare(
-        String(a?.updatedAt || a?.createdAt || '')
+    const items = Array.from(map.values())
+      .sort((a: any, b: any) =>
+        String(b?.updatedAt || b?.createdAt || '').localeCompare(
+          String(a?.updatedAt || a?.createdAt || '')
+        )
       )
+      .map((q: any) => compactQuotationForList(q));
+    return sendCachedJson(
+      req,
+      res,
+      { success: true, count: items.length, items },
+      'public, max-age=10, s-maxage=20, stale-while-revalidate=60'
     );
-    return res.json({ success: true, count: items.length, items });
   });
 
   // List or filter booking-linked quotations across runtime store and Cloud Firestore
@@ -1240,25 +1387,31 @@ async function startServer() {
 
       if (resolved && (resolved.quotation || resolved.record)) {
         const bestQuotation = resolved.quotation || resolved.record?.quotationData || null;
-        const quotationData = bestQuotation || resolved.record?.quotationData || null;
-        return res.json({
+        const slimRecord = slimBookingRecordForApi(resolved.record);
+        return sendCachedJson(req, res, {
           success: true,
           found: true,
-          ...(resolved.record || {}),
-          record: resolved.record ? { ...resolved.record, quotationData } : null,
-          quotationData,
+          ...(slimRecord || {}),
+          record: slimRecord,
           quotation: bestQuotation,
         });
       }
+      res.setHeader('Cache-Control', 'public, max-age=5, s-maxage=10');
       return res.status(404).json({ success: false, found: false, error: 'Not found' });
     }
 
-    let items = Object.values(store.byBookingId).map((e: any) => e.record || e);
+    let items = Object.values(store.byBookingId).map((e: any) => slimBookingRecordForApi(e.record || e));
     if (items.length === 0) {
-      items = await listFirestoreDocuments('bookingQuotations', 80);
+      const fsItems = await listFirestoreDocuments('bookingQuotations', 80);
+      items = fsItems.map((rec: any) => slimBookingRecordForApi(rec));
     }
-    items.sort((a: any, b: any) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
-    return res.json({ success: true, count: items.length, items });
+    items.sort((a: any, b: any) => (b?.updatedAt || '').localeCompare(a?.updatedAt || ''));
+    return sendCachedJson(
+      req,
+      res,
+      { success: true, count: items.length, items },
+      'public, max-age=10, s-maxage=20, stale-while-revalidate=60'
+    );
   });
 
   // Lookup quotation by bookingId (or bookingCode / confirmationNumber / quotationNumber) across local store + Cloud Firestore
@@ -1275,17 +1428,17 @@ async function startServer() {
     });
     if (resolved && (resolved.quotation || resolved.record)) {
       const bestQuotation = resolved.quotation || resolved.record?.quotationData || null;
-      const quotationData = bestQuotation || resolved.record?.quotationData || null;
-      return res.json({
+      const slimRecord = slimBookingRecordForApi(resolved.record);
+      return sendCachedJson(req, res, {
         success: true,
         found: true,
-        ...(resolved.record || {}),
-        record: resolved.record ? { ...resolved.record, quotationData } : null,
-        quotationData,
+        ...(slimRecord || {}),
+        record: slimRecord,
         quotation: bestQuotation,
       });
     }
 
+    res.setHeader('Cache-Control', 'public, max-age=5, s-maxage=10');
     return res.status(404).json({
       success: false,
       found: false,
@@ -1310,14 +1463,15 @@ async function startServer() {
       anyKey: rawId.trim(),
     });
     if (resolved && resolved.quotation) {
-      return res.json({
+      return sendCachedJson(req, res, {
         success: true,
         found: true,
         quotation: resolved.quotation,
-        record: resolved.record || null,
+        record: slimBookingRecordForApi(resolved.record),
       });
     }
 
+    res.setHeader('Cache-Control', 'public, max-age=5, s-maxage=10');
     return res.status(404).json({ success: false, found: false, error: 'Quotation not found' });
   });
 
@@ -1667,9 +1821,29 @@ Respond with ONLY a valid JSON object matching the input structure, with transla
   });
 
   if (process.env.NODE_ENV === 'production') {
-    app.use(express.static(path.resolve(__dirname, 'dist')));
+    const distDir = path.resolve(__dirname, 'dist');
+    app.use(
+      '/assets',
+      express.static(path.join(distDir, 'assets'), {
+        maxAge: '1y',
+        immutable: true,
+        etag: true,
+      })
+    );
+    app.use(
+      express.static(distDir, {
+        maxAge: '1d',
+        etag: true,
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith('index.html')) {
+            res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400');
+          }
+        },
+      })
+    );
     app.get('*', (_req, res) => {
-      res.sendFile(path.resolve(__dirname, 'dist', 'index.html'));
+      res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400');
+      res.sendFile(path.join(distDir, 'index.html'));
     });
   } else {
     const vite = await createViteServer({

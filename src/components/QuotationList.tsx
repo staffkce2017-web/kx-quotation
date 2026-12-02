@@ -5,8 +5,7 @@ import { getNextQuotationNumber } from '../utils/numberGenerator';
 import { NumberingSettingsModal } from './NumberingSettingsModal';
 import { CustomerSyncModal } from './CustomerSyncModal';
 import { loadCustomers } from '../utils/customerSync';
-import { getQuotationPreparedBy, isMatchingPreparedBy } from './DataAnalyticsView';
-import { loadPreparedByPresets } from './QuotationEditor';
+import { getQuotationPreparedBy, isMatchingPreparedBy, loadPreparedByPresets } from '../utils/signerPresets';
 import {
   FileText,
   Search,
