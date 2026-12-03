@@ -102,6 +102,115 @@ export const DEFAULT_PRESET_PREPARED_BY: SignerPreset[] = [
 ];
 
 export const PREPARED_BY_PRESETS_STORAGE_KEY = 'kx_prepared_by_presets_v1';
+export const PREPARED_BY_REMOVED_STORAGE_KEY = 'kx_prepared_by_presets_removed_v1';
+export const STAFF_SIGNATURES_STORAGE_KEY = 'kx_staff_signatures_cache_v1';
+
+export const normalizeSignerBase = (name: string): string =>
+  (name || '')
+    .toLowerCase()
+    .replace(/\s*\(.*?\)\s*/g, ' ')
+    .replace(/คุณ/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+export const loadRemovedPreparedByNames = (): string[] => {
+  try {
+    const raw = localStorage.getItem(PREPARED_BY_REMOVED_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
+      }
+    }
+  } catch (e) {}
+  return [];
+};
+
+const saveRemovedPreparedByNames = (names: string[]) => {
+  try {
+    const unique = Array.from(new Set(names.map((n) => n.trim()).filter(Boolean)));
+    if (unique.length === 0) {
+      localStorage.removeItem(PREPARED_BY_REMOVED_STORAGE_KEY);
+    } else {
+      localStorage.setItem(PREPARED_BY_REMOVED_STORAGE_KEY, JSON.stringify(unique));
+    }
+  } catch (e) {}
+};
+
+export const markPreparedByNamesRemoved = (names: string[]) => {
+  const existing = loadRemovedPreparedByNames();
+  const additions: string[] = [];
+  names.forEach((n) => {
+    const clean = (n || '').trim();
+    if (!clean) return;
+    additions.push(clean);
+    const base = normalizeSignerBase(clean);
+    if (base && base.length >= 2) {
+      additions.push(base);
+    }
+  });
+  saveRemovedPreparedByNames([...existing, ...additions]);
+};
+
+export const unmarkPreparedByNameRemoved = (name: string) => {
+  const clean = (name || '').trim().toLowerCase();
+  const base = normalizeSignerBase(name || '');
+  if (!clean && !base) return;
+  const remaining = loadRemovedPreparedByNames().filter((entry) => {
+    const entryLower = entry.trim().toLowerCase();
+    const entryBase = normalizeSignerBase(entry);
+    return entryLower !== clean && (!base || entryBase !== base);
+  });
+  saveRemovedPreparedByNames(remaining);
+};
+
+export const clearRemovedPreparedByNames = () => {
+  try {
+    localStorage.removeItem(PREPARED_BY_REMOVED_STORAGE_KEY);
+  } catch (e) {}
+};
+
+export const removeStaffSavedSignatureCache = (staffName: string) => {
+  try {
+    const raw = localStorage.getItem(STAFF_SIGNATURES_STORAGE_KEY);
+    if (!raw) return;
+    const map = JSON.parse(raw);
+    if (!map || typeof map !== 'object') return;
+    const clean = (staffName || '').trim();
+    const cleanKey = clean.replace(/\s*\(.*\)$/, '').trim();
+    const base = normalizeSignerBase(clean);
+    if (clean) delete map[clean];
+    if (cleanKey) delete map[cleanKey];
+    Object.keys(map).forEach((k) => {
+      if (k.trim().toLowerCase() === clean.toLowerCase() || (base && normalizeSignerBase(k) === base)) {
+        delete map[k];
+      }
+    });
+    localStorage.setItem(STAFF_SIGNATURES_STORAGE_KEY, JSON.stringify(map));
+  } catch (e) {}
+};
+
+const sanitizePresetsArray = (list: SignerPreset[]): SignerPreset[] => {
+  const seen = new Set<string>();
+  const sanitized: SignerPreset[] = [];
+  for (const item of list) {
+    if (!item || typeof item.name !== 'string') continue;
+    const name = item.name.trim();
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    sanitized.push({
+      name,
+      role: typeof item.role === 'string' ? item.role.trim() : '',
+      signatureUrl:
+        typeof item.signatureUrl === 'string' && item.signatureUrl.trim()
+          ? item.signatureUrl
+          : createTextSvgSignature(name),
+    });
+  }
+  return sanitized;
+};
 
 export const loadPreparedByPresets = (): SignerPreset[] => {
   try {
@@ -109,34 +218,69 @@ export const loadPreparedByPresets = (): SignerPreset[] => {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
+        const sanitized = sanitizePresetsArray(parsed);
+        if (sanitized.length > 0) {
+          return sanitized;
+        }
       }
     }
   } catch (e) {}
-  return DEFAULT_PRESET_PREPARED_BY;
+  return DEFAULT_PRESET_PREPARED_BY.map((p) => ({ ...p }));
 };
 
-export const savePreparedByPresets = (presets: SignerPreset[]) => {
+export const savePreparedByPresets = (presets: SignerPreset[]): boolean => {
+  const sanitized = sanitizePresetsArray(presets);
+  if (sanitized.length === 0) return false;
+
+  // Ensure any active preset in the saved list is no longer marked as removed
+  const activeLower = new Set(sanitized.map((p) => p.name.toLowerCase()));
+  const activeBases = new Set(sanitized.map((p) => normalizeSignerBase(p.name)).filter(Boolean));
+  const currentRemoved = loadRemovedPreparedByNames();
+  if (currentRemoved.length > 0) {
+    const filteredRemoved = currentRemoved.filter((entry) => {
+      const lower = entry.trim().toLowerCase();
+      const base = normalizeSignerBase(entry);
+      return !activeLower.has(lower) && (!base || !activeBases.has(base));
+    });
+    saveRemovedPreparedByNames(filteredRemoved);
+  }
+
+  let savedToStorage = false;
   try {
-    localStorage.setItem(PREPARED_BY_PRESETS_STORAGE_KEY, JSON.stringify(presets));
-    window.dispatchEvent(new CustomEvent('kx_prepared_by_presets_updated', { detail: presets }));
+    localStorage.setItem(PREPARED_BY_PRESETS_STORAGE_KEY, JSON.stringify(sanitized));
+    savedToStorage = true;
+  } catch (e) {
+    console.warn('Failed to persist preparedBy presets to localStorage:', e);
+  }
+
+  try {
+    window.dispatchEvent(new CustomEvent('kx_prepared_by_presets_updated', { detail: sanitized }));
   } catch (e) {}
+
+  return savedToStorage;
 };
 
 export const PRESET_PREPARED_BY: SignerPreset[] = DEFAULT_PRESET_PREPARED_BY;
 
 export const findPreparedPreset = (name: string, list?: SignerPreset[]): SignerPreset | undefined => {
   const targetList = list && list.length > 0 ? list : loadPreparedByPresets();
-  if (!name) return targetList[0];
+  if (!name || !name.trim()) return targetList[0];
   const clean = name.trim().toLowerCase();
-  const base = clean.replace(/\s*\(.*\)$/, '').replace(/คุณ/g, '').trim();
+  const base = normalizeSignerBase(name);
   return (
-    targetList.find((p) => p.name === name) ||
-    targetList.find((p) => p.name.toLowerCase() === clean) ||
-    targetList.find((p) => {
-      const pBase = p.name.toLowerCase().replace(/\s*\(.*\)$/, '').replace(/คุณ/g, '').trim();
-      return pBase === base || base.includes(pBase) || pBase.includes(base);
-    })
+    targetList.find((p) => p.name.trim() === name.trim()) ||
+    targetList.find((p) => p.name.trim().toLowerCase() === clean) ||
+    (base
+      ? targetList.find((p) => {
+          const pBase = normalizeSignerBase(p.name);
+          if (!pBase) return false;
+          if (pBase === base) return true;
+          if (base.length >= 2 && pBase.length >= 2) {
+            return pBase.startsWith(`${base} `) || base.startsWith(`${pBase} `);
+          }
+          return false;
+        })
+      : undefined)
   );
 };
 
@@ -206,14 +350,52 @@ export const isMatchingPreparedBy = (qPreparedBy: string, filterName: string): b
   if (!filterName || filterName === 'ALL') return true;
   if (!qPreparedBy) return false;
 
-  const cleanQ = qPreparedBy.toLowerCase().replace(/\s*\(.*\)$/, '').replace(/คุณ/g, '').trim();
-  const cleanFilter = filterName.toLowerCase().replace(/\s*\(.*\)$/, '').replace(/คุณ/g, '').trim();
+  const trimmedQ = qPreparedBy.trim();
+  const trimmedFilter = filterName.trim();
+  if (trimmedQ === trimmedFilter || trimmedQ.toLowerCase() === trimmedFilter.toLowerCase()) {
+    return true;
+  }
 
-  return (
-    qPreparedBy === filterName ||
-    cleanQ === cleanFilter ||
-    cleanQ.includes(cleanFilter) ||
-    cleanFilter.includes(cleanQ)
-  );
+  const cleanQ = normalizeSignerBase(trimmedQ);
+  const cleanFilter = normalizeSignerBase(trimmedFilter);
+  if (!cleanQ || !cleanFilter) return false;
+
+  if (cleanQ === cleanFilter) return true;
+  if (cleanQ.length >= 2 && cleanFilter.length >= 2) {
+    return cleanQ.startsWith(`${cleanFilter} `) || cleanFilter.startsWith(`${cleanQ} `);
+  }
+  return false;
+};
+
+export const buildPreparedByFilterOptions = (
+  quotations: { signatures?: { preparedBy?: { name?: string } } }[],
+  presets?: SignerPreset[]
+): string[] => {
+  const activePresets = presets && presets.length > 0 ? presets : loadPreparedByPresets();
+  const removedNames = loadRemovedPreparedByNames();
+  const optionSet = new Set<string>();
+
+  // 1. All currently active presets are primary filter options
+  activePresets.forEach((p) => {
+    const clean = (p.name || '').trim();
+    if (clean) optionSet.add(clean);
+  });
+
+  // 2. Add historical / custom quotation authors ONLY if they don't duplicate an active preset
+  // and were not explicitly removed/renamed by the user in ManagePreparedByModal
+  quotations.forEach((q) => {
+    const qName = getQuotationPreparedBy(q);
+    if (!qName || qName === 'ไม่ระบุผู้จัดทำ') return;
+
+    const matchesActivePreset = Array.from(optionSet).some((opt) => isMatchingPreparedBy(qName, opt));
+    if (matchesActivePreset) return;
+
+    const wasRemoved = removedNames.some((removed) => isMatchingPreparedBy(qName, removed));
+    if (wasRemoved) return;
+
+    optionSet.add(qName);
+  });
+
+  return Array.from(optionSet).sort((a, b) => a.localeCompare(b, 'th'));
 };
 

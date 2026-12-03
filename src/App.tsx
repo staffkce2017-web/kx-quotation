@@ -29,7 +29,7 @@ import {
   doesBookingPrefillMatchCriteria,
   scoreQuotationMatch,
 } from './utils/bookingParams';
-import { upsertCustomerRecord } from './utils/customerSync';
+import { loadSyncConfig, syncCustomersRealtime, upsertCustomerRecord } from './utils/customerSync';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LoginScreen } from './components/LoginScreen';
 import { verifyFirestoreConnection } from './firebase';
@@ -249,6 +249,7 @@ function AppContent() {
   const [remotePrintQuotation, setRemotePrintQuotation] = useState<Quotation | null>(null);
   const [isResolvingRemotePrint, setIsResolvingRemotePrint] = useState<boolean>(false);
   const hasAppliedBookingPrefillRef = useRef<boolean>(false);
+  const hasRunInitialCustomerSyncRef = useRef<boolean>(false);
   const serverFallbackItemsRef = useRef<Quotation[]>([]);
   const resolvedPrintLookupKeyRef = useRef<string>('');
   const quotationsRef = useRef<Quotation[]>([]);
@@ -311,6 +312,16 @@ function AppContent() {
       window.removeEventListener('offline', handleOffline);
     };
   }, []);
+
+  // Run one initial non-blocking customer sync on startup when authenticated
+  useEffect(() => {
+    if (!userProfile || showPublicBookingViewer) return;
+    if (hasRunInitialCustomerSyncRef.current) return;
+    const cfg = loadSyncConfig();
+    if (cfg.autoSync === false || !cfg.sheetUrl) return;
+    hasRunInitialCustomerSyncRef.current = true;
+    syncCustomersRealtime().catch(() => {});
+  }, [userProfile, showPublicBookingViewer]);
 
   // -------------------------------------------------------------
   // Hydrate quotations from localStorage + Express Server API + Cloud Firestore

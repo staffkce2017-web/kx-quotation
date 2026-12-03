@@ -8,6 +8,7 @@ import {
   saveCustomers,
   saveSyncConfig,
   DEFAULT_CUSTOMERS,
+  DEFAULT_CUSTOMER_SHEET_URL,
   normalizeCustomerCode,
 } from '../utils/customerSync';
 import {
@@ -51,7 +52,7 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
 
   // Link state
   const [syncConfig, setSyncConfig] = useState<CustomerSyncConfig>(loadSyncConfig);
-  const [sheetUrl, setSheetUrl] = useState(syncConfig.sheetUrl || '');
+  const [sheetUrl, setSheetUrl] = useState(() => loadSyncConfig().sheetUrl || DEFAULT_CUSTOMER_SHEET_URL);
   const [isFetching, setIsFetching] = useState(false);
   const [syncMessage, setSyncMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -74,9 +75,7 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
     if (isOpen) {
       const cfg = loadSyncConfig();
       setSyncConfig(cfg);
-      if (cfg.sheetUrl) {
-        setSheetUrl(cfg.sheetUrl);
-      }
+      setSheetUrl(cfg.sheetUrl || DEFAULT_CUSTOMER_SHEET_URL);
       setSyncMessage(null);
     }
   }, [isOpen]);
@@ -112,11 +111,13 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
       onCustomersUpdated(merged);
       setRecentImported(result.records);
 
-      // Save config
+      // Save config (re-read latest to avoid clobbering concurrent changes)
+      const latestCfg = loadSyncConfig();
       const newConfig: CustomerSyncConfig = {
-        sheetUrl: sheetUrl.trim(),
+        ...latestCfg,
+        sheetUrl: sheetUrl.trim() || DEFAULT_CUSTOMER_SHEET_URL,
         lastSyncedAt: new Date().toISOString(),
-        autoSync: syncConfig.autoSync,
+        autoSync: syncConfig.autoSync !== false,
       };
       saveSyncConfig(newConfig);
       setSyncConfig(newConfig);
@@ -422,15 +423,47 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
               </div>
 
               <div>
-                <label className="block font-semibold text-neutral-700 mb-1.5">
-                  ลิงก์ Google Sheets หรือ URL ของไฟล์ CSV:
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <label className="block font-semibold text-neutral-700">
+                    ลิงก์ Google Sheets หรือ URL ของไฟล์ CSV:
+                  </label>
+                  {sheetUrl.trim() !== DEFAULT_CUSTOMER_SHEET_URL && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSheetUrl(DEFAULT_CUSTOMER_SHEET_URL);
+                        const latestCfg = loadSyncConfig();
+                        const nextCfg: CustomerSyncConfig = {
+                          ...latestCfg,
+                          sheetUrl: DEFAULT_CUSTOMER_SHEET_URL,
+                        };
+                        saveSyncConfig(nextCfg);
+                        setSyncConfig(nextCfg);
+                      }}
+                      className="text-[11px] font-semibold text-amber-800 hover:underline cursor-pointer"
+                    >
+                      ใช้ลิงก์เริ่มต้น
+                    </button>
+                  )}
+                </div>
                 <div className="flex gap-2">
                   <input
                     type="url"
                     value={sheetUrl}
                     onChange={(e) => setSheetUrl(e.target.value)}
-                    placeholder="https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5.../edit#gid=0"
+                    onBlur={() => {
+                      const trimmed = sheetUrl.trim();
+                      if (trimmed && trimmed !== syncConfig.sheetUrl) {
+                        const latestCfg = loadSyncConfig();
+                        const nextCfg: CustomerSyncConfig = {
+                          ...latestCfg,
+                          sheetUrl: trimmed,
+                        };
+                        saveSyncConfig(nextCfg);
+                        setSyncConfig(nextCfg);
+                      }
+                    }}
+                    placeholder={DEFAULT_CUSTOMER_SHEET_URL}
                     className="flex-1 px-3 py-2.5 border border-neutral-300 rounded-lg font-mono text-xs focus:outline-none focus:ring-2 focus:ring-neutral-800"
                   />
                   <button
@@ -452,7 +485,7 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
                       onChange={(e) => {
                         const newConf: CustomerSyncConfig = {
                           ...syncConfig,
-                          sheetUrl: sheetUrl.trim(),
+                          sheetUrl: sheetUrl.trim() || syncConfig.sheetUrl || DEFAULT_CUSTOMER_SHEET_URL,
                           autoSync: e.target.checked,
                         };
                         saveSyncConfig(newConf);

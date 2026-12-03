@@ -1,12 +1,16 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Quotation, QuotationStatus } from '../types';
 import { formatCurrency, formatThaiDate } from '../utils/thaiBahtText';
 import { exportQuotationsToCSV, exportDetailedItemsCSV } from '../utils/csvExport';
 import {
   loadPreparedByPresets,
+  PREPARED_BY_PRESETS_STORAGE_KEY,
+  PREPARED_BY_REMOVED_STORAGE_KEY,
   SignerPreset,
   getQuotationPreparedBy,
   isMatchingPreparedBy,
+  findPreparedPreset,
+  buildPreparedByFilterOptions,
 } from '../utils/signerPresets';
 import {
   BarChart3,
@@ -32,7 +36,7 @@ import {
 
 interface DataAnalyticsViewProps {
   quotations: Quotation[];
-  onImportQuotations: (imported: Quotation[]) => void;
+  onImportQuotations?: (imported: Quotation[]) => void;
   onSelectQuotation: (quotation: Quotation) => void;
 }
 
@@ -47,32 +51,45 @@ export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [preparedByFilter, setPreparedByFilter] = useState<string>('ALL');
 
+  const [preparedByPresets, setPreparedByPresets] = useState<SignerPreset[]>(loadPreparedByPresets);
+
+  useEffect(() => {
+    const handlePresetsUpdate = (e: Event) => {
+      const customEvent = e as CustomEvent<SignerPreset[]>;
+      if (Array.isArray(customEvent.detail)) {
+        setPreparedByPresets(customEvent.detail);
+      } else {
+        setPreparedByPresets(loadPreparedByPresets());
+      }
+    };
+    const handleStorageUpdate = (e: StorageEvent) => {
+      if (
+        e.key === PREPARED_BY_PRESETS_STORAGE_KEY ||
+        e.key === PREPARED_BY_REMOVED_STORAGE_KEY
+      ) {
+        setPreparedByPresets(loadPreparedByPresets());
+      }
+    };
+    window.addEventListener('kx_prepared_by_presets_updated', handlePresetsUpdate);
+    window.addEventListener('storage', handleStorageUpdate);
+    return () => {
+      window.removeEventListener('kx_prepared_by_presets_updated', handlePresetsUpdate);
+      window.removeEventListener('storage', handleStorageUpdate);
+    };
+  }, []);
+
   // Dynamic Prepared By Options List
   const preparedByOptions = useMemo(() => {
-    const set = new Set<string>();
+    return buildPreparedByFilterOptions(quotations, preparedByPresets);
+  }, [quotations, preparedByPresets]);
 
-    // 1. Collect from actual existing quotations
-    quotations.forEach((q) => {
-      const name = getQuotationPreparedBy(q);
-      if (name && name !== 'ไม่ระบุผู้จัดทำ') {
-        set.add(name);
-      }
-    });
-
-    // 2. Collect from presets in system
-    try {
-      const presets = loadPreparedByPresets();
-      presets.forEach((p) => {
-        if (p.name) set.add(p.name);
-      });
-    } catch (e) {
-      console.warn('Could not load preparedBy presets:', e);
+  useEffect(() => {
+    if (preparedByFilter !== 'ALL' && !preparedByOptions.includes(preparedByFilter)) {
+      setPreparedByFilter('ALL');
     }
+  }, [preparedByFilter, preparedByOptions]);
 
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'th'));
-  }, [quotations]);
-
-  // Prepared By Summary Breakdown (All quotations grouped byPrepared By)
+  // Prepared By Summary Breakdown (All quotations grouped by Prepared By)
   const preparedByBreakdown = useMemo(() => {
     const map: Record<
       string,
@@ -87,7 +104,12 @@ export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
     > = {};
 
     quotations.forEach((q) => {
-      const prepName = getQuotationPreparedBy(q);
+      const rawName = getQuotationPreparedBy(q);
+      const matchedPreset =
+        rawName && rawName !== 'ไม่ระบุผู้จัดทำ'
+          ? findPreparedPreset(rawName, preparedByPresets)
+          : undefined;
+      const prepName = matchedPreset?.name || rawName;
       const quoteTotal = q.items.reduce((s, i) => s + i.amount, 0);
 
       if (!map[prepName]) {
@@ -113,7 +135,7 @@ export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
     });
 
     return Object.values(map).sort((a, b) => b.totalRevenue - a.totalRevenue);
-  }, [quotations]);
+  }, [quotations, preparedByPresets]);
 
   // Filtered quotations for analytics, metrics, charts and export
   const filteredQuotations = useMemo(() => {
@@ -229,7 +251,7 @@ export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
         try {
           const parsed = JSON.parse(event.target?.result as string);
           if (Array.isArray(parsed)) {
-            onImportQuotations(parsed);
+            onImportQuotations?.(parsed);
             alert(`นำเข้าข้อมูลใบเสนอราคาสำเร็จ ${parsed.length} รายการ`);
           } else {
             alert('รูปแบบไฟล์ JSON ไม่ถูกต้อง (ต้องเป็น array ของใบเสนอราคา)');

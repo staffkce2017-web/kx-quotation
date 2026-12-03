@@ -4,8 +4,18 @@ import { formatCurrency, formatThaiDate } from '../utils/thaiBahtText';
 import { getNextQuotationNumber } from '../utils/numberGenerator';
 import { NumberingSettingsModal } from './NumberingSettingsModal';
 import { CustomerSyncModal } from './CustomerSyncModal';
+import { ManagePreparedByModal } from './ManagePreparedByModal';
 import { loadCustomers } from '../utils/customerSync';
-import { getQuotationPreparedBy, isMatchingPreparedBy, loadPreparedByPresets } from '../utils/signerPresets';
+import {
+  SignerPreset,
+  PREPARED_BY_PRESETS_STORAGE_KEY,
+  PREPARED_BY_REMOVED_STORAGE_KEY,
+  getQuotationPreparedBy,
+  isMatchingPreparedBy,
+  loadPreparedByPresets,
+  savePreparedByPresets,
+  buildPreparedByFilterOptions,
+} from '../utils/signerPresets';
 import {
   FileText,
   Search,
@@ -65,25 +75,47 @@ export const QuotationList: React.FC<QuotationListProps> = ({
   const [preparedByFilter, setPreparedByFilter] = useState<string>('ALL');
   const [isNumberSettingsOpen, setIsNumberSettingsOpen] = useState<boolean>(false);
   const [isCustomerSyncOpen, setIsCustomerSyncOpen] = useState<boolean>(false);
+  const [isManagePreparedByOpen, setIsManagePreparedByOpen] = useState<boolean>(false);
   const [customers, setCustomers] = useState<CustomerRecord[]>(loadCustomers);
+  const [preparedByPresets, setPreparedByPresets] = useState<SignerPreset[]>(loadPreparedByPresets);
 
-  // Dynamic Prepared By Options
-  const preparedByOptions = useMemo(() => {
-    const set = new Set<string>();
-    quotations.forEach((q) => {
-      const name = getQuotationPreparedBy(q);
-      if (name && name !== 'ไม่ระบุผู้จัดทำ') {
-        set.add(name);
+  // Sync listener to keep Prepared By dropdown synced across edits/additions/deletions & tabs
+  useEffect(() => {
+    const handlePresetsUpdate = (e: Event) => {
+      const customEvent = e as CustomEvent<SignerPreset[]>;
+      if (Array.isArray(customEvent.detail)) {
+        setPreparedByPresets(customEvent.detail);
+      } else {
+        setPreparedByPresets(loadPreparedByPresets());
       }
-    });
-    try {
-      const presets = loadPreparedByPresets();
-      presets.forEach((p) => {
-        if (p.name) set.add(p.name);
-      });
-    } catch (e) {}
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'th'));
-  }, [quotations]);
+    };
+    const handleStorageUpdate = (e: StorageEvent) => {
+      if (
+        e.key === PREPARED_BY_PRESETS_STORAGE_KEY ||
+        e.key === PREPARED_BY_REMOVED_STORAGE_KEY
+      ) {
+        setPreparedByPresets(loadPreparedByPresets());
+      }
+    };
+    window.addEventListener('kx_prepared_by_presets_updated', handlePresetsUpdate);
+    window.addEventListener('storage', handleStorageUpdate);
+    return () => {
+      window.removeEventListener('kx_prepared_by_presets_updated', handlePresetsUpdate);
+      window.removeEventListener('storage', handleStorageUpdate);
+    };
+  }, []);
+
+  // Dynamic Prepared By Options (reactive to presets & non-removed historical authors)
+  const preparedByOptions = useMemo(() => {
+    return buildPreparedByFilterOptions(quotations, preparedByPresets);
+  }, [quotations, preparedByPresets]);
+
+  // Reset filter to 'ALL' if the currently selected author was deleted/renamed
+  useEffect(() => {
+    if (preparedByFilter !== 'ALL' && !preparedByOptions.includes(preparedByFilter)) {
+      setPreparedByFilter('ALL');
+    }
+  }, [preparedByFilter, preparedByOptions]);
 
   // Sync listener to update customer count
   useEffect(() => {
@@ -184,7 +216,7 @@ export const QuotationList: React.FC<QuotationListProps> = ({
             />
           </div>
 
-          {/* Prepared By Dropdown */}
+          {/* Prepared By Dropdown + Manage Button */}
           <div className="flex items-center gap-1.5 shrink-0">
             <select
               value={preparedByFilter}
@@ -198,6 +230,15 @@ export const QuotationList: React.FC<QuotationListProps> = ({
                 </option>
               ))}
             </select>
+            <button
+              type="button"
+              onClick={() => setIsManagePreparedByOpen(true)}
+              className="px-2.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+              title="เพิ่ม แก้ไข หรือลบรายชื่อผู้จัดทำ"
+            >
+              <Settings className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">จัดการ</span>
+            </button>
           </div>
         </div>
 
@@ -470,7 +511,20 @@ export const QuotationList: React.FC<QuotationListProps> = ({
       <CustomerSyncModal
         isOpen={isCustomerSyncOpen}
         onClose={() => setIsCustomerSyncOpen(false)}
-        quotations={quotations}
+        customers={customers}
+        onCustomersUpdated={setCustomers}
+      />
+
+      <ManagePreparedByModal
+        isOpen={isManagePreparedByOpen}
+        onClose={() => setIsManagePreparedByOpen(false)}
+        presets={preparedByPresets}
+        onSavePresets={(newPresets) => {
+          setPreparedByPresets(newPresets);
+          return savePreparedByPresets(newPresets);
+        }}
+        currentSelectedName={preparedByFilter !== 'ALL' ? preparedByFilter : undefined}
+        onSelectPerson={(preset) => setPreparedByFilter(preset.name)}
       />
     </div>
   );

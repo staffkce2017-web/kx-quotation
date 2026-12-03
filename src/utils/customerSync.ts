@@ -4,6 +4,8 @@ import { CustomerRecord, CustomerSyncConfig } from '../types';
 export const CUSTOMERS_STORAGE_KEY = 'kx_customers_db_v1';
 export const SYNC_CONFIG_STORAGE_KEY = 'kx_customer_sync_config_v1';
 export const RAW_SHEET_DATA_KEY = 'kx_raw_sheet_data_v1';
+export const DEFAULT_CUSTOMER_SHEET_URL =
+  'https://docs.google.com/spreadsheets/d/1JSnOWBSkorDH34bBmV5Y-gqM8Reh8KNrMsgRgWOspXEl/edit?pli=1&gid=0#gid=0';
 
 // Seeded / default customer database with standard KX clients
 // NOTE: Disallowed hardcoding of discount numbers. All discount rates initialize to 0%
@@ -291,18 +293,26 @@ export function saveCustomers(customers: CustomerRecord[]): void {
   }
 }
 
-// Load sync config
+// Load sync config (defaults to DEFAULT_CUSTOMER_SHEET_URL while preserving any user-edited custom URL)
 export function loadSyncConfig(): CustomerSyncConfig {
   try {
     const raw = localStorage.getItem(SYNC_CONFIG_STORAGE_KEY);
     if (raw) {
-      return JSON.parse(raw);
+      const parsed = JSON.parse(raw) as Partial<CustomerSyncConfig> | null;
+      if (parsed && typeof parsed === 'object') {
+        const savedUrl = typeof parsed.sheetUrl === 'string' ? parsed.sheetUrl.trim() : '';
+        return {
+          ...parsed,
+          sheetUrl: savedUrl || DEFAULT_CUSTOMER_SHEET_URL,
+          autoSync: parsed.autoSync !== false,
+        };
+      }
     }
   } catch (err) {
     console.warn('Error loading sync config:', err);
   }
   return {
-    sheetUrl: '',
+    sheetUrl: DEFAULT_CUSTOMER_SHEET_URL,
     autoSync: true,
   };
 }
@@ -310,7 +320,16 @@ export function loadSyncConfig(): CustomerSyncConfig {
 // Save sync config
 export function saveSyncConfig(config: CustomerSyncConfig): void {
   try {
-    localStorage.setItem(SYNC_CONFIG_STORAGE_KEY, JSON.stringify(config));
+    const trimmed = typeof config.sheetUrl === 'string' ? config.sheetUrl.trim() : '';
+    const normalized: CustomerSyncConfig = {
+      ...config,
+      sheetUrl: trimmed || DEFAULT_CUSTOMER_SHEET_URL,
+      autoSync: config.autoSync !== false,
+    };
+    localStorage.setItem(SYNC_CONFIG_STORAGE_KEY, JSON.stringify(normalized));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('kx_customer_sync_config_updated', { detail: normalized }));
+    }
   } catch (err) {
     console.error('Error saving sync config:', err);
   }
@@ -2014,17 +2033,21 @@ export async function syncCustomersRealtime(): Promise<{
   customers?: CustomerRecord[];
 }> {
   const config = loadSyncConfig();
-  if (!config.sheetUrl || !config.sheetUrl.trim()) {
+  const targetUrl = (config.sheetUrl || '').trim() || DEFAULT_CUSTOMER_SHEET_URL;
+  if (!targetUrl) {
     return { success: false, error: 'ยังไม่ได้ระบุลิงก์ Google Sheets' };
   }
 
   try {
-    const result = await fetchCustomerDataFromUrl(config.sheetUrl);
+    const result = await fetchCustomerDataFromUrl(targetUrl);
     if (result.records && result.records.length > 0) {
       const currentList = loadCustomers();
       const { merged, addedCount, updatedCount } = mergeCustomers(currentList, result.records);
+      // Re-read latest config so any user edit to sheetUrl while syncing is never overwritten
+      const latestConfig = loadSyncConfig();
       const newConfig: CustomerSyncConfig = {
-        ...config,
+        ...latestConfig,
+        sheetUrl: (latestConfig.sheetUrl || '').trim() || targetUrl,
         lastSyncedAt: new Date().toISOString(),
       };
       saveSyncConfig(newConfig);

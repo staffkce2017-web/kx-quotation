@@ -39,10 +39,12 @@ import {
   createTextSvgSignature,
   DEFAULT_PRESET_PREPARED_BY,
   PREPARED_BY_PRESETS_STORAGE_KEY,
+  PREPARED_BY_REMOVED_STORAGE_KEY,
   loadPreparedByPresets,
   savePreparedByPresets,
   PRESET_PREPARED_BY,
   findPreparedPreset,
+  isMatchingPreparedBy,
   PRESET_APPROVED_BY,
   PRESET_AUTHORIZED,
 } from '../utils/signerPresets';
@@ -52,6 +54,7 @@ import {
   saveCustomers,
   loadSyncConfig,
   saveSyncConfig,
+  DEFAULT_CUSTOMER_SHEET_URL,
   findCustomerByCode,
   searchCustomers,
   fetchCustomerDataFromUrl,
@@ -534,7 +537,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
   const [showSmartPaste, setShowSmartPaste] = useState(false);
   const [smartPasteText, setSmartPasteText] = useState('');
   const [syncConfig, setSyncConfig] = useState<CustomerSyncConfig>(loadSyncConfig);
-  const [sheetUrlInput, setSheetUrlInput] = useState<string>(() => loadSyncConfig().sheetUrl || '');
+  const [sheetUrlInput, setSheetUrlInput] = useState<string>(
+    () => loadSyncConfig().sheetUrl || DEFAULT_CUSTOMER_SHEET_URL
+  );
+  const hasUserEditedSheetUrlRef = useRef<boolean>(false);
   const [showSheetLinkBar, setShowSheetLinkBar] = useState<boolean>(true);
 
   // Customer discount rate state (sourced from initial quotation, matched customer from Column J, or default 0)
@@ -1178,7 +1184,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     setTimeout(() => setSyncStatusMsg(null), 3500);
   };
 
-  // Sync listener to receive customer updates across components
+  // Sync listener to receive customer & syncConfig updates across components
   useEffect(() => {
     const handleUpdate = (e: Event) => {
       const customEvent = e as CustomEvent<CustomerRecord[]>;
@@ -1186,8 +1192,20 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
         setCustomers(customEvent.detail);
       }
     };
+    const handleConfigUpdate = (e: Event) => {
+      const customEvent = e as CustomEvent<CustomerSyncConfig>;
+      const latest = customEvent.detail || loadSyncConfig();
+      setSyncConfig(latest);
+      if (!hasUserEditedSheetUrlRef.current && latest.sheetUrl) {
+        setSheetUrlInput(latest.sheetUrl);
+      }
+    };
     window.addEventListener('kx_customers_updated', handleUpdate);
-    return () => window.removeEventListener('kx_customers_updated', handleUpdate);
+    window.addEventListener('kx_customer_sync_config_updated', handleConfigUpdate);
+    return () => {
+      window.removeEventListener('kx_customers_updated', handleUpdate);
+      window.removeEventListener('kx_customer_sync_config_updated', handleConfigUpdate);
+    };
   }, []);
 
   // Throttled Background Sync with Google Sheets (on Mount if stale, Tab Visibility & 5m visible interval)
@@ -1221,6 +1239,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
         const res = await syncCustomersRealtime();
         if (isMounted && res.success && res.customers) {
           setCustomers(res.customers);
+          setSyncConfig(loadSyncConfig());
         }
       } catch {
         // Silent background sync
@@ -1416,7 +1435,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
       return;
     }
 
-    const targetUrl = (sheetUrlInput || syncConfig.sheetUrl || '').trim();
+    const targetUrl = (sheetUrlInput || syncConfig.sheetUrl || DEFAULT_CUSTOMER_SHEET_URL).trim();
 
     // 1. Fresh Real-time Google Sheets Sync (No cache) if link is available
     if (targetUrl) {
@@ -1510,7 +1529,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
   // Quick sync from saved Google Sheets link
   const handleQuickSyncFromLink = async () => {
-    const url = (sheetUrlInput || syncConfig.sheetUrl || '').trim();
+    const url = (sheetUrlInput || syncConfig.sheetUrl || DEFAULT_CUSTOMER_SHEET_URL).trim();
     if (url) {
       await handleDirectSheetSync(url);
       return;
@@ -1522,7 +1541,12 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
   // Direct sync from typed/pasted Google Sheets link
   const handleDirectSheetSync = async (urlToSync?: string) => {
-    const targetUrl = (urlToSync || sheetUrlInput || syncConfig.sheetUrl || '').trim();
+    const rawCandidate = urlToSync !== undefined ? urlToSync : sheetUrlInput;
+    const targetUrl =
+      (rawCandidate || '').trim() ||
+      (!hasUserEditedSheetUrlRef.current
+        ? (syncConfig.sheetUrl || DEFAULT_CUSTOMER_SHEET_URL).trim()
+        : '');
     if (!targetUrl) {
       setCollapsedSections(prev => ({ ...prev, customerInfo: false }));
       setIsCustomerSyncOpen(true);
@@ -1550,13 +1574,16 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
       const { merged, addedCount, updatedCount } = mergeCustomers(customers, result.records);
       setCustomers(merged);
 
-      // Save sync config
+      // Save sync config (preserving autoSync setting)
+      const latestConfig = loadSyncConfig();
       const newConfig: CustomerSyncConfig = {
+        ...latestConfig,
         sheetUrl: targetUrl,
         lastSyncedAt: new Date().toISOString(),
-        autoSync: true,
+        autoSync: latestConfig.autoSync !== false,
       };
       saveSyncConfig(newConfig);
+      hasUserEditedSheetUrlRef.current = false;
       setSyncConfig(newConfig);
       setSheetUrlInput(targetUrl);
 
@@ -1687,17 +1714,48 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
   useEffect(() => {
     const handlePresetsUpdate = (e: Event) => {
       const customEvent = e as CustomEvent<SignerPreset[]>;
-      if (customEvent.detail) {
+      if (Array.isArray(customEvent.detail)) {
         setPreparedByPresets(customEvent.detail);
+      } else {
+        setPreparedByPresets(loadPreparedByPresets());
+      }
+    };
+    const handleStorageUpdate = (e: StorageEvent) => {
+      if (
+        e.key === PREPARED_BY_PRESETS_STORAGE_KEY ||
+        e.key === PREPARED_BY_REMOVED_STORAGE_KEY
+      ) {
+        setPreparedByPresets(loadPreparedByPresets());
       }
     };
     window.addEventListener('kx_prepared_by_presets_updated', handlePresetsUpdate);
-    return () => window.removeEventListener('kx_prepared_by_presets_updated', handlePresetsUpdate);
+    window.addEventListener('storage', handleStorageUpdate);
+    return () => {
+      window.removeEventListener('kx_prepared_by_presets_updated', handlePresetsUpdate);
+      window.removeEventListener('storage', handleStorageUpdate);
+    };
   }, []);
 
-  const handleSavePresetsList = (newPresets: SignerPreset[]) => {
+  const handleSavePresetsList = (newPresets: SignerPreset[]): boolean => {
     setPreparedByPresets(newPresets);
-    savePreparedByPresets(newPresets);
+    return savePreparedByPresets(newPresets);
+  };
+
+  // Keep active preparedBy synced with active presets when not explicitly custom-typed
+  const resolveInitialPreparedByPreset = (): SignerPreset | undefined => {
+    const saved = getSavedSignatures();
+    const candidates = [saved?.preparedBy?.name, userProfile?.displayName].filter(
+      (v): v is string => typeof v === 'string' && v.trim().length > 0
+    );
+    for (const candidate of candidates) {
+      const matched = preparedByPresets.find(
+        (p) =>
+          p.name.trim().toLowerCase() === candidate.trim().toLowerCase() ||
+          isMatchingPreparedBy(p.name, candidate)
+      );
+      if (matched) return matched;
+    }
+    return preparedByPresets[0];
   };
 
   const [preparedByEnabled, setPreparedByEnabled] = useState<boolean>(
@@ -1713,11 +1771,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     if (initialQuotation?.signatures?.preparedBy?.mode) {
       return initialQuotation.signatures.preparedBy.mode;
     }
-    const saved = getSavedSignatures();
+    const defaultPreset = resolveInitialPreparedByPreset();
     const sigUrl =
       initialQuotation?.signatures?.preparedBy?.signatureUrl ||
-      saved?.preparedBy?.signatureUrl ||
-      preparedByPresets[0]?.signatureUrl;
+      defaultPreset?.signatureUrl;
     return sigUrl ? 'image' : 'text';
   });
 
@@ -1725,23 +1782,24 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     if (initialQuotation?.signatures?.preparedBy?.name !== undefined) {
       return initialQuotation.signatures.preparedBy.name;
     }
-    const saved = getSavedSignatures();
-    return userProfile?.displayName || saved?.preparedBy?.name || preparedByPresets[0]?.name || 'พจนา (ฝ่ายขาย)';
+    const defaultPreset = resolveInitialPreparedByPreset();
+    return defaultPreset?.name || 'พจนา (ฝ่ายขาย)';
   });
 
   const [preparedBySignatureUrl, setPreparedBySignatureUrl] = useState<string>(() => {
     if (initialQuotation?.signatures?.preparedBy?.signatureUrl !== undefined) {
       return initialQuotation.signatures.preparedBy.signatureUrl;
     }
+    const defaultPreset = resolveInitialPreparedByPreset();
+    if (defaultPreset?.signatureUrl) {
+      return defaultPreset.signatureUrl;
+    }
     const saved = getSavedSignatures();
     if (saved?.preparedBy?.signatureUrl !== undefined) {
       return saved.preparedBy.signatureUrl;
     }
-    const targetName = userProfile?.displayName || preparedByPresets[0]?.name || 'พจนา (ฝ่ายขาย)';
-    const staffSaved = getStaffSavedSignature(targetName);
-    if (staffSaved) return staffSaved;
-    const preset = findPreparedPreset(targetName, preparedByPresets) || preparedByPresets[0];
-    return preset?.signatureUrl || '';
+    const targetName = defaultPreset?.name || userProfile?.displayName || 'พจนา (ฝ่ายขาย)';
+    return getStaffSavedSignature(targetName) || '';
   });
 
   const [approvedByEnabled, setApprovedByEnabled] = useState<boolean>(
@@ -1866,14 +1924,18 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     if (selectedName === 'custom') {
       return;
     }
-    const preset = findPreparedPreset(selectedName, preparedByPresets) || preparedByPresets.find((p) => p.name === selectedName);
+    const preset =
+      preparedByPresets.find((p) => p.name === selectedName) ||
+      findPreparedPreset(selectedName, preparedByPresets);
     if (preset) {
       setPreparedBy(preset.name);
       setPreparedByMode('image');
       const staffSaved = getStaffSavedSignature(preset.name);
-      const targetSig = staffSaved || preset.signatureUrl;
+      const targetSig = preset.signatureUrl || staffSaved || '';
       try {
-        const processed = await processSignatureDataUrl(targetSig, { convertToBlue: true });
+        const processed = targetSig
+          ? await processSignatureDataUrl(targetSig, { convertToBlue: true })
+          : '';
         setPreparedBySignatureUrl(processed);
       } catch (e) {
         setPreparedBySignatureUrl(targetSig);
@@ -6034,20 +6096,38 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     <input
                       type="url"
                       value={sheetUrlInput}
-                      onChange={(e) => setSheetUrlInput(e.target.value)}
+                      onChange={(e) => {
+                        hasUserEditedSheetUrlRef.current = true;
+                        setSheetUrlInput(e.target.value);
+                      }}
+                      onBlur={() => {
+                        const trimmed = sheetUrlInput.trim();
+                        if (trimmed && trimmed !== syncConfig.sheetUrl) {
+                          const latestCfg = loadSyncConfig();
+                          const nextCfg: CustomerSyncConfig = {
+                            ...latestCfg,
+                            sheetUrl: trimmed,
+                          };
+                          saveSyncConfig(nextCfg);
+                          setSyncConfig(nextCfg);
+                        }
+                      }}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') {
                           e.preventDefault();
-                          handleDirectSheetSync();
+                          handleDirectSheetSync(sheetUrlInput);
                         }
                       }}
-                      placeholder="วางลิงก์ Google Sheets เช่น https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5.../edit"
-                      className="w-full px-3 py-2 bg-white border border-neutral-300 focus:border-amber-500 rounded-lg text-xs font-mono focus:outline-none focus:ring-2 focus:ring-amber-200 shadow-2xs"
+                      placeholder={`วางลิงก์ Google Sheets เช่น ${DEFAULT_CUSTOMER_SHEET_URL}`}
+                      className="w-full px-3 py-2 pr-7 bg-white border border-neutral-300 focus:border-amber-500 rounded-lg text-xs font-mono focus:outline-none focus:ring-2 focus:ring-amber-200 shadow-2xs"
                     />
                     {sheetUrlInput && (
                       <button
                         type="button"
-                        onClick={() => setSheetUrlInput('')}
+                        onClick={() => {
+                          hasUserEditedSheetUrlRef.current = true;
+                          setSheetUrlInput('');
+                        }}
                         className="absolute right-2.5 top-2 text-neutral-400 hover:text-neutral-700 text-xs font-bold"
                         title="ล้างลิงก์"
                       >
@@ -6067,15 +6147,36 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   </button>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between text-[10.5px] text-neutral-500 pt-0.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-neutral-500 pt-0.5">
                   <span>
                     💡 <b>คำแนะนำ:</b> ตั้งค่าสิทธิ์ใน Google Sheets เป็น <i>"ทุกคนที่มีลิงก์มีสิทธิ์ดู" (Anyone with the link can view)</i> เพื่อให้อ่านข้อมูลได้ตลอดเวลา
                   </span>
-                  {sheetUrlInput && (
-                    <span className="text-emerald-700 font-semibold">
-                      ✓ มีการตั้งค่าลิงก์ชีตแล้ว (ระบบจะ Auto-sync อัตโนมัติ)
-                    </span>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {sheetUrlInput.trim() !== DEFAULT_CUSTOMER_SHEET_URL && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          hasUserEditedSheetUrlRef.current = false;
+                          setSheetUrlInput(DEFAULT_CUSTOMER_SHEET_URL);
+                          const latestCfg = loadSyncConfig();
+                          const nextCfg: CustomerSyncConfig = {
+                            ...latestCfg,
+                            sheetUrl: DEFAULT_CUSTOMER_SHEET_URL,
+                          };
+                          saveSyncConfig(nextCfg);
+                          setSyncConfig(nextCfg);
+                        }}
+                        className="text-amber-800 hover:underline font-semibold cursor-pointer"
+                      >
+                        คืนค่าลิงก์เริ่มต้น
+                      </button>
+                    )}
+                    {sheetUrlInput && (
+                      <span className="text-emerald-700 font-semibold">
+                        ✓ มีการตั้งค่าลิงก์ชีตแล้ว (ระบบจะ Auto-sync อัตโนมัติ)
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -9335,11 +9436,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                 <Upload className="w-3.5 h-3.5 text-neutral-500" />
                                 <span>อัปโหลดรูปลายเซ็น</span>
                               </button>
-                              {findPreparedPreset(preparedBy) && (
+                              {findPreparedPreset(preparedBy, preparedByPresets) && (
                                 <button
                                   type="button"
                                   onClick={async () => {
-                                    const preset = findPreparedPreset(preparedBy);
+                                    const preset = findPreparedPreset(preparedBy, preparedByPresets);
                                     if (preset) {
                                       try {
                                         const processed = await processSignatureDataUrl(preset.signatureUrl, { convertToBlue: true });

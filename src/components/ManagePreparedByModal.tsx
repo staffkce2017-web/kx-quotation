@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   X,
   Plus,
@@ -8,7 +8,6 @@ import {
   Upload,
   RotateCcw,
   Check,
-  UserCheck,
   Sparkles,
   Users,
   AlertCircle,
@@ -18,6 +17,11 @@ import {
   SignerPreset,
   DEFAULT_PRESET_PREPARED_BY,
   createTextSvgSignature,
+  isMatchingPreparedBy,
+  markPreparedByNamesRemoved,
+  unmarkPreparedByNameRemoved,
+  clearRemovedPreparedByNames,
+  removeStaffSavedSignatureCache,
 } from '../utils/signerPresets';
 import {
   processSignatureFile,
@@ -27,9 +31,9 @@ interface ManagePreparedByModalProps {
   isOpen: boolean;
   onClose: () => void;
   presets: SignerPreset[];
-  onSavePresets: (newPresets: SignerPreset[]) => void;
-  currentSelectedName: string;
-  onSelectPerson: (preset: SignerPreset) => void;
+  onSavePresets: (newPresets: SignerPreset[]) => boolean | void;
+  currentSelectedName?: string;
+  onSelectPerson?: (preset: SignerPreset) => void;
 }
 
 export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
@@ -37,7 +41,7 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
   onClose,
   presets,
   onSavePresets,
-  currentSelectedName,
+  currentSelectedName = '',
   onSelectPerson,
 }) => {
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
@@ -61,8 +65,26 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
   const [statusMsg, setStatusMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const editFileInputRef = useRef<HTMLInputElement>(null);
   const newFileInputRef = useRef<HTMLInputElement>(null);
   const targetUploadIndexRef = useRef<number | null>(null);
+
+  // Reset transient UI state whenever modal opens/closes
+  useEffect(() => {
+    setEditingIndex(null);
+    setPendingDeleteIndex(null);
+    setShowResetConfirm(false);
+    setIsAddingNew(false);
+    setStatusMsg(null);
+    setEditName('');
+    setEditRole('');
+    setEditSigUrl('');
+    setNewName('');
+    setNewRole('เจ้าหน้าที่ฝ่ายขายและการตลาด');
+    setNewSigUrl('');
+    setNewSigMode('auto');
+    targetUploadIndexRef.current = null;
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -82,30 +104,67 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
 
   // Save edited signer
   const handleSaveEdit = (index: number) => {
-    if (!editName.trim()) {
+    const trimmedName = editName.trim();
+    if (!trimmedName) {
       showNotification('กรุณากรอกชื่อผู้จัดทำ', 'error');
       return;
     }
 
+    const isDuplicate = presets.some(
+      (p, i) => i !== index && p.name.trim().toLowerCase() === trimmedName.toLowerCase()
+    );
+    if (isDuplicate) {
+      showNotification(`มีชื่อ "${trimmedName}" อยู่ในรายการแล้ว กรุณาใช้ชื่ออื่น`, 'error');
+      return;
+    }
+
     const updated = [...presets];
-    const oldName = updated[index].name;
-    const finalSig = editSigUrl || createTextSvgSignature(editName);
+    const originalPreset = updated[index];
+    const oldName = originalPreset.name;
+    const isRenamed = oldName.trim().toLowerCase() !== trimmedName.toLowerCase();
+
+    // If renamed and the user didn't replace the signature while still using auto-generated SVG, regenerate SVG for new name
+    let finalSig = editSigUrl || createTextSvgSignature(trimmedName);
+    if (
+      isRenamed &&
+      editSigUrl === originalPreset.signatureUrl &&
+      originalPreset.signatureUrl?.startsWith('data:image/svg+xml')
+    ) {
+      finalSig = createTextSvgSignature(trimmedName);
+    }
 
     updated[index] = {
-      name: editName.trim(),
+      name: trimmedName,
       role: editRole.trim(),
       signatureUrl: finalSig,
     };
 
-    onSavePresets(updated);
+    if (isRenamed) {
+      markPreparedByNamesRemoved([oldName]);
+      unmarkPreparedByNameRemoved(trimmedName);
+      removeStaffSavedSignatureCache(oldName);
+    }
+    if (isRenamed || finalSig !== originalPreset.signatureUrl) {
+      removeStaffSavedSignatureCache(trimmedName);
+    }
+
+    const saved = onSavePresets(updated);
+    if (saved === false) {
+      showNotification('ไม่สามารถบันทึกการแก้ไขลงเครื่องได้ (พื้นที่จัดเก็บอาจเต็ม)', 'error');
+      return;
+    }
+
     setEditingIndex(null);
 
     // If currently selected person was edited, update active selection
-    if (currentSelectedName === oldName) {
-      onSelectPerson(updated[index]);
+    if (
+      currentSelectedName &&
+      (currentSelectedName === oldName || isMatchingPreparedBy(currentSelectedName, oldName))
+    ) {
+      onSelectPerson?.(updated[index]);
     }
 
-    showNotification(`อัปเดตข้อมูลของ "${editName}" เรียบร้อยแล้ว`);
+    showNotification(`อัปเดตข้อมูลของ "${trimmedName}" เรียบร้อยแล้ว`);
   };
 
   // Cancel edit
@@ -137,12 +196,23 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
     }
 
     const target = presets[index];
+    if (!target) {
+      setPendingDeleteIndex(null);
+      return;
+    }
+
     const updated = presets.filter((_, i) => i !== index);
+    markPreparedByNamesRemoved([target.name]);
+    removeStaffSavedSignatureCache(target.name);
     onSavePresets(updated);
 
     // If deleted person was the active selection, switch to the first remaining person
-    if (currentSelectedName === target.name) {
-      onSelectPerson(updated[0]);
+    if (
+      updated.length > 0 &&
+      currentSelectedName &&
+      (currentSelectedName === target.name || isMatchingPreparedBy(currentSelectedName, target.name))
+    ) {
+      onSelectPerson?.(updated[0]);
     }
 
     setPendingDeleteIndex(null);
@@ -157,9 +227,14 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
       ...updated[index],
       signatureUrl: newSvg,
     };
+    removeStaffSavedSignatureCache(updated[index].name);
     onSavePresets(updated);
-    if (currentSelectedName === updated[index].name) {
-      onSelectPerson(updated[index]);
+    if (
+      currentSelectedName &&
+      (currentSelectedName === updated[index].name ||
+        isMatchingPreparedBy(currentSelectedName, updated[index].name))
+    ) {
+      onSelectPerson?.(updated[index]);
     }
     showNotification(`สร้างลายเซ็นหมึกน้ำเงินอัตโนมัติสำหรับ "${nameText}" เรียบร้อยแล้ว`);
   };
@@ -173,7 +248,7 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     const index = targetUploadIndexRef.current;
-    if (!file || index === null || index === undefined) return;
+    if (!file || index === null || index === undefined || !presets[index]) return;
 
     try {
       showNotification('กำลังประมวลผลลายเซ็น (ตัดพื้นหลังและแปลงเป็นหมึกน้ำเงิน)...');
@@ -183,9 +258,14 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
         ...updated[index],
         signatureUrl: processed,
       };
+      removeStaffSavedSignatureCache(updated[index].name);
       onSavePresets(updated);
-      if (currentSelectedName === updated[index].name) {
-        onSelectPerson(updated[index]);
+      if (
+        currentSelectedName &&
+        (currentSelectedName === updated[index].name ||
+          isMatchingPreparedBy(currentSelectedName, updated[index].name))
+      ) {
+        onSelectPerson?.(updated[index]);
       }
       showNotification(`อัปเดตลายเซ็นของ "${updated[index].name}" เรียบร้อยแล้ว`);
     } catch (err) {
@@ -194,6 +274,24 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = '';
       targetUploadIndexRef.current = null;
+    }
+  };
+
+  // Handle uploading signature image while in Edit Mode (stored in editSigUrl until Save is clicked)
+  const handleEditFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      showNotification('กำลังประมวลผลลายเซ็น (ตัดพื้นหลังและแปลงเป็นหมึกน้ำเงิน)...');
+      const processed = await processSignatureFile(file);
+      setEditSigUrl(processed);
+      showNotification('อัปโหลดภาพลายเซ็นสำเร็จ กด "บันทึก" เพื่อยืนยัน');
+    } catch (err) {
+      console.warn('Error processing signature file:', err);
+      showNotification('เกิดข้อผิดพลาดในการประมวลผลรูปภาพ', 'error');
+    } finally {
+      if (editFileInputRef.current) editFileInputRef.current.value = '';
     }
   };
 
@@ -217,29 +315,41 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
 
   // Add new signer
   const handleAddNewSigner = () => {
-    if (!newName.trim()) {
+    const trimmedName = newName.trim();
+    if (!trimmedName) {
       showNotification('กรุณากรอกชื่อผู้จัดทำใหม่', 'error');
+      return;
+    }
+
+    const isDuplicate = presets.some(
+      (p) => p.name.trim().toLowerCase() === trimmedName.toLowerCase()
+    );
+    if (isDuplicate) {
+      showNotification(`มีชื่อ "${trimmedName}" อยู่ในรายการแล้ว`, 'error');
       return;
     }
 
     const sig =
       newSigMode === 'upload' && newSigUrl
         ? newSigUrl
-        : createTextSvgSignature(newName.trim());
+        : createTextSvgSignature(trimmedName);
 
     const newSigner: SignerPreset = {
-      name: newName.trim(),
+      name: trimmedName,
       role: newRole.trim() || 'เจ้าหน้าที่ฝ่ายขายและการตลาด',
       signatureUrl: sig,
     };
 
     const updated = [...presets, newSigner];
+    unmarkPreparedByNameRemoved(newSigner.name);
+    removeStaffSavedSignatureCache(newSigner.name);
     onSavePresets(updated);
-    onSelectPerson(newSigner);
+    onSelectPerson?.(newSigner);
 
     setNewName('');
     setNewRole('เจ้าหน้าที่ฝ่ายขายและการตลาด');
     setNewSigUrl('');
+    setNewSigMode('auto');
     setIsAddingNew(false);
     showNotification(`เพิ่ม "${newSigner.name}" ลงในรายชื่อเรียบร้อยแล้ว`);
   };
@@ -250,8 +360,13 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
   };
 
   const handleConfirmReset = () => {
-    onSavePresets(DEFAULT_PRESET_PREPARED_BY);
-    onSelectPerson(DEFAULT_PRESET_PREPARED_BY[0]);
+    clearRemovedPreparedByNames();
+    const defaults = DEFAULT_PRESET_PREPARED_BY.map((p) => ({ ...p }));
+    defaults.forEach((p) => removeStaffSavedSignatureCache(p.name));
+    onSavePresets(defaults);
+    onSelectPerson?.(defaults[0]);
+    setEditingIndex(null);
+    setPendingDeleteIndex(null);
     setShowResetConfirm(false);
     showNotification('รีเซ็ตรายชื่อกลับเป็นค่าเริ่มต้นมาตรฐานเรียบร้อยแล้ว');
   };
@@ -306,6 +421,15 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
           type="file"
           ref={fileInputRef}
           onChange={handleFileUpload}
+          accept="image/png,image/jpeg,image/webp,image/svg+xml"
+          className="hidden"
+        />
+
+        {/* Hidden File Input for Edit Mode Signer Signature */}
+        <input
+          type="file"
+          ref={editFileInputRef}
+          onChange={handleEditFileUpload}
           accept="image/png,image/jpeg,image/webp,image/svg+xml"
           className="hidden"
         />
@@ -494,7 +618,11 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
           {/* List of Signers */}
           <div className="space-y-3">
             {presets.map((preset, index) => {
-              const isSelected = currentSelectedName === preset.name;
+              const isSelected = Boolean(
+                currentSelectedName &&
+                  (currentSelectedName === preset.name ||
+                    isMatchingPreparedBy(currentSelectedName, preset.name))
+              );
               const isEditing = editingIndex === index;
               const isPendingDelete = pendingDeleteIndex === index;
 
@@ -581,7 +709,7 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-neutral-100">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           {editSigUrl && (
                             <div className="h-8 px-2 bg-neutral-50 border border-neutral-200 rounded flex items-center justify-center">
                               <img src={editSigUrl} alt="Preview" className="h-6 max-w-[70px] object-contain" />
@@ -589,10 +717,18 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
                           )}
                           <button
                             type="button"
+                            onClick={() => editFileInputRef.current?.click()}
+                            className="px-2 py-1 text-[11px] bg-neutral-100 hover:bg-neutral-200 text-neutral-700 rounded border border-neutral-200 flex items-center gap-1 cursor-pointer"
+                          >
+                            <Upload className="w-3 h-3" />
+                            <span>อัปโหลดภาพลายเซ็น</span>
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => {
                               const newSvg = createTextSvgSignature(editName || preset.name);
                               setEditSigUrl(newSvg);
-                              showNotification('สร้างลายเซ็นใหม่เรียบร้อย');
+                              showNotification('สร้างลายเซ็นใหม่เรียบร้อย กด "บันทึก" เพื่อยืนยัน');
                             }}
                             className="text-[11px] text-blue-600 hover:underline flex items-center gap-1 cursor-pointer"
                           >
@@ -711,7 +847,7 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
                           </button>
 
                           {/* Select as active button */}
-                          {!isSelected && (
+                          {onSelectPerson && !isSelected && (
                             <button
                               type="button"
                               onClick={() => {
