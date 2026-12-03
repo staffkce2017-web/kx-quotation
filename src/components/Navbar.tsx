@@ -4,12 +4,20 @@ import { useAuth } from '../context/AuthContext';
 import { KXLogo } from './KXLogo';
 import { LogoSettingsModal } from './LogoSettingsModal';
 
+export type CloudStatusMode =
+  | 'realtime'
+  | 'connecting'
+  | 'server'
+  | 'auth_required'
+  | 'permission_denied'
+  | 'offline';
+
 interface NavbarProps {
   currentTab: 'list' | 'analytics' | 'create';
   onSelectTab: (tab: 'list' | 'analytics' | 'create') => void;
   quotationCount: number;
   isCloudConnected?: boolean;
-  cloudStatusMode?: 'realtime' | 'server' | 'offline';
+  cloudStatusMode?: CloudStatusMode;
   isSyncing?: boolean;
   onOpenSyncModal?: () => void;
   onToggleSidebar?: () => void;
@@ -25,7 +33,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenSyncModal,
   onToggleSidebar,
 }) => {
-  const effectiveStatusMode: 'realtime' | 'server' | 'offline' =
+  const effectiveStatusMode: CloudStatusMode =
     cloudStatusMode || (isCloudConnected ? 'realtime' : 'offline');
   const { userProfile, logout } = useAuth();
   const [showUserMenu, setShowUserMenu] = useState(false);
@@ -82,30 +90,46 @@ export const Navbar: React.FC<NavbarProps> = ({
                       onOpenSyncModal?.();
                     }
                   }}
-                  className={`hidden sm:inline-flex items-center gap-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-full border transition-all ${
+                  className={`hidden sm:inline-flex items-center gap-1.5 text-[10px] font-semibold px-2.5 py-0.5 rounded-full border transition-all ${
                     effectiveStatusMode === 'realtime'
                       ? 'bg-emerald-50 text-emerald-800 border-emerald-200 cursor-default'
+                      : effectiveStatusMode === 'connecting'
+                      ? 'bg-blue-50 text-blue-800 border-blue-200 cursor-default'
                       : effectiveStatusMode === 'server'
                       ? 'bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100 cursor-pointer'
-                      : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100 cursor-pointer'
+                      : effectiveStatusMode === 'auth_required'
+                      ? 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100 cursor-pointer'
+                      : effectiveStatusMode === 'permission_denied'
+                      ? 'bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100 cursor-pointer'
+                      : 'bg-neutral-100 text-neutral-700 border-neutral-300 hover:bg-neutral-200 cursor-pointer'
                   }`}
                   title={
                     effectiveStatusMode === 'realtime'
-                      ? 'ระบบเชื่อมต่อและซิงค์ข้อมูลกับ Firebase Cloud Firestore แบบ Real-time (onSnapshot) อัตโนมัติตลอดเวลา'
+                      ? 'เชื่อมต่อเครือข่ายและซิงค์ Firebase Cloud Firestore แบบ Real-time (onSnapshot) อัตโนมัติแล้ว'
+                      : effectiveStatusMode === 'connecting'
+                      ? 'ออนไลน์แล้ว กำลังเชื่อมต่อ Firebase Cloud Firestore...'
                       : effectiveStatusMode === 'server'
-                      ? 'เชื่อมต่อออนไลน์ผ่าน Server API แล้ว (คลิกเพื่อเชื่อมต่อ Google Sign-In สำหรับซิงก์ Cloud Firestore Real-time)'
-                      : 'ไม่สามารถเชื่อมต่อ Cloud ได้ชั่วคราว (ข้อมูลยังถูกบันทึกในเครื่องและรอซิงก์อัตโนมัติ)'
+                      ? 'ออนไลน์ผ่าน Server API แล้ว (ยังไม่ได้ล็อกอิน Firebase Auth — คลิกเพื่อเข้าสู่ระบบ Google สำหรับ Cloud Firestore Real-time)'
+                      : effectiveStatusMode === 'auth_required'
+                      ? 'ออนไลน์แล้ว แต่ยังไม่ได้ล็อกอิน Firebase Auth (คลิกเพื่อเชื่อมต่อ Google สำหรับซิงก์ Cloud Firestore)'
+                      : effectiveStatusMode === 'permission_denied'
+                      ? 'ออนไลน์แล้ว แต่ติดสิทธิ์ Firestore (permission-denied) — กรุณาตรวจสอบ firestore.rules หรือสิทธิ์บัญชี Google'
+                      : 'ไม่มีการเชื่อมต่อเครือข่าย (Browser Offline) — บันทึกข้อมูลในเครื่องไว้ชั่วคราวแล้ว'
                   }
                 >
                   <span
                     className={`w-2 h-2 rounded-full ${
-                      isSyncing
+                      isSyncing || effectiveStatusMode === 'connecting'
                         ? 'bg-blue-500 animate-spin'
                         : effectiveStatusMode === 'realtime'
                         ? 'bg-emerald-500 animate-pulse ring-2 ring-emerald-300/60'
                         : effectiveStatusMode === 'server'
                         ? 'bg-sky-500'
-                        : 'bg-amber-500'
+                        : effectiveStatusMode === 'auth_required'
+                        ? 'bg-amber-500'
+                        : effectiveStatusMode === 'permission_denied'
+                        ? 'bg-rose-500'
+                        : 'bg-neutral-500'
                     }`}
                   ></span>
                   <span>
@@ -113,9 +137,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                       ? 'กำลังบันทึกลงคลาวด์...'
                       : effectiveStatusMode === 'realtime'
                       ? 'Real-time อัตโนมัติ'
+                      : effectiveStatusMode === 'connecting'
+                      ? 'กำลังเชื่อม Cloud...'
                       : effectiveStatusMode === 'server'
-                      ? 'ออนไลน์ (Server Sync)'
-                      : 'Offline'}
+                      ? 'ออนไลน์ (Server Sync · ยังไม่เชื่อม Auth)'
+                      : effectiveStatusMode === 'auth_required'
+                      ? 'ออนไลน์ · ยังไม่ล็อกอิน Firebase Auth'
+                      : effectiveStatusMode === 'permission_denied'
+                      ? 'ติดสิทธิ์ Firestore (permission-denied)'
+                      : 'Offline (ไม่มีเน็ต)'}
                   </span>
                 </button>
               </div>

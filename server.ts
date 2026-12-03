@@ -22,6 +22,57 @@ const DEFAULT_FIREBASE_PROJECT_ID = 'kxspace-quotation';
 const DEFAULT_FIREBASE_DATABASE_ID = '(default)';
 const DEFAULT_FIREBASE_API_KEY = 'AIzaSyCyZAPvhWGDx4T4oH8qd7U45QPUXy0HGbw';
 
+function cleanEnvString(val: unknown): string {
+  return typeof val === 'string' ? val.trim().replace(/^["']+|["']+$/g, '').trim() : '';
+}
+
+function isPlaceholderFirebaseVal(val: string): boolean {
+  const lower = val.toLowerCase();
+  return (
+    !lower ||
+    lower === 'undefined' ||
+    lower === 'null' ||
+    lower === 'none' ||
+    lower === 'kx-quotation-app' ||
+    lower.startsWith('kx-quotation-app.') ||
+    lower.includes('opportune-retina-9g33w') ||
+    lower.includes('ai-studio-kxquotation') ||
+    lower.startsWith('your-') ||
+    lower.startsWith('your_') ||
+    lower.includes('placeholder')
+  );
+}
+
+function pickValidFirebaseProjectId(...candidates: unknown[]): string {
+  for (const c of candidates) {
+    const cleaned = cleanEnvString(c);
+    if (!isPlaceholderFirebaseVal(cleaned) && /^[a-z0-9-]{4,64}$/.test(cleaned)) {
+      return cleaned;
+    }
+  }
+  return DEFAULT_FIREBASE_PROJECT_ID;
+}
+
+function pickValidFirebaseDatabaseId(...candidates: unknown[]): string {
+  for (const c of candidates) {
+    const cleaned = cleanEnvString(c);
+    if (!isPlaceholderFirebaseVal(cleaned) && /^[a-z0-9()-]{3,64}$/i.test(cleaned)) {
+      return cleaned;
+    }
+  }
+  return DEFAULT_FIREBASE_DATABASE_ID;
+}
+
+function pickValidFirebaseApiKey(...candidates: unknown[]): string {
+  for (const c of candidates) {
+    const cleaned = cleanEnvString(c);
+    if (!isPlaceholderFirebaseVal(cleaned) && /^AIza[0-9A-Za-z_-]{20,}$/.test(cleaned)) {
+      return cleaned;
+    }
+  }
+  return DEFAULT_FIREBASE_API_KEY;
+}
+
 let appletFirebaseConfig: { projectId?: string; firestoreDatabaseId?: string; apiKey?: string } = {};
 try {
   const cfgPath = path.resolve(__dirname, 'firebase-applet-config.json');
@@ -31,19 +82,19 @@ try {
 } catch {
   // ignore config read error
 }
-const FIREBASE_PROJECT_ID =
-  process.env.VITE_FIREBASE_PROJECT_ID?.trim() ||
-  appletFirebaseConfig.projectId ||
-  DEFAULT_FIREBASE_PROJECT_ID;
-const FIREBASE_DATABASE_ID =
-  process.env.VITE_FIREBASE_DATABASE_ID?.trim() ||
-  appletFirebaseConfig.firestoreDatabaseId ||
-  DEFAULT_FIREBASE_DATABASE_ID;
-const FIREBASE_API_KEY =
-  process.env.VITE_FIREBASE_API_KEY?.trim() ||
-  process.env.FIREBASE_API_KEY?.trim() ||
-  appletFirebaseConfig.apiKey ||
-  DEFAULT_FIREBASE_API_KEY;
+const FIREBASE_PROJECT_ID = pickValidFirebaseProjectId(
+  process.env.VITE_FIREBASE_PROJECT_ID,
+  appletFirebaseConfig.projectId
+);
+const FIREBASE_DATABASE_ID = pickValidFirebaseDatabaseId(
+  process.env.VITE_FIREBASE_DATABASE_ID,
+  appletFirebaseConfig.firestoreDatabaseId
+);
+const FIREBASE_API_KEY = pickValidFirebaseApiKey(
+  process.env.VITE_FIREBASE_API_KEY,
+  process.env.FIREBASE_API_KEY,
+  appletFirebaseConfig.apiKey
+);
 
 interface StoredData {
   byBookingId: Record<string, any>;

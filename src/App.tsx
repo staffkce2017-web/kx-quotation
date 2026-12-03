@@ -60,6 +60,9 @@ import {
   buildBookingQuotationRecord,
   loadQuotationsLocalCache,
   saveQuotationsLocalCache,
+  getLastServerApiReachable,
+  checkServerApiHealth,
+  isFirestorePermissionError,
 } from './services/quotationFirestore';
 import {
   deduplicateFoodItems,
@@ -169,6 +172,8 @@ function AppContent() {
   const [isBrowserOnline, setIsBrowserOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
+  const [serverApiReachable, setServerApiReachable] = useState<boolean>(true);
+  const [firestorePermissionDenied, setFirestorePermissionDenied] = useState<boolean>(false);
   const [firestoreReconnectTick, setFirestoreReconnectTick] = useState<number>(0);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
 
@@ -318,6 +323,14 @@ function AppContent() {
       const localCached = loadQuotationsLocalCache();
       const serverItems = await fetchAllQuotationsFromServerApi();
       if (isCancelled) return;
+      const reachable = getLastServerApiReachable();
+      if (reachable !== null) {
+        setServerApiReachable(reachable);
+      } else {
+        void checkServerApiHealth().then((ok) => {
+          if (!isCancelled) setServerApiReachable(ok);
+        });
+      }
       serverFallbackItemsRef.current = serverItems;
       const merged = mergeQuotationLists(serverItems, localCached);
       saveQuotationsLocalCache(merged);
@@ -337,6 +350,7 @@ function AppContent() {
         setIsLoadingQuotations(false);
       }
       setIsCloudConnected(false);
+      setFirestorePermissionDenied(false);
       setIsSyncing(false);
       return () => {
         isCancelled = true;
@@ -344,12 +358,15 @@ function AppContent() {
     }
 
     if (user) {
+      setFirestorePermissionDenied(false);
       autoSyncLocalStorageToFirestore().catch(() => {});
       void verifyFirestoreConnection().then((status) => {
         if (!isCancelled && status.offline) {
           setIsCloudConnected(false);
         }
       });
+    } else {
+      setFirestorePermissionDenied(false);
     }
     if (userProfile && !user) {
       setQuotations(loadQuotationsLocalCache());
@@ -359,7 +376,7 @@ function AppContent() {
 
     if (!user) {
       setIsLoadingQuotations(false);
-      setIsCloudConnected(isBrowserOnline);
+      setIsCloudConnected(false);
       setIsSyncing(false);
       return () => {
         isCancelled = true;
@@ -376,6 +393,7 @@ function AppContent() {
         setQuotations(merged);
         saveQuotationsLocalCache(merged);
         setIsLoadingQuotations(false);
+        setFirestorePermissionDenied(false);
         setIsCloudConnected(true);
         setIsSyncing(false);
 
@@ -396,6 +414,10 @@ function AppContent() {
       },
       (error) => {
         console.warn('Real-time onSnapshot sync notice:', error.message);
+        const isPermDenied = isFirestorePermissionError(error);
+        if (!isCancelled && isPermDenied) {
+          setFirestorePermissionDenied(true);
+        }
         hydrateFallbackSources().finally(() => {
           if (!isCancelled) {
             setIsLoadingQuotations(false);
@@ -983,9 +1005,15 @@ function AppContent() {
     // 2. Persist to Server API & Cloud Firestore
     try {
       await saveQuotationToFirestore(enrichedSaved);
-      setIsCloudConnected(Boolean(user));
+      if (user) {
+        setFirestorePermissionDenied(false);
+        setIsCloudConnected(true);
+      }
     } catch (error) {
       console.warn('Failed to save quotation to Firestore:', error);
+      if (isFirestorePermissionError(error)) {
+        setFirestorePermissionDenied(true);
+      }
       setIsCloudConnected(false);
     } finally {
       setIsSyncing(false);
@@ -1070,9 +1098,15 @@ function AppContent() {
     setQuotations((prev) => prev.filter((q) => q.id !== id));
     try {
       await deleteQuotationFromFirestore(id, targetBookingId, targetConfirmNo, targetBookingCode);
-      setIsCloudConnected(Boolean(user));
+      if (user) {
+        setFirestorePermissionDenied(false);
+        setIsCloudConnected(true);
+      }
     } catch (error) {
       console.warn('Failed to delete quotation from Firestore:', error);
+      if (isFirestorePermissionError(error)) {
+        setFirestorePermissionDenied(true);
+      }
       setIsCloudConnected(false);
     } finally {
       setIsSyncing(false);
@@ -1581,10 +1615,18 @@ function AppContent() {
                 !isBrowserOnline
                   ? 'offline'
                   : user
-                  ? isCloudConnected
+                  ? firestorePermissionDenied
+                    ? 'permission_denied'
+                    : isCloudConnected
                     ? 'realtime'
+                    : isLoadingQuotations
+                    ? 'connecting'
+                    : serverApiReachable
+                    ? 'server'
                     : 'offline'
-                  : 'server'
+                  : serverApiReachable
+                  ? 'server'
+                  : 'auth_required'
               }
               isSyncing={isSyncing}
               onOpenSyncModal={() => setIsGlobalSyncModalOpen(true)}

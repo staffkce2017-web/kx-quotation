@@ -297,10 +297,29 @@ export async function syncBookingQuotationToServerApi(
   }
 }
 
+let lastServerApiReachable: boolean | null = null;
+
+export function getLastServerApiReachable(): boolean | null {
+  return lastServerApiReachable;
+}
+
+export async function checkServerApiHealth(): Promise<boolean> {
+  if (typeof fetch === 'undefined') return false;
+  try {
+    const resp = await fetch('/api/health');
+    lastServerApiReachable = resp.ok;
+    return resp.ok;
+  } catch {
+    lastServerApiReachable = false;
+    return false;
+  }
+}
+
 export async function fetchAllQuotationsFromServerApi(forceRefresh = false): Promise<Quotation[]> {
   if (typeof fetch === 'undefined') return [];
   const now = Date.now();
   if (!forceRefresh && serverListCache && serverListCache.expiresAt > now) {
+    lastServerApiReachable = true;
     return serverListCache.items;
   }
   if (!forceRefresh && serverListInFlight) {
@@ -310,8 +329,12 @@ export async function fetchAllQuotationsFromServerApi(forceRefresh = false): Pro
   serverListInFlight = (async () => {
     try {
       const resp = await fetch('/api/quotations');
-      if (!resp.ok) return [];
+      if (!resp.ok) {
+        lastServerApiReachable = false;
+        return [];
+      }
       const json = await resp.json();
+      lastServerApiReachable = true;
       if (Array.isArray(json?.items)) {
         const cleaned = (json.items as Quotation[]).map((q) => sanitizeQuotationFoodItems(q));
         serverListCache = {
@@ -321,7 +344,7 @@ export async function fetchAllQuotationsFromServerApi(forceRefresh = false): Pro
         return cleaned;
       }
     } catch {
-      // ignore API fallback error
+      lastServerApiReachable = false;
     } finally {
       serverListInFlight = null;
     }
