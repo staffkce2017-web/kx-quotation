@@ -42,6 +42,9 @@ import {
 import {
   uploadQuotationPdfToDrive,
   getQuotationDriveUrl,
+  getVersionedDriveUrl,
+  appendCacheBuster,
+  resolveVersionTimestampMs,
 } from '../utils/driveQuotationUpload';
 
 
@@ -52,7 +55,7 @@ interface DocumentViewerModalProps {
   onEdit: (quotation: Quotation) => void;
   onOpenStatusModal: (quotation: Quotation) => void;
   onOpenSlipModal: (quotation: Quotation) => void;
-  onUpdateQuotation?: (quotation: Quotation) => void;
+  onUpdateQuotation?: (quotation: Quotation) => void | Promise<void>;
   callbackUrl?: string;
 }
 
@@ -114,11 +117,17 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
     confirmationNumber: docQuotation.confirmationNumber,
     quoteNumber: docQuotation.quoteNumber,
   });
+  const versionedShortDocumentUrl =
+    appendCacheBuster(
+      shortDocumentUrl,
+      docQuotation.updatedAt || docQuotation.fileUpdatedAt || docQuotation.issuedAt
+    ) || shortDocumentUrl;
   const drivePdfUrl = getQuotationDriveUrl(docQuotation);
+  const versionedDrivePdfUrl = getVersionedDriveUrl(docQuotation);
 
   const handleCopyShortLink = async () => {
     try {
-      await navigator.clipboard.writeText(shortDocumentUrl);
+      await navigator.clipboard.writeText(versionedShortDocumentUrl);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
     } catch {
@@ -217,9 +226,11 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
             docQuotation.bookingId ||
             '',
           quotationNumber: docQuotation.quoteNumber,
+          fileId: docQuotation.fileId,
         });
 
         if (uploadRes.success && uploadRes.url) {
+          const fileUpdatedIso = new Date().toISOString();
           const updatedWithDrive: Quotation = {
             ...docQuotation,
             fileId: uploadRes.fileId || docQuotation.fileId,
@@ -227,10 +238,11 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
             fileUrl: uploadRes.url,
             pdfUrl: uploadRes.url,
             fileName: uploadRes.fileName || fileName,
-            updatedAt: new Date().toISOString(),
+            fileUpdatedAt: fileUpdatedIso,
+            updatedAt: fileUpdatedIso,
           };
           setDocQuotation(updatedWithDrive);
-          onUpdateQuotation?.(updatedWithDrive);
+          await onUpdateQuotation?.(updatedWithDrive);
         }
       }
 
@@ -255,6 +267,10 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
     if (docQuotation.quoteNumber && isRealQuotationNumberToken(docQuotation.quoteNumber)) {
       sp.set('quotationNumber', docQuotation.quoteNumber);
     }
+    const verTs = resolveVersionTimestampMs(
+      docQuotation.updatedAt || docQuotation.fileUpdatedAt || docQuotation.issuedAt
+    );
+    if (verTs) sp.set('v', verTs);
     return `${window.location.origin}${window.location.pathname}?${sp.toString()}`;
   };
 
@@ -456,9 +472,9 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
             </a>
           )}
 
-          {drivePdfUrl && (
+          {versionedDrivePdfUrl && (
             <a
-              href={drivePdfUrl}
+              href={versionedDrivePdfUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors no-underline"
@@ -1002,7 +1018,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
               )}
             </button>
             <a
-              href={shortDocumentUrl}
+              href={versionedShortDocumentUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-neutral-950 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors no-underline whitespace-nowrap"
@@ -1010,9 +1026,9 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
               <ExternalLink className="w-3.5 h-3.5" />
               <span>เปิดดูใบเสนอราคา</span>
             </a>
-            {drivePdfUrl && (
+            {versionedDrivePdfUrl && (
               <a
-                href={drivePdfUrl}
+                href={versionedDrivePdfUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors no-underline whitespace-nowrap"
@@ -1026,13 +1042,17 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
 
         {(activePage === 'quotation' || activePage === 'both') && (
           <ScaledDocumentFrame>
-            <QuotationDocument quotation={docQuotation} />
+            <QuotationDocument
+              key={`${docQuotation.id}-${docQuotation.updatedAt || ''}-${docQuotation.fileUpdatedAt || ''}`}
+              quotation={docQuotation}
+            />
           </ScaledDocumentFrame>
         )}
 
         {(activePage === 'annex' || activePage === 'both') && (
           <ScaledDocumentFrame>
             <AnnexDocument
+              key={`annex-${docQuotation.id}-${docQuotation.updatedAt || ''}-${docQuotation.fileUpdatedAt || ''}`}
               customerName={docQuotation.customer.contactPerson || docQuotation.customer.name}
               config={{
                 ...docQuotation.annexConfig,
@@ -1062,11 +1082,16 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
         className="no-print"
       >
         <div id="export-page-quotation" className="bg-white">
-          <QuotationDocument id="" quotation={docQuotation} />
+          <QuotationDocument
+            id=""
+            key={`export-${docQuotation.id}-${docQuotation.updatedAt || ''}-${docQuotation.fileUpdatedAt || ''}`}
+            quotation={docQuotation}
+          />
         </div>
         <div id="export-page-annex" className="bg-white">
           <AnnexDocument
             id=""
+            key={`export-annex-${docQuotation.id}-${docQuotation.updatedAt || ''}-${docQuotation.fileUpdatedAt || ''}`}
             customerName={docQuotation.customer.contactPerson || docQuotation.customer.name}
             config={{
               ...docQuotation.annexConfig,

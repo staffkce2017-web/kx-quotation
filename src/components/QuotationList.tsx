@@ -16,7 +16,7 @@ import {
   savePreparedByPresets,
   buildPreparedByFilterOptions,
 } from '../utils/signerPresets';
-import { getQuotationDriveUrl } from '../utils/driveQuotationUpload';
+import { getVersionedDriveUrl } from '../utils/driveQuotationUpload';
 import {
   FileText,
   Search,
@@ -357,7 +357,7 @@ export const QuotationList: React.FC<QuotationListProps> = ({
           filteredQuotations.map((quotation) => {
             const total = quotation.items.reduce((sum, item) => sum + item.amount, 0);
             const prepName = getQuotationPreparedBy(quotation);
-            const drivePdfUrl = getQuotationDriveUrl(quotation);
+            const drivePdfUrl = getVersionedDriveUrl(quotation);
 
             return (
               <div

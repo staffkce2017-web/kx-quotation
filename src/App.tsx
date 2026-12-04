@@ -61,6 +61,7 @@ import {
   buildBookingQuotationRecord,
   loadQuotationsLocalCache,
   saveQuotationsLocalCache,
+  invalidateServerLookupCaches,
   getLastServerApiReachable,
   checkServerApiHealth,
   isFirestorePermissionError,
@@ -865,7 +866,13 @@ function AppContent() {
       return;
     }
 
-    const printLookupKey = JSON.stringify({ pid, criteria, apiUrl: initialBookingParams.apiUrl || '' });
+    const printLookupKey = JSON.stringify({
+      pid,
+      criteria,
+      apiUrl: initialBookingParams.apiUrl || '',
+      v: sp.get('v') || '',
+      authUid: user?.uid || '',
+    });
     if (resolvedPrintLookupKeyRef.current === printLookupKey) {
       return;
     }
@@ -880,6 +887,8 @@ function AppContent() {
           const remote = await findQuotationAcrossAllSources(criteria, {
             apiUrl: initialBookingParams.apiUrl,
             prefillParams: initialBookingParams,
+            forceRefresh: Boolean(sp.get('v')),
+            authUid: user?.uid,
           });
           if (!cancelled && remote.quotation) {
             setRemotePrintQuotation((prev) => {
@@ -924,7 +933,7 @@ function AppContent() {
     return () => {
       cancelled = true;
     };
-  }, [quotations, initialBookingParams]);
+  }, [quotations, initialBookingParams, user?.uid]);
 
   // -------------------------------------------------------------
   // Handlers: All mutate Cloud Firestore directly (100% cloud-first)
@@ -958,6 +967,7 @@ function AppContent() {
     const resolvedFileUrl = resolvedDriveUrl || links.fileUrl;
     const resolvedPdfUrl = resolvedDriveUrl || links.pdfUrl;
     const resolvedFileName = saved.fileName?.trim() || links.fileName;
+    const resolvedFileUpdatedAt = saved.fileUpdatedAt?.trim() || undefined;
 
     const enrichedSaved: Quotation = createCompactQuotationSnapshot({
       ...saved,
@@ -973,6 +983,7 @@ function AppContent() {
       driveUrl: resolvedDriveUrl,
       fileId: resolvedFileId,
       fileName: resolvedFileName,
+      fileUpdatedAt: resolvedFileUpdatedAt,
       viewUrl: links.viewUrl,
       printUrl: links.printUrl,
       issuedAt,
@@ -984,6 +995,8 @@ function AppContent() {
     const wasCreatingOrEditing = currentTab === 'create';
     const bookingRecord = buildBookingQuotationRecord(enrichedSaved);
 
+    invalidateServerLookupCaches();
+    resolvedPrintLookupKeyRef.current = '';
     setIsSyncing(true);
     setQuotations((prev) => {
       const exists = prev.some((q) => q.id === enrichedSaved.id);
@@ -993,6 +1006,12 @@ function AppContent() {
       saveQuotationsLocalCache(next);
       return next;
     });
+    if (serverFallbackItemsRef.current.length > 0) {
+      const existsInFallback = serverFallbackItemsRef.current.some((q) => q.id === enrichedSaved.id);
+      serverFallbackItemsRef.current = existsInFallback
+        ? serverFallbackItemsRef.current.map((q) => (q.id === enrichedSaved.id ? enrichedSaved : q))
+        : [enrichedSaved, ...serverFallbackItemsRef.current];
+    }
 
     if (viewingQuotationRef.current?.id === enrichedSaved.id) {
       setViewingQuotation(enrichedSaved);
@@ -1549,6 +1568,8 @@ function AppContent() {
           attachedQuotation={attachedUrlQuotation}
           callbackUrl={activeCallbackUrl}
           apiUrl={initialBookingParams.apiUrl}
+          authLoading={loading}
+          authUid={user?.uid}
           onOpenInApp={(q) => {
             hasAppliedBookingPrefillRef.current = true;
             setHasDismissedPublicView(true);

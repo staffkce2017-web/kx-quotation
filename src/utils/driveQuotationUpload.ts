@@ -9,6 +9,7 @@ export interface UploadQuotationPdfPayload {
   base64Data: string;
   bookingCode?: string;
   quotationNumber: string;
+  fileId?: string;
 }
 
 export interface DriveQuotationUploadResult {
@@ -51,6 +52,65 @@ export function getQuotationDriveUrl(quotation?: Partial<Quotation> | null): str
   return undefined;
 }
 
+export type VersionSource =
+  | string
+  | number
+  | Partial<Pick<Quotation, 'fileUpdatedAt' | 'updatedAt' | 'issuedAt'>>
+  | null
+  | undefined;
+
+export function resolveVersionTimestampMs(versionSource?: VersionSource): string | undefined {
+  if (versionSource === null || versionSource === undefined) return undefined;
+  if (typeof versionSource === 'number') {
+    return Number.isFinite(versionSource) && versionSource > 0
+      ? String(Math.trunc(versionSource))
+      : undefined;
+  }
+  if (typeof versionSource === 'object') {
+    const picked =
+      versionSource.fileUpdatedAt || versionSource.updatedAt || versionSource.issuedAt;
+    return resolveVersionTimestampMs(picked);
+  }
+  const trimmed = String(versionSource).trim();
+  if (!trimmed) return undefined;
+  if (/^\d{10,16}$/.test(trimmed)) return trimmed;
+  const parsedMs = Date.parse(trimmed);
+  return Number.isFinite(parsedMs) && parsedMs > 0 ? String(parsedMs) : undefined;
+}
+
+/**
+ * Append/replace a `?v=<timestamp>` cache-buster when opening or linking a document/PDF
+ * without mutating canonical URLs persisted in databases.
+ */
+export function appendCacheBuster(rawUrl?: string, versionSource?: VersionSource): string {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return '';
+  const versionMs = resolveVersionTimestampMs(versionSource);
+  if (!versionMs) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return trimmed;
+    parsed.searchParams.set('v', versionMs);
+    return parsed.toString();
+  } catch {
+    return trimmed;
+  }
+}
+
+export function getVersionedDriveUrl(
+  quotation?: Partial<Quotation> | null,
+  fallbackVersion?: VersionSource
+): string | undefined {
+  const baseUrl = getQuotationDriveUrl(quotation);
+  if (!baseUrl) return undefined;
+  const ver =
+    quotation?.fileUpdatedAt ||
+    quotation?.updatedAt ||
+    quotation?.issuedAt ||
+    fallbackVersion;
+  return appendCacheBuster(baseUrl, ver) || baseUrl;
+}
+
 function stripBase64DataPrefix(rawBase64: string): string {
   const trimmed = (rawBase64 || '').trim();
   const marker = ';base64,';
@@ -89,9 +149,66 @@ function normalizeUploadResponse(raw: any, fallbackFileName: string): DriveQuota
   };
 }
 
+let cachedExpressProxyAvailable: boolean | null = null;
+const EXPRESS_PROXY_SESSION_KEY = 'kx_upload_proxy_available_v1';
+
+async function isExpressUploadProxyAvailable(): Promise<boolean> {
+  if (typeof window === 'undefined' || typeof fetch === 'undefined') return false;
+  if (cachedExpressProxyAvailable !== null) return cachedExpressProxyAvailable;
+
+  const host = (window.location.hostname || '').toLowerCase();
+  if (host === 'localhost' || host === '127.0.0.1') {
+    cachedExpressProxyAvailable = true;
+    return true;
+  }
+
+  try {
+    const cached = sessionStorage.getItem(EXPRESS_PROXY_SESSION_KEY);
+    if (cached === '1') {
+      cachedExpressProxyAvailable = true;
+      return true;
+    }
+    if (cached === '0') {
+      cachedExpressProxyAvailable = false;
+      return false;
+    }
+  } catch {
+    // ignore storage errors
+  }
+
+  // Probe tiny /api/health once so static deployments (Vercel) never upload multi-MB PDFs to a 404/rewrite endpoint
+  try {
+    const resp = await fetch('/api/health', {
+      method: 'GET',
+      cache: 'no-store',
+      signal:
+        typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal
+          ? AbortSignal.timeout(2500)
+          : undefined,
+    });
+    const ct = (resp.headers.get('content-type') || '').toLowerCase();
+    const ok = resp.ok && ct.includes('application/json');
+    cachedExpressProxyAvailable = ok;
+    try {
+      sessionStorage.setItem(EXPRESS_PROXY_SESSION_KEY, ok ? '1' : '0');
+    } catch {
+      // ignore
+    }
+    return ok;
+  } catch {
+    cachedExpressProxyAvailable = false;
+    try {
+      sessionStorage.setItem(EXPRESS_PROXY_SESSION_KEY, '0');
+    } catch {
+      // ignore
+    }
+    return false;
+  }
+}
+
 /**
  * Sends a Quotation PDF (as raw Base64) to the Google Apps Script Web App URL
- * to store in the Quotations Google Drive folder and returns { success, fileId, fileName, url }.
+ * to store/overwrite in the Quotations Google Drive folder and returns { success, fileId, fileName, url }.
  */
 export async function uploadQuotationPdfToDrive(
   params: UploadQuotationPdfPayload
@@ -108,11 +225,12 @@ export async function uploadQuotationPdfToDrive(
     base64Data: cleanBase64,
     bookingCode: (params.bookingCode || '').trim(),
     quotationNumber: (params.quotationNumber || '').trim(),
+    ...(params.fileId?.trim() ? { fileId: params.fileId.trim() } : {}),
   };
 
-  // 1. Prefer same-origin Express proxy (/api/upload-quotation-pdf) when available
-  // so Node sends a clean server-to-server application/json POST without CORS restrictions.
-  if (typeof fetch !== 'undefined') {
+  // 1. Only use same-origin Express proxy (/api/upload-quotation-pdf) when verified running,
+  // avoiding unnecessary Fast Origin Transfer on static Vercel deployments.
+  if (await isExpressUploadProxyAvailable()) {
     try {
       const proxyResp = await fetch('/api/upload-quotation-pdf', {
         method: 'POST',
@@ -128,7 +246,7 @@ export async function uploadQuotationPdfToDrive(
         }
       }
     } catch {
-      // Server proxy not running (e.g. static Vercel deploy) -> fall back to direct browser POST
+      // Fall back to direct browser POST to Google Apps Script
     }
   }
 
@@ -140,6 +258,7 @@ export async function uploadQuotationPdfToDrive(
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(requestBody),
       redirect: 'follow',
+      cache: 'no-store',
     });
 
     const text = await resp.text();

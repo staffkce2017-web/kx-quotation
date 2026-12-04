@@ -43,6 +43,7 @@
         "printUrl": { "type": "string", "maxLength": 2048, "description": "Direct URL to print or download PDF." },
         "driveUrl": { "type": "string", "maxLength": 2048, "description": "Google Drive URL for the uploaded quotation PDF." },
         "fileId": { "type": "string", "maxLength": 256, "description": "Google Drive file ID for the uploaded quotation PDF." },
+        "fileUpdatedAt": { "type": "string", "maxLength": 64, "description": "ISO timestamp when the latest PDF file was generated/uploaded." },
         "totalAmount": { "type": "number", "description": "Total net quotation amount in THB." },
         "createdAt": { "type": "string", "maxLength": 64, "description": "ISO timestamp of creation." },
         "updatedAt": { "type": "string", "maxLength": 64, "description": "ISO timestamp of last update." }
@@ -69,6 +70,7 @@
         "driveUrl": { "type": "string", "maxLength": 2048, "description": "Google Drive URL for the uploaded quotation PDF." },
         "fileId": { "type": "string", "maxLength": 256, "description": "Google Drive file ID for the uploaded quotation PDF." },
         "fileName": { "type": "string", "maxLength": 256, "description": "Suggested PDF file name." },
+        "fileUpdatedAt": { "type": "string", "maxLength": 64, "description": "ISO timestamp when the latest PDF file was generated/uploaded." },
         "issuedAt": { "type": "string", "maxLength": 64, "description": "ISO timestamp when the quotation was issued." },
         "documentUrl": { "type": "string", "maxLength": 2048, "description": "Direct link to open the quotation document." },
         "viewUrl": { "type": "string", "maxLength": 2048, "description": "Direct link to view by quotationId." },

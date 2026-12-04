@@ -165,6 +165,7 @@ export function buildBookingQuotationRecord(
   const resolvedFileUrl = resolvedDriveUrl || links.fileUrl;
   const resolvedPdfUrl = resolvedDriveUrl || links.pdfUrl;
   const resolvedFileName = quotation.fileName?.trim() || links.fileName;
+  const resolvedFileUpdatedAt = quotation.fileUpdatedAt?.trim() || undefined;
   const compactSnapshot = createCompactQuotationSnapshot({
     ...quotation,
     items: cleanedItems,
@@ -178,6 +179,7 @@ export function buildBookingQuotationRecord(
     driveUrl: resolvedDriveUrl,
     fileId: resolvedFileId,
     fileName: resolvedFileName,
+    fileUpdatedAt: resolvedFileUpdatedAt,
     viewUrl: links.viewUrl,
     printUrl: links.printUrl,
     issuedAt,
@@ -217,6 +219,7 @@ export function buildBookingQuotationRecord(
     driveUrl: resolvedDriveUrl,
     fileId: resolvedFileId,
     fileName: resolvedFileName,
+    fileUpdatedAt: resolvedFileUpdatedAt,
     viewUrl: links.viewUrl,
     printUrl: links.printUrl,
     apiUrl: links.apiUrl,
@@ -339,7 +342,7 @@ export async function fetchAllQuotationsFromServerApi(forceRefresh = false): Pro
 
   serverListInFlight = (async () => {
     try {
-      const resp = await fetch('/api/quotations');
+      const resp = await fetch('/api/quotations', { cache: 'no-store' });
       if (!resp.ok) {
         lastServerApiReachable = false;
         return [];
@@ -600,6 +603,7 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
   const resolvedFileUrl = resolvedDriveUrl || links.fileUrl;
   const resolvedPdfUrl = resolvedDriveUrl || links.pdfUrl;
   const resolvedFileName = quotation.fileName?.trim() || links.fileName;
+  const resolvedFileUpdatedAt = quotation.fileUpdatedAt?.trim() || undefined;
 
   const updatedQuotation: Quotation = createCompactQuotationSnapshot({
     ...quotation,
@@ -628,6 +632,7 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
     driveUrl: resolvedDriveUrl,
     fileId: resolvedFileId,
     fileName: resolvedFileName,
+    fileUpdatedAt: resolvedFileUpdatedAt,
     viewUrl: links.viewUrl,
     printUrl: links.printUrl,
     issuedAt,
@@ -765,7 +770,9 @@ export async function fetchQuotationById(id: string): Promise<Quotation | null> 
 
   if (typeof fetch !== 'undefined') {
     try {
-      const resp = await fetch(`/api/quotations/${encodeURIComponent(cleanId)}`);
+      const resp = await fetch(`/api/quotations/${encodeURIComponent(cleanId)}`, {
+        cache: 'no-store',
+      });
       if (resp.ok) {
         const json = await resp.json();
         if (json?.quotation) return sanitizeQuotationFoodItems(json.quotation as Quotation);
@@ -822,7 +829,9 @@ export async function fetchQuotationByBookingId(
   // 4. Server API fallback
   if (typeof fetch !== 'undefined') {
     try {
-      const resp = await fetch(`/api/booking-quotations/${encodeURIComponent(key)}`);
+      const resp = await fetch(`/api/booking-quotations/${encodeURIComponent(key)}`, {
+        cache: 'no-store',
+      });
       if (resp.ok) {
         const json = await resp.json();
         const rawQuote = (json?.quotation as Quotation) || (json?.quotationData as Quotation) || null;
@@ -856,6 +865,8 @@ export async function fetchQuotationByBookingId(
 export interface FindQuotationOptions {
   apiUrl?: string;
   prefillParams?: BookingPrefillParams;
+  forceRefresh?: boolean;
+  authUid?: string;
 }
 
 /**
@@ -872,7 +883,10 @@ export async function findQuotationAcrossAllSources(
 ): Promise<FindQuotationResult> {
   const explicitOptions: FindQuotationOptions =
     optionsOrFallback &&
-    ('apiUrl' in optionsOrFallback || 'prefillParams' in optionsOrFallback) &&
+    ('apiUrl' in optionsOrFallback ||
+      'prefillParams' in optionsOrFallback ||
+      'forceRefresh' in optionsOrFallback ||
+      'authUid' in optionsOrFallback) &&
     !('bookingId' in optionsOrFallback) &&
     !('customerName' in optionsOrFallback)
       ? (optionsOrFallback as FindQuotationOptions)
@@ -881,6 +895,8 @@ export async function findQuotationAcrossAllSources(
   const rawApiUrl =
     explicitOptions.apiUrl || explicitOptions.prefillParams?.apiUrl || undefined;
   const resolvedApiUrl = sanitizeSafeHttpUrl(rawApiUrl, true);
+  const forceRefresh = Boolean(explicitOptions.forceRefresh);
+  const currentAuthUid = explicitOptions.authUid ?? auth.currentUser?.uid ?? '';
 
   const cleanQuoteId = criteria.quoteId?.trim() || undefined;
   const cleanBookingId = criteria.bookingId?.trim() || undefined;
@@ -906,14 +922,17 @@ export async function findQuotationAcrossAllSources(
     cleanQuoteNum || '',
     criteria.customerCode?.trim() || '',
     resolvedApiUrl || '',
+    currentAuthUid,
   ]);
-  const cachedLookup = findSourceCache.get(lookupCacheKey);
-  if (cachedLookup && cachedLookup.expiresAt > Date.now()) {
-    return cachedLookup.result;
-  }
-  const existingInFlight = findSourceInFlight.get(lookupCacheKey);
-  if (existingInFlight) {
-    return existingInFlight;
+  if (!forceRefresh) {
+    const cachedLookup = findSourceCache.get(lookupCacheKey);
+    if (cachedLookup && cachedLookup.expiresAt > Date.now()) {
+      return cachedLookup.result;
+    }
+    const existingInFlight = findSourceInFlight.get(lookupCacheKey);
+    if (existingInFlight) {
+      return existingInFlight;
+    }
   }
 
   const runLookup = async (): Promise<FindQuotationResult> => {
@@ -1280,7 +1299,7 @@ export async function findQuotationAcrossAllSources(
     // Single unified Origin API call (server resolves across bookingQuotations & quotations)
     if (qsStr) {
       tasks.push(
-        fetch(`/api/booking-quotations?${qsStr}`)
+        fetch(`/api/booking-quotations?${qsStr}`, { cache: 'no-store' })
           .then(async (resp) => {
             if (!resp.ok) return;
             const json = await resp.json();
@@ -1294,7 +1313,7 @@ export async function findQuotationAcrossAllSources(
       );
     } else if (bookingKeys[0]) {
       tasks.push(
-        fetch(`/api/booking-quotations/${encodeURIComponent(bookingKeys[0])}`)
+        fetch(`/api/booking-quotations/${encodeURIComponent(bookingKeys[0])}`, { cache: 'no-store' })
           .then(async (resp) => {
             if (!resp.ok) return;
             const json = await resp.json();

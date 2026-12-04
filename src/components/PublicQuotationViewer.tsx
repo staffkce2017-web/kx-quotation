@@ -26,7 +26,11 @@ import {
 } from '../utils/bookingParams';
 import { sanitizeQuotationFoodItems, computeItemsTotalAmount } from '../utils/foodDeduplication';
 import { generateAndDownloadPDF, PDFPageSelection } from '../utils/pdfExport';
-import { getQuotationDriveUrl } from '../utils/driveQuotationUpload';
+import {
+  getVersionedDriveUrl,
+  appendCacheBuster,
+  resolveVersionTimestampMs,
+} from '../utils/driveQuotationUpload';
 import {
   Printer,
   Download,
@@ -54,6 +58,8 @@ interface PublicQuotationViewerProps {
   attachedQuotation?: Quotation | null;
   callbackUrl?: string;
   apiUrl?: string;
+  authLoading?: boolean;
+  authUid?: string;
   onOpenInApp: (quotation: Quotation) => void;
   onCreateFromBooking?: () => void;
   onBackHome: () => void;
@@ -71,6 +77,8 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
   attachedQuotation,
   callbackUrl,
   apiUrl,
+  authLoading = false,
+  authUid,
   onOpenInApp,
   onCreateFromBooking,
   onBackHome,
@@ -86,8 +94,10 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
   const quotationsRef = useRef<Quotation[]>(quotations);
   quotationsRef.current = quotations;
 
-  const shouldAutoDownloadPdf = (() => {
-    if (typeof window === 'undefined') return false;
+  const urlParamsState = (() => {
+    if (typeof window === 'undefined') {
+      return { shouldAutoDownloadPdf: false, urlCacheBuster: '', hasLocalSession: false };
+    }
     const sp = buildSearchParamsWithHash(
       window.location.search,
       window.location.hash,
@@ -96,13 +106,29 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
     const fmt = (sp.get('format') || '').toLowerCase();
     const dl = (sp.get('download') || '').toLowerCase();
     const act = (sp.get('action') || '').toLowerCase();
-    return fmt === 'pdf' || dl === 'pdf' || dl === '1' || dl === 'true' || act === 'download';
+    const vParam = (sp.get('v') || '').trim();
+    let hasLocalSession = false;
+    try {
+      hasLocalSession = Boolean(localStorage.getItem('kx_active_user_session'));
+    } catch {
+      hasLocalSession = false;
+    }
+    return {
+      shouldAutoDownloadPdf:
+        fmt === 'pdf' || dl === 'pdf' || dl === '1' || dl === 'true' || act === 'download',
+      urlCacheBuster: vParam,
+      hasLocalSession,
+    };
   })();
+  const { shouldAutoDownloadPdf, urlCacheBuster, hasLocalSession } = urlParamsState;
 
   // Resolve quotation strictly across remote Cloud Firestore & Server API first,
   // then reconcile with live in-memory state; never fabricate from URL prefill params
   // and never return another booking's document.
   useEffect(() => {
+    if (authLoading && hasLocalSession) {
+      return;
+    }
     let cancelled = false;
     hasTriggeredAutoPdfRef.current = false;
 
@@ -198,6 +224,8 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
       customerCode: criteria.customerCode || '',
       quoteId: criteria.quoteId || '',
       apiUrl: effectiveApiUrl || '',
+      urlCacheBuster,
+      authUid: authUid || '',
     });
 
     const resolveAll = async () => {
@@ -224,6 +252,8 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
             ? await findQuotationAcrossAllSources(criteria, {
                 apiUrl: effectiveApiUrl,
                 prefillParams,
+                forceRefresh: Boolean(urlCacheBuster || authUid),
+                authUid,
               })
             : { quotation: null, record: null, syncedPrefill: null };
 
@@ -320,6 +350,10 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
     prefillParams,
     attachedQuotation,
     apiUrl,
+    authLoading,
+    authUid,
+    hasLocalSession,
+    urlCacheBuster,
   ]);
 
   // Reconcile live in-memory quotation updates without re-firing remote API/Firestore lookups
@@ -371,7 +405,15 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
         quoteNumber: resolvedQuotation.quoteNumber || quotationNumber,
       })
     : '';
-  const drivePdfUrl = resolvedQuotation ? getQuotationDriveUrl(resolvedQuotation) : undefined;
+  const versionedShortDocumentUrl = resolvedQuotation
+    ? appendCacheBuster(
+        shortDocumentUrl,
+        resolvedQuotation.updatedAt ||
+          resolvedQuotation.fileUpdatedAt ||
+          resolvedQuotation.issuedAt
+      ) || shortDocumentUrl
+    : '';
+  const drivePdfUrl = resolvedQuotation ? getVersionedDriveUrl(resolvedQuotation) : undefined;
 
   // Clean bloated query parameters from browser URL once persistent quotation data is loaded
   useEffect(() => {
@@ -413,7 +455,9 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
 
   const handleCopyDocumentLink = async () => {
     const linkToCopy =
-      shortDocumentUrl || (typeof window !== 'undefined' ? window.location.href : '');
+      versionedShortDocumentUrl ||
+      shortDocumentUrl ||
+      (typeof window !== 'undefined' ? window.location.href : '');
     if (!linkToCopy) return;
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -511,6 +555,12 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
     if (cNo) sp.set('confirmationNumber', cNo);
     if (qNo && isRealQuotationNumberToken(qNo)) sp.set('quotationNumber', qNo);
     if (apiUrl) sp.set('apiUrl', apiUrl);
+    const verTs = resolveVersionTimestampMs(
+      resolvedQuotation.updatedAt ||
+        resolvedQuotation.fileUpdatedAt ||
+        resolvedQuotation.issuedAt
+    );
+    if (verTs) sp.set('v', verTs);
     return `${window.location.origin}${window.location.pathname}?${sp.toString()}`;
   };
 
@@ -807,7 +857,7 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
                 )}
               </button>
               <a
-                href={shortDocumentUrl}
+                href={versionedShortDocumentUrl || shortDocumentUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-neutral-950 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors no-underline whitespace-nowrap"

@@ -400,6 +400,7 @@ export interface Quotation {
   driveUrl?: string;
   fileId?: string;
   fileName?: string;
+  fileUpdatedAt?: string;
   issuedAt?: string;
   totalAmount?: number;
 
@@ -442,6 +443,7 @@ export interface BookingQuotationRecord {
   driveUrl?: string;
   fileId?: string;
   fileName: string;
+  fileUpdatedAt?: string;
   viewUrl: string;
   printUrl: string;
   apiUrl: string;

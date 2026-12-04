@@ -147,6 +147,7 @@ service cloud.firestore {
           'driveUrl',
           'fileId',
           'fileName',
+          'fileUpdatedAt',
           'issuedAt',
           'totalAmount',
           'createdAt',
@@ -202,6 +203,7 @@ service cloud.firestore {
         isOptionalNullableString(data, 'driveUrl', 2048) &&
         isOptionalNullableString(data, 'fileId', 256) &&
         isOptionalNullableString(data, 'fileName', 256) &&
+        isOptionalNullableString(data, 'fileUpdatedAt', 64) &&
         isOptionalNullableString(data, 'issuedAt', 64) &&
         isOptionalNullableNumber(data, 'totalAmount') &&
         isOptionalNullableString(data, 'createdAt', 64) &&
@@ -244,6 +246,7 @@ service cloud.firestore {
           'driveUrl',
           'fileId',
           'fileName',
+          'fileUpdatedAt',
           'viewUrl',
           'printUrl',
           'apiUrl',
@@ -284,6 +287,7 @@ service cloud.firestore {
         isOptionalNullableString(data, 'driveUrl', 2048) &&
         isOptionalNullableString(data, 'fileId', 256) &&
         isOptionalNullableString(data, 'fileName', 256) &&
+        isOptionalNullableString(data, 'fileUpdatedAt', 64) &&
         isOptionalNullableString(data, 'viewUrl', 2048) &&
         isOptionalNullableString(data, 'printUrl', 2048) &&
         isOptionalNullableString(data, 'apiUrl', 2048) &&
@@ -398,6 +402,7 @@ service cloud.firestore {
           'driveUrl',
           'fileId',
           'fileName',
+          'fileUpdatedAt',
           'issuedAt',
           'totalAmount',
           'createdAt',
@@ -449,6 +454,7 @@ service cloud.firestore {
           'driveUrl',
           'fileId',
           'fileName',
+          'fileUpdatedAt',
           'viewUrl',
           'printUrl',
           'apiUrl',

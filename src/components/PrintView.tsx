@@ -5,7 +5,7 @@ import { AnnexDocument } from './AnnexDocument';
 import { ScaledDocumentFrame } from './ScaledDocumentFrame';
 import { Printer, X, Download, Loader2, FileText } from 'lucide-react';
 import { generateAndDownloadPDF, PDFPageSelection } from '../utils/pdfExport';
-import { getQuotationDriveUrl } from '../utils/driveQuotationUpload';
+import { getVersionedDriveUrl } from '../utils/driveQuotationUpload';
 
 interface PrintViewProps {
   quotation: Quotation;
@@ -24,7 +24,7 @@ export const PrintView: React.FC<PrintViewProps> = ({
   const [pdfError, setPdfError] = useState('');
 
   const selectedPage: PDFPageSelection = page === 'quotation' || page === 'annex' ? page : 'both';
-  const drivePdfUrl = getQuotationDriveUrl(quotation);
+  const drivePdfUrl = getVersionedDriveUrl(quotation);
 
   const handleDownloadPDF = async () => {
     setIsDownloading(true);

@@ -271,7 +271,7 @@ function sendCachedJson(
   req: express.Request,
   res: express.Response,
   payload: unknown,
-  cacheControl = 'public, max-age=5, s-maxage=15, stale-while-revalidate=60'
+  cacheControl = 'no-store, must-revalidate'
 ) {
   const jsonStr = JSON.stringify(payload);
   const etag = `W/"${crypto.createHash('sha1').update(jsonStr).digest('base64url')}"`;
@@ -1188,6 +1188,7 @@ async function startServer() {
         : 'application/pdf';
       const bookingCode = typeof body.bookingCode === 'string' ? body.bookingCode.trim().slice(0, 128) : '';
       const quotationNumber = typeof body.quotationNumber === 'string' ? body.quotationNumber.trim().slice(0, 128) : '';
+      const existingFileId = typeof body.fileId === 'string' ? body.fileId.trim().slice(0, 256) : '';
 
       if (!cleanBase64) {
         return res.status(400).json({ success: false, error: 'Missing base64Data' });
@@ -1203,6 +1204,7 @@ async function startServer() {
           base64Data: cleanBase64,
           bookingCode,
           quotationNumber,
+          ...(existingFileId ? { fileId: existingFileId } : {}),
         }),
         redirect: 'follow',
       });
@@ -1230,7 +1232,7 @@ async function startServer() {
       }
 
       const url = typeof parsed.url === 'string' ? parsed.url.trim() : '';
-      const fileId = typeof parsed.fileId === 'string' ? parsed.fileId.trim() : '';
+      const fileId = (typeof parsed.fileId === 'string' ? parsed.fileId.trim() : '') || existingFileId;
       const outFileName =
         typeof parsed.fileName === 'string' && parsed.fileName.trim()
           ? parsed.fileName.trim()
@@ -1476,7 +1478,7 @@ async function startServer() {
           req,
           res,
           { success: true, found: false, count: 0, items: [], quotation: null, record: null },
-          'public, max-age=5, s-maxage=10, stale-while-revalidate=30'
+          'no-store, must-revalidate'
         );
       }
       const slimRecord = slimBookingRecordForApi(resolved.record);
@@ -1521,7 +1523,7 @@ async function startServer() {
       req,
       res,
       { success: true, count: items.length, items },
-      'public, max-age=10, s-maxage=20, stale-while-revalidate=60'
+      'no-store, must-revalidate'
     );
   });
 
@@ -1582,7 +1584,7 @@ async function startServer() {
           quotation: bestQuotation,
         });
       }
-      res.setHeader('Cache-Control', 'public, max-age=5, s-maxage=10');
+      res.setHeader('Cache-Control', 'no-store, must-revalidate');
       return res.status(404).json({ success: false, found: false, error: 'Not found' });
     }
 
@@ -1596,7 +1598,7 @@ async function startServer() {
       req,
       res,
       { success: true, count: items.length, items },
-      'public, max-age=10, s-maxage=20, stale-while-revalidate=60'
+      'no-store, must-revalidate'
     );
   });
 
@@ -1624,7 +1626,7 @@ async function startServer() {
       });
     }
 
-    res.setHeader('Cache-Control', 'public, max-age=5, s-maxage=10');
+    res.setHeader('Cache-Control', 'no-store, must-revalidate');
     return res.status(404).json({
       success: false,
       found: false,
@@ -1657,7 +1659,7 @@ async function startServer() {
       });
     }
 
-    res.setHeader('Cache-Control', 'public, max-age=5, s-maxage=10');
+    res.setHeader('Cache-Control', 'no-store, must-revalidate');
     return res.status(404).json({ success: false, found: false, error: 'Quotation not found' });
   });
 
@@ -1741,6 +1743,10 @@ async function startServer() {
         (typeof record?.fileName === 'string' && record.fileName.trim()) ||
         (typeof quotation?.fileName === 'string' && quotation.fileName.trim()) ||
         links.fileName;
+      const resolvedFileUpdatedAt =
+        (typeof record?.fileUpdatedAt === 'string' && record.fileUpdatedAt.trim()) ||
+        (typeof quotation?.fileUpdatedAt === 'string' && quotation.fileUpdatedAt.trim()) ||
+        undefined;
 
       const normalizedQuotation = quotation
         ? compactQuotationForList({
@@ -1756,6 +1762,7 @@ async function startServer() {
             driveUrl: resolvedDriveUrl,
             fileId: resolvedFileId,
             fileName: resolvedFileName,
+            fileUpdatedAt: resolvedFileUpdatedAt,
             viewUrl: links.viewUrl,
             printUrl: links.printUrl,
             issuedAt,
@@ -1779,6 +1786,7 @@ async function startServer() {
               driveUrl: resolvedDriveUrl,
               fileId: resolvedFileId,
               fileName: resolvedFileName,
+              fileUpdatedAt: resolvedFileUpdatedAt,
               viewUrl: links.viewUrl,
               printUrl: links.printUrl,
             }, 48 * 1024)
@@ -1813,6 +1821,7 @@ async function startServer() {
           driveUrl: resolvedDriveUrl,
           fileId: resolvedFileId,
           fileName: resolvedFileName,
+          fileUpdatedAt: resolvedFileUpdatedAt,
           viewUrl: links.viewUrl,
           printUrl: links.printUrl,
           apiUrl: links.apiUrl,
@@ -1901,6 +1910,7 @@ async function startServer() {
         driveUrl: record?.driveUrl || resolvedDriveUrl,
         fileId: record?.fileId || resolvedFileId,
         fileName: record?.fileName || resolvedFileName,
+        fileUpdatedAt: record?.fileUpdatedAt || resolvedFileUpdatedAt,
         issuedAt: record?.issuedAt || issuedAt,
         viewUrl: record?.viewUrl || links.viewUrl,
         printUrl: record?.printUrl || links.printUrl,

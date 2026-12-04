@@ -17,7 +17,12 @@ import {
   upsertCustomerRecord,
 } from './customerSync';
 import { buildQuotationPdfFileName } from './pdfExport';
-import { getQuotationDriveUrl, isGoogleDriveUrl } from './driveQuotationUpload';
+import {
+  getQuotationDriveUrl,
+  isGoogleDriveUrl,
+  appendCacheBuster,
+  resolveVersionTimestampMs,
+} from './driveQuotationUpload';
 import { isNoDiscountItem } from './thaiBahtText';
 import {
   UpstreamFoodMeta,
@@ -4054,6 +4059,24 @@ export function notifyBookingQuotationSaved(record: BookingQuotationRecord): voi
       : undefined,
   };
 
+  const eventVersion =
+    compactRecord.fileUpdatedAt ||
+    compactRecord.updatedAt ||
+    compactRecord.issuedAt ||
+    Date.now();
+  const docVersion =
+    compactRecord.updatedAt ||
+    compactRecord.fileUpdatedAt ||
+    compactRecord.issuedAt ||
+    Date.now();
+  const rawPrimaryFileUrl = compactRecord.driveUrl || compactRecord.fileUrl;
+  const versionedPrimaryFileUrl = appendCacheBuster(rawPrimaryFileUrl, eventVersion) || rawPrimaryFileUrl;
+  const versionedDriveUrl = compactRecord.driveUrl
+    ? appendCacheBuster(compactRecord.driveUrl, eventVersion) || compactRecord.driveUrl
+    : undefined;
+  const versionedPdfUrl = appendCacheBuster(compactRecord.pdfUrl, eventVersion) || compactRecord.pdfUrl;
+  const versionedDocUrl = appendCacheBuster(compactRecord.documentUrl, docVersion) || compactRecord.documentUrl;
+
   const payload = {
     type: 'KX_QUOTATION_SAVED',
     event: 'QUOTATION_SAVED',
@@ -4064,15 +4087,17 @@ export function notifyBookingQuotationSaved(record: BookingQuotationRecord): voi
     quotationId: compactRecord.quotationId,
     quotationNumber: compactRecord.quotationNumber,
     quoteNumber: compactRecord.quoteNumber,
-    quotationUrl: compactRecord.quotationUrl,
-    fileUrl: compactRecord.fileUrl,
-    pdfUrl: compactRecord.pdfUrl,
-    driveUrl: compactRecord.driveUrl,
+    quotationUrl: appendCacheBuster(compactRecord.quotationUrl, docVersion) || compactRecord.quotationUrl,
+    fileUrl: versionedPrimaryFileUrl,
+    pdfUrl: versionedPdfUrl,
+    driveUrl: versionedDriveUrl,
     fileId: compactRecord.fileId,
-    url: compactRecord.driveUrl || compactRecord.fileUrl,
-    documentUrl: compactRecord.documentUrl,
-    viewUrl: compactRecord.viewUrl,
-    printUrl: compactRecord.printUrl,
+    fileUpdatedAt: compactRecord.fileUpdatedAt,
+    updatedAt: compactRecord.updatedAt,
+    url: versionedDriveUrl || versionedPrimaryFileUrl,
+    documentUrl: versionedDocUrl,
+    viewUrl: appendCacheBuster(compactRecord.viewUrl, docVersion) || compactRecord.viewUrl,
+    printUrl: appendCacheBuster(compactRecord.printUrl, docVersion) || compactRecord.printUrl,
     apiUrl: compactRecord.apiUrl,
     fileName: compactRecord.fileName,
     issuedAt: compactRecord.issuedAt,
@@ -4187,16 +4212,22 @@ export function appendQuotationInfoToCallbackUrl(
     if (quotation.customer?.customerCode?.trim()) {
       url.searchParams.set('customerCode', quotation.customer.customerCode.trim());
     }
+    const docVer = quotation.updatedAt || quotation.fileUpdatedAt || quotation.issuedAt;
+    const fileVer = quotation.fileUpdatedAt || quotation.updatedAt || quotation.issuedAt;
     const shortDocUrl = sanitizeShortQuotationUrl(quotation.documentUrl, quotation);
     if (shortDocUrl) {
-      url.searchParams.set('documentUrl', shortDocUrl);
+      url.searchParams.set('documentUrl', appendCacheBuster(shortDocUrl, docVer) || shortDocUrl);
     }
     const driveUrl = getQuotationDriveUrl(quotation);
     if (driveUrl) {
-      url.searchParams.set('fileUrl', driveUrl);
+      url.searchParams.set('fileUrl', appendCacheBuster(driveUrl, fileVer) || driveUrl);
     }
     if (quotation.fileId?.trim()) {
       url.searchParams.set('fileId', quotation.fileId.trim());
+    }
+    if (fileVer) {
+      const ts = resolveVersionTimestampMs(fileVer);
+      if (ts) url.searchParams.set('v', ts);
     }
     return url.toString();
   } catch {
@@ -4430,6 +4461,7 @@ export function buildQuotationFromBookingRecord(
       driveUrl: resolvedDriveUrl,
       fileId: resolvedFileId,
       fileName: record.quotationData.fileName || record.fileName,
+      fileUpdatedAt: record.quotationData.fileUpdatedAt || record.fileUpdatedAt,
       viewUrl: shortUrl,
     });
   }
@@ -4570,6 +4602,7 @@ export function buildQuotationFromBookingRecord(
     driveUrl: getQuotationDriveUrl(record),
     fileId: record.fileId?.trim() || undefined,
     fileName: record.fileName || shortLinks.fileName,
+    fileUpdatedAt: record.fileUpdatedAt,
     viewUrl: shortLinks.viewUrl,
     printUrl: shortLinks.printUrl,
     createdAt: record.createdAt || nowIso,
