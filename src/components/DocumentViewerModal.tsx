@@ -37,7 +37,12 @@ import {
   appendQuotationInfoToCallbackUrl,
   sanitizeShortQuotationUrl,
   isRealQuotationNumberToken,
+  createCompactQuotationSnapshot,
 } from '../utils/bookingParams';
+import {
+  uploadQuotationPdfToDrive,
+  getQuotationDriveUrl,
+} from '../utils/driveQuotationUpload';
 
 
 interface DocumentViewerModalProps {
@@ -109,6 +114,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
     confirmationNumber: docQuotation.confirmationNumber,
     quoteNumber: docQuotation.quoteNumber,
   });
+  const drivePdfUrl = getQuotationDriveUrl(docQuotation);
 
   const handleCopyShortLink = async () => {
     try {
@@ -152,8 +158,9 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
     };
     setDocQuotation(updated);
     try {
-      localStorage.setItem('print_quotation_data', JSON.stringify(updated));
-      sessionStorage.setItem('print_quotation_data', JSON.stringify(updated));
+      const compactSnapshot = JSON.stringify(createCompactQuotationSnapshot(updated));
+      localStorage.setItem('print_quotation_data', compactSnapshot);
+      sessionStorage.setItem('print_quotation_data', compactSnapshot);
       localStorage.setItem(
         'kx_bank_payment_info_pref_v1',
         JSON.stringify(updated.bankInfo)
@@ -184,19 +191,49 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
   };
 
 
-  // Handle Direct PDF File Generation & Download
+  // Handle Direct PDF File Generation, Drive Upload & Download
   const handleDownloadPDF = async () => {
     setIsGeneratingPdf(true);
     setPdfError('');
     setPdfProgress('');
     try {
-      await generateAndDownloadPDF({
+      const { fileName, base64Data } = await generateAndDownloadPDF({
         selection: pdfSelection,
         quoteNumber: docQuotation.quoteNumber,
         customerName: docQuotation.customer.name,
         issueDate: docQuotation.issueDate,
         onProgress: setPdfProgress,
       });
+
+      if (base64Data && (pdfSelection === 'both' || !drivePdfUrl)) {
+        setPdfProgress('กำลังอัปโหลดไฟล์ PDF ไปยัง Google Drive...');
+        const uploadRes = await uploadQuotationPdfToDrive({
+          fileName,
+          mimeType: 'application/pdf',
+          base64Data,
+          bookingCode:
+            docQuotation.bookingCode ||
+            docQuotation.confirmationNumber ||
+            docQuotation.bookingId ||
+            '',
+          quotationNumber: docQuotation.quoteNumber,
+        });
+
+        if (uploadRes.success && uploadRes.url) {
+          const updatedWithDrive: Quotation = {
+            ...docQuotation,
+            fileId: uploadRes.fileId || docQuotation.fileId,
+            driveUrl: uploadRes.url,
+            fileUrl: uploadRes.url,
+            pdfUrl: uploadRes.url,
+            fileName: uploadRes.fileName || fileName,
+            updatedAt: new Date().toISOString(),
+          };
+          setDocQuotation(updatedWithDrive);
+          onUpdateQuotation?.(updatedWithDrive);
+        }
+      }
+
       setIsGeneratingPdf(false);
       setIsPdfModalOpen(false);
     } catch (err) {
@@ -221,10 +258,11 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
     return `${window.location.origin}${window.location.pathname}?${sp.toString()}`;
   };
 
-  const handlePreparePrint = (customSelection?: PDFPageSelection) => {
+  const handlePreparePrint = (_customSelection?: PDFPageSelection) => {
     try {
-      localStorage.setItem('print_quotation_data', JSON.stringify(docQuotation));
-      sessionStorage.setItem('print_quotation_data', JSON.stringify(docQuotation));
+      const compactSnapshot = JSON.stringify(createCompactQuotationSnapshot(docQuotation));
+      localStorage.setItem('print_quotation_data', compactSnapshot);
+      sessionStorage.setItem('print_quotation_data', compactSnapshot);
     } catch (e) {
       console.warn('Failed to cache print quotation:', e);
     }
@@ -418,6 +456,19 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
             </a>
           )}
 
+          {drivePdfUrl && (
+            <a
+              href={drivePdfUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors no-underline"
+              title="เปิดไฟล์ PDF จาก Google Drive โดยตรง"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>เปิด PDF (Drive)</span>
+            </a>
+          )}
+
           {/* Download PDF Trigger Button */}
           <button
             onClick={() => {
@@ -564,6 +615,23 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
                   {getFileNamePreview()}
                 </span>
               </div>
+
+              {drivePdfUrl && (
+                <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl text-xs flex items-center justify-between gap-2">
+                  <div className="text-blue-900 font-medium">
+                    มีไฟล์ PDF บน Google Drive แล้ว
+                  </div>
+                  <a
+                    href={drivePdfUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg text-[11px] flex items-center gap-1 no-underline shrink-0"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    <span>เปิด PDF (Drive)</span>
+                  </a>
+                </div>
+              )}
 
               {/* Progress & Error Status */}
               {isGeneratingPdf && (
@@ -942,6 +1010,17 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
               <ExternalLink className="w-3.5 h-3.5" />
               <span>เปิดดูใบเสนอราคา</span>
             </a>
+            {drivePdfUrl && (
+              <a
+                href={drivePdfUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors no-underline whitespace-nowrap"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>เปิด PDF (Google Drive)</span>
+              </a>
+            )}
           </div>
         </div>
 

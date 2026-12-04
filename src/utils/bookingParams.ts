@@ -17,6 +17,7 @@ import {
   upsertCustomerRecord,
 } from './customerSync';
 import { buildQuotationPdfFileName } from './pdfExport';
+import { getQuotationDriveUrl, isGoogleDriveUrl } from './driveQuotationUpload';
 import { isNoDiscountItem } from './thaiBahtText';
 import {
   UpstreamFoodMeta,
@@ -3842,12 +3843,22 @@ export const LINE_OA_KX_QUOTATION_KEY = 'line_oa_kx_quotation_result';
 export function createCompactQuotationSnapshot(quotation: Quotation): Quotation {
   const stripIfLarge = (val?: string, maxLen = 32 * 1024): string | undefined => {
     if (!val) return val;
-    if (val.startsWith('data:') && val.length > maxLen) return undefined;
+    if (val.startsWith('data:')) {
+      if (/^data:application\/pdf/i.test(val) || val.length > maxLen) return undefined;
+    }
     return val;
   };
 
+  const {
+    base64Data: _b1,
+    pdfBase64: _b2,
+    fileBase64: _b3,
+    rawPdf: _b4,
+    ...restQuotation
+  } = quotation as Quotation & Record<string, unknown>;
+
   return {
-    ...quotation,
+    ...(restQuotation as Quotation),
     logoUrl: stripIfLarge(quotation.logoUrl),
     annexConfig: quotation.annexConfig
       ? { ...quotation.annexConfig, logoUrl: stripIfLarge(quotation.annexConfig.logoUrl) }
@@ -3883,6 +3894,15 @@ export function createCompactQuotationSnapshot(quotation: Quotation): Quotation 
           })),
         }
       : quotation.signatures,
+    statusLogs: Array.isArray(quotation.statusLogs)
+      ? quotation.statusLogs.map((log) => ({
+          ...log,
+          attachments: log.attachments?.map((att) => ({
+            ...att,
+            url: att.type === 'file' ? stripIfLarge(att.url) || '' : att.url,
+          })),
+        }))
+      : quotation.statusLogs,
   };
 }
 
@@ -4047,6 +4067,9 @@ export function notifyBookingQuotationSaved(record: BookingQuotationRecord): voi
     quotationUrl: compactRecord.quotationUrl,
     fileUrl: compactRecord.fileUrl,
     pdfUrl: compactRecord.pdfUrl,
+    driveUrl: compactRecord.driveUrl,
+    fileId: compactRecord.fileId,
+    url: compactRecord.driveUrl || compactRecord.fileUrl,
     documentUrl: compactRecord.documentUrl,
     viewUrl: compactRecord.viewUrl,
     printUrl: compactRecord.printUrl,
@@ -4167,6 +4190,13 @@ export function appendQuotationInfoToCallbackUrl(
     const shortDocUrl = sanitizeShortQuotationUrl(quotation.documentUrl, quotation);
     if (shortDocUrl) {
       url.searchParams.set('documentUrl', shortDocUrl);
+    }
+    const driveUrl = getQuotationDriveUrl(quotation);
+    if (driveUrl) {
+      url.searchParams.set('fileUrl', driveUrl);
+    }
+    if (quotation.fileId?.trim()) {
+      url.searchParams.set('fileId', quotation.fileId.trim());
     }
     return url.toString();
   } catch {
@@ -4381,6 +4411,12 @@ export function buildQuotationFromBookingRecord(
       confirmationNumber: resolvedConfirmNo,
       quoteNumber: resolvedQuoteNo,
     });
+    const resolvedDriveUrl =
+      getQuotationDriveUrl(record.quotationData) ||
+      getQuotationDriveUrl(record) ||
+      undefined;
+    const resolvedFileId =
+      record.quotationData.fileId?.trim() || record.fileId?.trim() || undefined;
     return sanitizeQuotationFoodItems({
       ...record.quotationData,
       bookingId: resolvedBookingId,
@@ -4389,7 +4425,11 @@ export function buildQuotationFromBookingRecord(
       quoteNumber: resolvedQuoteNo,
       documentUrl: shortUrl,
       quotationUrl: shortUrl,
-      fileUrl: shortUrl,
+      fileUrl: resolvedDriveUrl || shortUrl,
+      pdfUrl: resolvedDriveUrl || record.quotationData.pdfUrl || record.pdfUrl || shortUrl,
+      driveUrl: resolvedDriveUrl,
+      fileId: resolvedFileId,
+      fileName: record.quotationData.fileName || record.fileName,
       viewUrl: shortUrl,
     });
   }
@@ -4525,8 +4565,10 @@ export function buildQuotationFromBookingRecord(
     bookingFloor: record.floor,
     documentUrl: shortLinks.documentUrl,
     quotationUrl: shortLinks.quotationUrl,
-    fileUrl: shortLinks.fileUrl,
-    pdfUrl: shortLinks.pdfUrl,
+    fileUrl: getQuotationDriveUrl(record) || (isGoogleDriveUrl(record.fileUrl) ? record.fileUrl : shortLinks.fileUrl),
+    pdfUrl: getQuotationDriveUrl(record) || (isGoogleDriveUrl(record.pdfUrl) ? record.pdfUrl : shortLinks.pdfUrl),
+    driveUrl: getQuotationDriveUrl(record),
+    fileId: record.fileId?.trim() || undefined,
     fileName: record.fileName || shortLinks.fileName,
     viewUrl: shortLinks.viewUrl,
     printUrl: shortLinks.printUrl,

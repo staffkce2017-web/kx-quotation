@@ -397,6 +397,8 @@ export interface Quotation {
   quotationUrl?: string;
   fileUrl?: string;
   pdfUrl?: string;
+  driveUrl?: string;
+  fileId?: string;
   fileName?: string;
   issuedAt?: string;
   totalAmount?: number;
@@ -437,6 +439,8 @@ export interface BookingQuotationRecord {
   quotationUrl: string;
   fileUrl: string;
   pdfUrl: string;
+  driveUrl?: string;
+  fileId?: string;
   fileName: string;
   viewUrl: string;
   printUrl: string;

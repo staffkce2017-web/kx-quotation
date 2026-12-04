@@ -22,6 +22,7 @@ import {
   syncCustomerFromPrefillParams,
   loadBookingQuotationFromLocalStorage,
   buildQuotationLinks,
+  createCompactQuotationSnapshot,
   saveBookingQuotationToLocalStorage,
   notifyBookingQuotationSaved,
   pickBestMatchingQuotation,
@@ -69,6 +70,7 @@ import {
   computeItemsTotalAmount,
   sanitizeQuotationFoodItems,
 } from './utils/foodDeduplication';
+import { getQuotationDriveUrl } from './utils/driveQuotationUpload';
 
 const DEFAULT_WORKSPACE_APPS: WorkspaceApp[] = [
   {
@@ -951,8 +953,13 @@ function AppContent() {
     const totalAmount = computeItemsTotalAmount(cleanedItems);
     const nowIso = new Date().toISOString();
     const issuedAt = saved.issuedAt || saved.createdAt || nowIso;
+    const resolvedDriveUrl = getQuotationDriveUrl(saved);
+    const resolvedFileId = saved.fileId?.trim() || undefined;
+    const resolvedFileUrl = resolvedDriveUrl || links.fileUrl;
+    const resolvedPdfUrl = resolvedDriveUrl || links.pdfUrl;
+    const resolvedFileName = saved.fileName?.trim() || links.fileName;
 
-    const enrichedSaved: Quotation = {
+    const enrichedSaved: Quotation = createCompactQuotationSnapshot({
       ...saved,
       items: cleanedItems,
       quoteNumber: normalizedQuoteNumber,
@@ -961,16 +968,18 @@ function AppContent() {
       confirmationNumber: cleanConfirmNo,
       documentUrl: links.documentUrl,
       quotationUrl: links.quotationUrl,
-      fileUrl: links.fileUrl,
-      pdfUrl: links.pdfUrl,
-      fileName: links.fileName,
+      fileUrl: resolvedFileUrl,
+      pdfUrl: resolvedPdfUrl,
+      driveUrl: resolvedDriveUrl,
+      fileId: resolvedFileId,
+      fileName: resolvedFileName,
       viewUrl: links.viewUrl,
       printUrl: links.printUrl,
       issuedAt,
       totalAmount,
       userId: saved.userId || user?.uid || undefined,
       updatedAt: nowIso,
-    };
+    });
 
     const wasCreatingOrEditing = currentTab === 'create';
     const bookingRecord = buildBookingQuotationRecord(enrichedSaved);

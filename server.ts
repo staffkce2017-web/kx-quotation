@@ -170,16 +170,50 @@ function writeStore(data: StoredData): void {
 }
 
 function stripLargeInlineDataUrl(val: unknown, maxLen = 12 * 1024): any {
-  if (typeof val === 'string' && val.startsWith('data:') && val.length > maxLen) {
-    return undefined;
+  if (typeof val === 'string' && val.startsWith('data:')) {
+    if (/^data:application\/pdf/i.test(val) || val.length > maxLen) {
+      return undefined;
+    }
   }
   return val;
 }
 
+function stripTransientBase64Fields(obj: any): any {
+  if (!obj || typeof obj !== 'object') return obj;
+  const {
+    base64Data: _b1,
+    pdfBase64: _b2,
+    fileBase64: _b3,
+    rawPdf: _b4,
+    ...rest
+  } = obj;
+  return rest;
+}
+
+function isDriveUrlServer(val: unknown): val is string {
+  if (typeof val !== 'string') return false;
+  const trimmed = val.trim();
+  if (!trimmed) return false;
+  try {
+    const u = new URL(trimmed);
+    const host = u.hostname.toLowerCase();
+    return (
+      (u.protocol === 'https:' || u.protocol === 'http:') &&
+      (host === 'drive.google.com' ||
+        host.endsWith('.drive.google.com') ||
+        host === 'docs.google.com' ||
+        host === 'drive.usercontent.google.com')
+    );
+  } catch {
+    return false;
+  }
+}
+
 function compactQuotationForList(q: any, maxDataUrlLen = 12 * 1024): any {
   if (!q || typeof q !== 'object') return q;
+  const cleanedBase = stripTransientBase64Fields(q);
   return {
-    ...q,
+    ...cleanedBase,
     logoUrl: stripLargeInlineDataUrl(q.logoUrl, maxDataUrlLen),
     annexConfig: q.annexConfig
       ? { ...q.annexConfig, logoUrl: stripLargeInlineDataUrl(q.annexConfig.logoUrl, maxDataUrlLen) }
@@ -1129,11 +1163,100 @@ function setReadOnlyCors(res: express.Response) {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 }
 
+const QUOTATION_DRIVE_WEBAPP_URL =
+  'https://script.google.com/macros/s/AKfycbx8_soUZHwgNQc_MrAe9E-PS2ESwLBbUJO64-I7ljlzLuWd6C4iDFd9zcBi7uKwrDII/exec';
+
 async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
 
-  app.use(express.json({ limit: '10mb' }));
+  app.use(express.json({ limit: '25mb' }));
+
+  // Proxy quotation PDF Base64 upload to Google Apps Script Web App
+  app.post('/api/upload-quotation-pdf', async (req, res) => {
+    try {
+      const body = sanitizePlainObject(req.body || {});
+      const rawBase64 = typeof body.base64Data === 'string' ? body.base64Data.trim() : '';
+      const cleanBase64 = rawBase64.startsWith('data:') && rawBase64.includes(';base64,')
+        ? rawBase64.slice(rawBase64.indexOf(';base64,') + ';base64,'.length)
+        : rawBase64;
+      const fileName = typeof body.fileName === 'string' && body.fileName.trim()
+        ? body.fileName.trim().slice(0, 256)
+        : 'quotation.pdf';
+      const mimeType = typeof body.mimeType === 'string' && body.mimeType.trim()
+        ? body.mimeType.trim()
+        : 'application/pdf';
+      const bookingCode = typeof body.bookingCode === 'string' ? body.bookingCode.trim().slice(0, 128) : '';
+      const quotationNumber = typeof body.quotationNumber === 'string' ? body.quotationNumber.trim().slice(0, 128) : '';
+
+      if (!cleanBase64) {
+        return res.status(400).json({ success: false, error: 'Missing base64Data' });
+      }
+
+      const upstreamResp = await fetch(QUOTATION_DRIVE_WEBAPP_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'qt',
+          fileName,
+          mimeType,
+          base64Data: cleanBase64,
+          bookingCode,
+          quotationNumber,
+        }),
+        redirect: 'follow',
+      });
+
+      const text = await upstreamResp.text();
+      let parsed: any = null;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        const match = text.match(/\{[\s\S]*\}/);
+        if (match) {
+          try {
+            parsed = JSON.parse(match[0]);
+          } catch {
+            parsed = null;
+          }
+        }
+      }
+
+      if (!parsed || typeof parsed !== 'object') {
+        return res.status(502).json({
+          success: false,
+          error: 'Invalid response from Google Apps Script Web App',
+        });
+      }
+
+      const url = typeof parsed.url === 'string' ? parsed.url.trim() : '';
+      const fileId = typeof parsed.fileId === 'string' ? parsed.fileId.trim() : '';
+      const outFileName =
+        typeof parsed.fileName === 'string' && parsed.fileName.trim()
+          ? parsed.fileName.trim()
+          : fileName;
+
+      if (!parsed.success || (!url && !fileId)) {
+        return res.status(502).json({
+          success: false,
+          error: parsed.error || 'Google Drive upload failed',
+        });
+      }
+
+      return res.json({
+        success: true,
+        fileId: fileId || undefined,
+        fileName: outFileName,
+        url: url || `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/view`,
+      });
+    } catch (err: any) {
+      console.error('Error uploading quotation PDF to Google Apps Script:', err);
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to upload quotation PDF to Google Drive',
+      });
+    }
+  });
 
   // Health check endpoint
   app.get('/api/health', (req, res) => {
@@ -1599,8 +1722,28 @@ async function startServer() {
       const nowIso = new Date().toISOString();
       const issuedAt = record?.issuedAt || quotation?.issuedAt || quotation?.updatedAt || quotation?.createdAt || nowIso;
 
+      const resolvedFileId =
+        (typeof record?.fileId === 'string' && record.fileId.trim()) ||
+        (typeof quotation?.fileId === 'string' && quotation.fileId.trim()) ||
+        undefined;
+      const driveCandidate = [
+        record?.driveUrl,
+        quotation?.driveUrl,
+        isDriveUrlServer(record?.pdfUrl) ? record.pdfUrl : undefined,
+        isDriveUrlServer(quotation?.pdfUrl) ? quotation.pdfUrl : undefined,
+        isDriveUrlServer(record?.fileUrl) ? record.fileUrl : undefined,
+        isDriveUrlServer(quotation?.fileUrl) ? quotation.fileUrl : undefined,
+      ].find((u) => typeof u === 'string' && u.trim());
+      const resolvedDriveUrl = driveCandidate ? String(driveCandidate).trim() : undefined;
+      const resolvedFileUrl = resolvedDriveUrl || links.fileUrl;
+      const resolvedPdfUrl = resolvedDriveUrl || links.pdfUrl;
+      const resolvedFileName =
+        (typeof record?.fileName === 'string' && record.fileName.trim()) ||
+        (typeof quotation?.fileName === 'string' && quotation.fileName.trim()) ||
+        links.fileName;
+
       const normalizedQuotation = quotation
-        ? {
+        ? compactQuotationForList({
             ...quotation,
             quoteNumber: resolvedQuoteNumber || quotation.quoteNumber || '',
             bookingId: rawBookingId || quotation.bookingId || effectiveBookingId || undefined,
@@ -1608,32 +1751,37 @@ async function startServer() {
             confirmationNumber: rawConfirmNo || quotation.confirmationNumber || undefined,
             documentUrl: links.documentUrl,
             quotationUrl: links.quotationUrl,
-            fileUrl: links.fileUrl,
-            pdfUrl: links.pdfUrl,
-            fileName: links.fileName || quotation.fileName,
+            fileUrl: resolvedFileUrl,
+            pdfUrl: resolvedPdfUrl,
+            driveUrl: resolvedDriveUrl,
+            fileId: resolvedFileId,
+            fileName: resolvedFileName,
             viewUrl: links.viewUrl,
             printUrl: links.printUrl,
             issuedAt,
             totalAmount,
             updatedAt: nowIso,
-          }
+          }, 48 * 1024)
         : null;
 
       if (effectiveBookingId) {
         const rawQuotationData = record?.quotationData || normalizedQuotation || undefined;
         const quotationData = rawQuotationData
-          ? {
+          ? compactQuotationForList({
               ...rawQuotationData,
               bookingId: rawQuotationData.bookingId || rawBookingId || effectiveBookingId,
               bookingCode: rawQuotationData.bookingCode || rawBookingCode || undefined,
               confirmationNumber: rawQuotationData.confirmationNumber || rawConfirmNo || undefined,
               documentUrl: links.documentUrl,
               quotationUrl: links.quotationUrl,
-              fileUrl: links.fileUrl,
-              pdfUrl: links.pdfUrl,
+              fileUrl: resolvedFileUrl,
+              pdfUrl: resolvedPdfUrl,
+              driveUrl: resolvedDriveUrl,
+              fileId: resolvedFileId,
+              fileName: resolvedFileName,
               viewUrl: links.viewUrl,
               printUrl: links.printUrl,
-            }
+            }, 48 * 1024)
           : undefined;
         record = {
           bookingId: effectiveBookingId,
@@ -1660,9 +1808,11 @@ async function startServer() {
           preparedBy: record?.preparedBy || quotation?.signatures?.preparedBy?.name || '',
           documentUrl: links.documentUrl,
           quotationUrl: links.quotationUrl,
-          fileUrl: links.fileUrl,
-          pdfUrl: links.pdfUrl,
-          fileName: record?.fileName || links.fileName,
+          fileUrl: resolvedFileUrl,
+          pdfUrl: resolvedPdfUrl,
+          driveUrl: resolvedDriveUrl,
+          fileId: resolvedFileId,
+          fileName: resolvedFileName,
           viewUrl: links.viewUrl,
           printUrl: links.printUrl,
           apiUrl: links.apiUrl,
@@ -1746,9 +1896,11 @@ async function startServer() {
         quotationData: record?.quotationData || store.byQuotationId[quotationId] || null,
         documentUrl: record?.documentUrl || links.documentUrl,
         quotationUrl: record?.quotationUrl || links.quotationUrl,
-        fileUrl: record?.fileUrl || links.fileUrl,
-        pdfUrl: record?.pdfUrl || links.pdfUrl,
-        fileName: record?.fileName || links.fileName,
+        fileUrl: record?.fileUrl || resolvedFileUrl,
+        pdfUrl: record?.pdfUrl || resolvedPdfUrl,
+        driveUrl: record?.driveUrl || resolvedDriveUrl,
+        fileId: record?.fileId || resolvedFileId,
+        fileName: record?.fileName || resolvedFileName,
         issuedAt: record?.issuedAt || issuedAt,
         viewUrl: record?.viewUrl || links.viewUrl,
         printUrl: record?.printUrl || links.printUrl,

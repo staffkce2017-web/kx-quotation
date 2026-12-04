@@ -3,8 +3,9 @@ import { Quotation } from '../types';
 import { QuotationDocument } from './QuotationDocument';
 import { AnnexDocument } from './AnnexDocument';
 import { ScaledDocumentFrame } from './ScaledDocumentFrame';
-import { Printer, X, Download, Loader2 } from 'lucide-react';
+import { Printer, X, Download, Loader2, FileText } from 'lucide-react';
 import { generateAndDownloadPDF, PDFPageSelection } from '../utils/pdfExport';
+import { getQuotationDriveUrl } from '../utils/driveQuotationUpload';
 
 interface PrintViewProps {
   quotation: Quotation;
@@ -23,6 +24,7 @@ export const PrintView: React.FC<PrintViewProps> = ({
   const [pdfError, setPdfError] = useState('');
 
   const selectedPage: PDFPageSelection = page === 'quotation' || page === 'annex' ? page : 'both';
+  const drivePdfUrl = getQuotationDriveUrl(quotation);
 
   const handleDownloadPDF = async () => {
     setIsDownloading(true);
@@ -65,6 +67,10 @@ export const PrintView: React.FC<PrintViewProps> = ({
           if (isCancelled || hasTriggeredAutoActionRef.current) return;
           hasTriggeredAutoActionRef.current = true;
           if (autoDownloadPdf) {
+            if (drivePdfUrl) {
+              window.location.replace(drivePdfUrl);
+              return;
+            }
             handleDownloadPDF();
             return;
           }
@@ -87,7 +93,7 @@ export const PrintView: React.FC<PrintViewProps> = ({
     return () => {
       isCancelled = true;
     };
-  }, [autoDownloadPdf, quotation.id, quotation.updatedAt, selectedPage]);
+  }, [autoDownloadPdf, drivePdfUrl, quotation.id, quotation.updatedAt, selectedPage]);
 
   const handleManualPrint = () => {
     try {
@@ -121,6 +127,19 @@ export const PrintView: React.FC<PrintViewProps> = ({
             <Printer className="w-4 h-4" />
             <span>สั่งพิมพ์ (Print)</span>
           </button>
+
+          {drivePdfUrl && (
+            <a
+              href={drivePdfUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors no-underline"
+              title="เปิดดูไฟล์ PDF จาก Google Drive โดยตรง"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>เปิด PDF (Drive)</span>
+            </a>
+          )}
 
           <button
             type="button"

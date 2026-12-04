@@ -144,6 +144,8 @@ service cloud.firestore {
           'quotationUrl',
           'fileUrl',
           'pdfUrl',
+          'driveUrl',
+          'fileId',
           'fileName',
           'issuedAt',
           'totalAmount',
@@ -197,6 +199,8 @@ service cloud.firestore {
         isOptionalNullableString(data, 'quotationUrl', 2048) &&
         isOptionalNullableString(data, 'fileUrl', 2048) &&
         isOptionalNullableString(data, 'pdfUrl', 2048) &&
+        isOptionalNullableString(data, 'driveUrl', 2048) &&
+        isOptionalNullableString(data, 'fileId', 256) &&
         isOptionalNullableString(data, 'fileName', 256) &&
         isOptionalNullableString(data, 'issuedAt', 64) &&
         isOptionalNullableNumber(data, 'totalAmount') &&
@@ -237,6 +241,8 @@ service cloud.firestore {
           'quotationUrl',
           'fileUrl',
           'pdfUrl',
+          'driveUrl',
+          'fileId',
           'fileName',
           'viewUrl',
           'printUrl',
@@ -275,6 +281,8 @@ service cloud.firestore {
         isOptionalNullableString(data, 'quotationUrl', 2048) &&
         isOptionalNullableString(data, 'fileUrl', 2048) &&
         isOptionalNullableString(data, 'pdfUrl', 2048) &&
+        isOptionalNullableString(data, 'driveUrl', 2048) &&
+        isOptionalNullableString(data, 'fileId', 256) &&
         isOptionalNullableString(data, 'fileName', 256) &&
         isOptionalNullableString(data, 'viewUrl', 2048) &&
         isOptionalNullableString(data, 'printUrl', 2048) &&
@@ -387,6 +395,8 @@ service cloud.firestore {
           'quotationUrl',
           'fileUrl',
           'pdfUrl',
+          'driveUrl',
+          'fileId',
           'fileName',
           'issuedAt',
           'totalAmount',
@@ -436,6 +446,8 @@ service cloud.firestore {
           'quotationUrl',
           'fileUrl',
           'pdfUrl',
+          'driveUrl',
+          'fileId',
           'fileName',
           'viewUrl',
           'printUrl',

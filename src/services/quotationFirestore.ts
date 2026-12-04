@@ -46,6 +46,7 @@ import {
   computeItemsTotalAmount,
   sanitizeQuotationFoodItems,
 } from '../utils/foodDeduplication';
+import { getQuotationDriveUrl } from '../utils/driveQuotationUpload';
 
 export const QUOTATIONS_COLLECTION = 'quotations';
 export const BOOKING_QUOTATIONS_COLLECTION = 'bookingQuotations';
@@ -68,7 +69,8 @@ export function loadQuotationsLocalCache(): Quotation[] {
 
 export function saveQuotationsLocalCache(items: Quotation[]): void {
   try {
-    localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(items));
+    const compactItems = items.map((q) => createCompactQuotationSnapshot(q));
+    localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(compactItems));
   } catch (e) {
     console.warn('Failed writing local quotations cache:', e);
   }
@@ -158,6 +160,11 @@ export function buildBookingQuotationRecord(
   );
   const nowIso = new Date().toISOString();
   const issuedAt = quotation.issuedAt || quotation.updatedAt || quotation.createdAt || nowIso;
+  const resolvedDriveUrl = getQuotationDriveUrl(quotation);
+  const resolvedFileId = quotation.fileId?.trim() || undefined;
+  const resolvedFileUrl = resolvedDriveUrl || links.fileUrl;
+  const resolvedPdfUrl = resolvedDriveUrl || links.pdfUrl;
+  const resolvedFileName = quotation.fileName?.trim() || links.fileName;
   const compactSnapshot = createCompactQuotationSnapshot({
     ...quotation,
     items: cleanedItems,
@@ -166,9 +173,11 @@ export function buildBookingQuotationRecord(
     confirmationNumber: cleanConfirmNo,
     documentUrl: links.documentUrl,
     quotationUrl: links.quotationUrl,
-    fileUrl: links.fileUrl,
-    pdfUrl: links.pdfUrl,
-    fileName: quotation.fileName || links.fileName,
+    fileUrl: resolvedFileUrl,
+    pdfUrl: resolvedPdfUrl,
+    driveUrl: resolvedDriveUrl,
+    fileId: resolvedFileId,
+    fileName: resolvedFileName,
     viewUrl: links.viewUrl,
     printUrl: links.printUrl,
     issuedAt,
@@ -203,9 +212,11 @@ export function buildBookingQuotationRecord(
     preparedBy: quotation.signatures?.preparedBy?.name || '',
     documentUrl: links.documentUrl,
     quotationUrl: links.quotationUrl,
-    fileUrl: links.fileUrl,
-    pdfUrl: links.pdfUrl,
-    fileName: quotation.fileName || links.fileName,
+    fileUrl: resolvedFileUrl,
+    pdfUrl: resolvedPdfUrl,
+    driveUrl: resolvedDriveUrl,
+    fileId: resolvedFileId,
+    fileName: resolvedFileName,
     viewUrl: links.viewUrl,
     printUrl: links.printUrl,
     apiUrl: links.apiUrl,
@@ -553,10 +564,15 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
       statusLogs.map(async (log) => {
         if (!log.attachments || log.attachments.length === 0) return log;
         const compressedAttachments = await Promise.all(
-          log.attachments.map(async (att) => ({
-            ...att,
-            url: att.type === 'file' ? (await compressImageDataUrl(att.url, 200, 0.4)) || att.url : att.url,
-          }))
+          log.attachments.map(async (att) => {
+            if (att.type === 'file' && att.url?.startsWith('data:')) {
+              if (/^data:application\/pdf/i.test(att.url)) {
+                return { ...att, url: '' };
+              }
+              return { ...att, url: (await compressImageDataUrl(att.url, 200, 0.4)) || '' };
+            }
+            return att;
+          })
         );
         return { ...log, attachments: compressedAttachments };
       })
@@ -579,8 +595,13 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
   const totalAmount = computeItemsTotalAmount(cleanedItems);
   const nowIso = new Date().toISOString();
   const issuedAt = quotation.issuedAt || nowIso;
+  const resolvedDriveUrl = getQuotationDriveUrl(quotation);
+  const resolvedFileId = quotation.fileId?.trim() || undefined;
+  const resolvedFileUrl = resolvedDriveUrl || links.fileUrl;
+  const resolvedPdfUrl = resolvedDriveUrl || links.pdfUrl;
+  const resolvedFileName = quotation.fileName?.trim() || links.fileName;
 
-  const updatedQuotation: Quotation = {
+  const updatedQuotation: Quotation = createCompactQuotationSnapshot({
     ...quotation,
     items: cleanedItems,
     quoteNumber: normalizedQuoteNumber,
@@ -602,15 +623,17 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
     statusLogs,
     documentUrl: links.documentUrl,
     quotationUrl: links.quotationUrl,
-    fileUrl: links.fileUrl,
-    pdfUrl: links.pdfUrl,
-    fileName: links.fileName,
+    fileUrl: resolvedFileUrl,
+    pdfUrl: resolvedPdfUrl,
+    driveUrl: resolvedDriveUrl,
+    fileId: resolvedFileId,
+    fileName: resolvedFileName,
     viewUrl: links.viewUrl,
     printUrl: links.printUrl,
     issuedAt,
     totalAmount,
     updatedAt: nowIso,
-  };
+  });
 
   const fullSanitized = sanitizeForFirestore(updatedQuotation);
   const parsedPayload = JSON.parse(JSON.stringify(fullSanitized)) as Quotation;

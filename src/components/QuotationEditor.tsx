@@ -89,6 +89,8 @@ import {
   normalizeQuotationItemUnit,
 } from '../utils/foodDeduplication';
 import { sanitizeShortQuotationUrl } from '../utils/bookingParams';
+import { generateQuotationPdfBase64 } from '../utils/pdfExport';
+import { uploadQuotationPdfToDrive, getQuotationDriveUrl } from '../utils/driveQuotationUpload';
 import {
   Plus,
   Trash2,
@@ -156,6 +158,7 @@ import {
   CreditCard,
   BookmarkCheck,
   ExternalLink,
+  Loader2,
 } from 'lucide-react';
 
 const HEADER_BRANDING_STORAGE_KEY = 'kx_quotation_header_branding_v1';
@@ -384,6 +387,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
   const [formValidationError, setFormValidationError] = useState<string | null>(null);
   const [pendingDuplicateConfirm, setPendingDuplicateConfirm] = useState<boolean>(false);
   const [copiedLinkedUrl, setCopiedLinkedUrl] = useState<boolean>(false);
+  const [isSavingQuotation, setIsSavingQuotation] = useState<boolean>(false);
+  const [saveProgressText, setSaveProgressText] = useState<string>('');
+  const [pdfCaptureQuotation, setPdfCaptureQuotation] = useState<Quotation | null>(null);
 
   // Form State
   const [quoteNumber, setQuoteNumber] = useState(() => {
@@ -2846,10 +2852,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
         )
       : undefined;
 
-  const commitSaveQuotation = () => {
+  const commitSaveQuotation = async () => {
+    if (isSavingQuotation) return;
     const cleanQuoteNumber = quoteNumber.trim();
     const cleanedItems = deduplicateFoodItems(currentQuotation.items || []);
-    const quotationToSave: Quotation = {
+    let quotationToSave: Quotation = {
       ...currentQuotation,
       items: cleanedItems,
       totalAmount: computeItemsTotalAmount(cleanedItems),
@@ -2858,6 +2865,70 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     setQuoteNumber(cleanQuoteNumber);
     setFormValidationError(null);
     setPendingDuplicateConfirm(false);
+    setIsSavingQuotation(true);
+    setSaveProgressText('กำลังสร้างไฟล์เอกสาร PDF...');
+
+    try {
+      // Mount temporary off-screen capture container so PDF Base64 renders accurately regardless of viewMode
+      setPdfCaptureQuotation(quotationToSave);
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => resolve());
+        });
+      });
+
+      const pdfResult = await generateQuotationPdfBase64({
+        quotationElementId: 'editor-export-page-quotation',
+        annexElementId: 'editor-export-page-annex',
+        selection: 'both',
+        quoteNumber: cleanQuoteNumber,
+        customerName: quotationToSave.customer?.name || '',
+        issueDate: quotationToSave.issueDate,
+        onProgress: (msg) => setSaveProgressText(msg),
+      });
+
+      // Immediately unmount off-screen capture container after rasterizing
+      setPdfCaptureQuotation(null);
+
+      setSaveProgressText('กำลังอัปโหลดไฟล์ PDF ไปยัง Google Drive...');
+      const bookingCodeForDrive = (
+        quotationToSave.bookingCode ||
+        quotationToSave.confirmationNumber ||
+        quotationToSave.bookingId ||
+        ''
+      ).trim();
+
+      const uploadRes = await uploadQuotationPdfToDrive({
+        fileName: pdfResult.fileName,
+        mimeType: 'application/pdf',
+        base64Data: pdfResult.base64Data,
+        bookingCode: bookingCodeForDrive,
+        quotationNumber: cleanQuoteNumber,
+      });
+
+      if (uploadRes.success && uploadRes.url) {
+        quotationToSave = {
+          ...quotationToSave,
+          fileId: uploadRes.fileId || quotationToSave.fileId,
+          driveUrl: uploadRes.url,
+          fileUrl: uploadRes.url,
+          pdfUrl: uploadRes.url,
+          fileName: uploadRes.fileName || pdfResult.fileName,
+        };
+      } else {
+        console.warn('Google Drive upload notice (non-blocking):', uploadRes.error);
+        quotationToSave = {
+          ...quotationToSave,
+          fileName: quotationToSave.fileName || pdfResult.fileName,
+        };
+      }
+    } catch (pdfErr) {
+      console.warn('PDF generation / Drive upload notice (non-blocking):', pdfErr);
+    } finally {
+      setPdfCaptureQuotation(null);
+    }
+
+    setSaveProgressText('กำลังบันทึกข้อมูลใบเสนอราคา...');
     // Save to customer preference & item pricing memory
     try {
       saveCustomerQuotationMemory(quotationToSave);
@@ -2889,11 +2960,18 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     } catch (err) {
       console.warn('Customer DB upsert notice:', err);
     }
-    onSave(quotationToSave);
+
+    try {
+      onSave(quotationToSave);
+    } finally {
+      setIsSavingQuotation(false);
+      setSaveProgressText('');
+    }
   };
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSavingQuotation) return;
     if (!quoteNumber.trim()) {
       setFormValidationError('กรุณาระบุเลขที่ใบเสนอราคา (หรือกดปุ่ม "รันเลขอัตโนมัติ")');
       setCollapsedSections((prev) => ({ ...prev, metaInfo: false }));
@@ -2911,7 +2989,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
       );
       return;
     }
-    commitSaveQuotation();
+    void commitSaveQuotation();
   };
 
   return (
@@ -3009,10 +3087,20 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
           <button
             type="button"
             onClick={handleFormSubmit}
-            className="px-5 py-2 bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-colors"
+            disabled={isSavingQuotation}
+            className="px-5 py-2 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-60 text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <Save className="w-4 h-4" />
-            {isEditing ? 'บันทึกการแก้ไข' : 'บันทึกใบเสนอราคา'}
+            {isSavingQuotation ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>{saveProgressText || 'กำลังบันทึก...'}</span>
+              </>
+            ) : (
+              <>
+                <Save className="w-4 h-4" />
+                <span>{isEditing ? 'บันทึกการแก้ไข' : 'บันทึกใบเสนอราคา'}</span>
+              </>
+            )}
           </button>
         </div>
       </div>
@@ -3029,6 +3117,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
           confirmationNumber: linkSource?.confirmationNumber,
           quoteNumber: linkSource?.quoteNumber || (isEditing ? quoteNumber : undefined),
         });
+        const bookingDriveUrl = getQuotationDriveUrl(linkSource);
         return (
           <div className="bg-emerald-50 border border-emerald-200 text-emerald-950 px-4 py-3 rounded-xl text-xs flex flex-col gap-2.5 shadow-2xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -3140,6 +3229,18 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   <ExternalLink className="w-3 h-3" />
                   <span>เปิดดูใบเสนอราคา</span>
                 </a>
+                {bookingDriveUrl && (
+                  <a
+                    href={bookingDriveUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-2.5 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded-md text-[11px] font-bold flex items-center gap-1 no-underline whitespace-nowrap"
+                    title="เปิดไฟล์ PDF จาก Google Drive โดยตรง"
+                  >
+                    <FileText className="w-3 h-3" />
+                    <span>เปิด PDF (Google Drive)</span>
+                  </a>
+                )}
               </div>
             </div>
           </div>
@@ -11105,13 +11206,24 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
               >
                 ยกเลิก
               </button>
-              <button
-                type="submit"
-                className="px-6 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-2 transition-colors"
-              >
-                <Save className="w-4 h-4" />
-                {isEditing ? 'บันทึกการแก้ไข' : 'บันทึกใบเสนอราคา'}
-              </button>
+                <button
+                  type="button"
+                  onClick={handleFormSubmit}
+                  disabled={isSavingQuotation}
+                  className="px-6 py-2.5 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-60 text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-2 transition-colors cursor-pointer"
+                >
+                  {isSavingQuotation ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>{saveProgressText || 'กำลังบันทึกและอัปโหลด PDF...'}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Save className="w-4 h-4" />
+                      <span>{isEditing ? 'บันทึกการแก้ไข' : 'บันทึกใบเสนอราคา'}</span>
+                    </>
+                  )}
+                </button>
             </div>
           </form>
         )}
@@ -11311,6 +11423,54 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
           setPreparedByMode('image');
         }}
       />
+
+      {/* Ephemeral Off-Screen Capture Container (mounted only during Save PDF Base64 generation) */}
+      {pdfCaptureQuotation && (
+        <div
+          style={{
+            position: 'fixed',
+            left: '-10000px',
+            top: 0,
+            width: '820px',
+            backgroundColor: '#ffffff',
+            zIndex: -999,
+            pointerEvents: 'none',
+          }}
+          aria-hidden="true"
+          className="no-print"
+        >
+          <div id="editor-export-page-quotation" className="bg-white">
+            <QuotationDocument
+              id=""
+              quotation={pdfCaptureQuotation}
+              logoUrl={pdfCaptureQuotation.logoUrl}
+              headerTitle={pdfCaptureQuotation.headerTitle}
+              headerSubtitle={pdfCaptureQuotation.headerSubtitle}
+              layoutSettings={pdfCaptureQuotation.layoutSettings}
+            />
+          </div>
+          <div id="editor-export-page-annex" className="bg-white">
+            <AnnexDocument
+              id=""
+              customerName={
+                pdfCaptureQuotation.customer.contactPerson || pdfCaptureQuotation.customer.name
+              }
+              config={{
+                ...pdfCaptureQuotation.annexConfig,
+                fontFamily:
+                  pdfCaptureQuotation.annexConfig?.fontFamily ||
+                  pdfCaptureQuotation.layoutSettings?.headerFontFamily ||
+                  'Trirong',
+                fontSize: pdfCaptureQuotation.annexConfig?.fontSize || 11,
+                logoUrl:
+                  pdfCaptureQuotation.annexConfig?.logoUrl || pdfCaptureQuotation.logoUrl,
+                companyName: pdfCaptureQuotation.annexConfig?.companyName || '',
+              }}
+              language={pdfCaptureQuotation.language}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

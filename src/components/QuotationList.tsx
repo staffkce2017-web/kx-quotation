@@ -16,6 +16,7 @@ import {
   savePreparedByPresets,
   buildPreparedByFilterOptions,
 } from '../utils/signerPresets';
+import { getQuotationDriveUrl } from '../utils/driveQuotationUpload';
 import {
   FileText,
   Search,
@@ -356,6 +357,7 @@ export const QuotationList: React.FC<QuotationListProps> = ({
           filteredQuotations.map((quotation) => {
             const total = quotation.items.reduce((sum, item) => sum + item.amount, 0);
             const prepName = getQuotationPreparedBy(quotation);
+            const drivePdfUrl = getQuotationDriveUrl(quotation);
 
             return (
               <div
@@ -460,6 +462,19 @@ export const QuotationList: React.FC<QuotationListProps> = ({
                     >
                       อัปเดตสถานะ
                     </button>
+
+                    {drivePdfUrl && (
+                      <a
+                        href={drivePdfUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors no-underline"
+                        title="เปิดไฟล์ PDF จาก Google Drive โดยตรง"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>PDF (Drive)</span>
+                      </a>
+                    )}
 
                     {/* View Button */}
                     <button

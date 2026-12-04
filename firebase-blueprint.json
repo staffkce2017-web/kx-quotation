@@ -41,6 +41,8 @@
         "confirmationNumber": { "type": "string", "maxLength": 128, "description": "Booking confirmation number." },
         "documentUrl": { "type": "string", "maxLength": 2048, "description": "Direct URL to view the quotation document." },
         "printUrl": { "type": "string", "maxLength": 2048, "description": "Direct URL to print or download PDF." },
+        "driveUrl": { "type": "string", "maxLength": 2048, "description": "Google Drive URL for the uploaded quotation PDF." },
+        "fileId": { "type": "string", "maxLength": 256, "description": "Google Drive file ID for the uploaded quotation PDF." },
         "totalAmount": { "type": "number", "description": "Total net quotation amount in THB." },
         "createdAt": { "type": "string", "maxLength": 64, "description": "ISO timestamp of creation." },
         "updatedAt": { "type": "string", "maxLength": 64, "description": "ISO timestamp of last update." }
@@ -64,6 +66,8 @@
         "quotationUrl": { "type": "string", "maxLength": 2048, "description": "Direct URL to view the quotation." },
         "fileUrl": { "type": "string", "maxLength": 2048, "description": "Direct file URL for opening the quotation." },
         "pdfUrl": { "type": "string", "maxLength": 2048, "description": "Direct URL to download or render the PDF file." },
+        "driveUrl": { "type": "string", "maxLength": 2048, "description": "Google Drive URL for the uploaded quotation PDF." },
+        "fileId": { "type": "string", "maxLength": 256, "description": "Google Drive file ID for the uploaded quotation PDF." },
         "fileName": { "type": "string", "maxLength": 256, "description": "Suggested PDF file name." },
         "issuedAt": { "type": "string", "maxLength": 64, "description": "ISO timestamp when the quotation was issued." },
         "documentUrl": { "type": "string", "maxLength": 2048, "description": "Direct link to open the quotation document." },

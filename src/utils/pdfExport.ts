@@ -103,11 +103,21 @@ export function buildQuotationPdfFileName(
   return fileName;
 }
 
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  const chunkSize = 0x8000;
+  const parts: string[] = [];
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const chunk = bytes.subarray(i, i + chunkSize);
+    parts.push(String.fromCharCode.apply(null, Array.from(chunk)));
+  }
+  return btoa(parts.join(''));
+}
+
 /**
- * Exports quotation and/or annex pages directly to a real downloadable PDF file.
- * Generates high-definition lossless PNG pages with crisp Thai typography.
+ * Generates an A4 jsPDF document instance for the quotation and/or annex pages.
  */
-export async function generateAndDownloadPDF({
+async function generatePDFDocument({
   quotationElementId = 'export-page-quotation',
   annexElementId = 'export-page-annex',
   selection,
@@ -115,7 +125,7 @@ export async function generateAndDownloadPDF({
   customerName: _customerName,
   issueDate,
   onProgress,
-}: ExportPDFParams): Promise<void> {
+}: ExportPDFParams) {
   // 1. Wait for web fonts to be completely ready
   if (typeof document !== 'undefined' && 'fonts' in document) {
     try {
@@ -310,7 +320,51 @@ export async function generateAndDownloadPDF({
     addCapturedPageToPdf(captured);
   }
 
-  onProgress?.('กำลังดาวน์โหลดไฟล์ PDF เข้าสู่เครื่อง...');
+  return { pdf, fileName };
+}
+
+function extractPdfBase64(pdf: { output: (type: any) => any }): string {
+  try {
+    const buffer = pdf.output('arraybuffer') as ArrayBuffer;
+    if (buffer && buffer.byteLength > 0) {
+      return arrayBufferToBase64(buffer);
+    }
+  } catch {
+    // fallback to datauristring
+  }
+  const dataUri = String(pdf.output('datauristring') || '');
+  const commaIdx = dataUri.indexOf(',');
+  return commaIdx >= 0 ? dataUri.slice(commaIdx + 1) : dataUri;
+}
+
+/**
+ * Generates an in-memory PDF and returns raw Base64 data (without data URI prefix)
+ * for direct upload without persisting large binary data locally.
+ */
+export async function generateQuotationPdfBase64(
+  params: ExportPDFParams
+): Promise<{ fileName: string; mimeType: 'application/pdf'; base64Data: string }> {
+  const { pdf, fileName } = await generatePDFDocument(params);
+  params.onProgress?.('กำลังแปลงไฟล์เอกสาร PDF เป็น Base64...');
+  const base64Data = extractPdfBase64(pdf);
+  return {
+    fileName,
+    mimeType: 'application/pdf',
+    base64Data,
+  };
+}
+
+/**
+ * Exports quotation and/or annex pages directly to a real downloadable PDF file,
+ * and returns the generated fileName and transient Base64 string for optional upload.
+ */
+export async function generateAndDownloadPDF(
+  params: ExportPDFParams
+): Promise<{ fileName: string; base64Data: string }> {
+  const { pdf, fileName } = await generatePDFDocument(params);
+  const base64Data = extractPdfBase64(pdf);
+
+  params.onProgress?.('กำลังดาวน์โหลดไฟล์ PDF เข้าสู่เครื่อง...');
   try {
     pdf.save(fileName);
   } catch {
@@ -325,4 +379,6 @@ export async function generateAndDownloadPDF({
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
   }
+
+  return { fileName, base64Data };
 }

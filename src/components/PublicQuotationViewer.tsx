@@ -22,9 +22,11 @@ import {
   hasSyncableBookingContent,
   buildFallbackQuotationFromPrefill,
   loadPendingBookingPrefillFromLocalStorage,
+  createCompactQuotationSnapshot,
 } from '../utils/bookingParams';
 import { sanitizeQuotationFoodItems, computeItemsTotalAmount } from '../utils/foodDeduplication';
 import { generateAndDownloadPDF, PDFPageSelection } from '../utils/pdfExport';
+import { getQuotationDriveUrl } from '../utils/driveQuotationUpload';
 import {
   Printer,
   Download,
@@ -369,6 +371,7 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
         quoteNumber: resolvedQuotation.quoteNumber || quotationNumber,
       })
     : '';
+  const drivePdfUrl = resolvedQuotation ? getQuotationDriveUrl(resolvedQuotation) : undefined;
 
   // Clean bloated query parameters from browser URL once persistent quotation data is loaded
   useEffect(() => {
@@ -452,12 +455,16 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
     }
   };
 
-  // Auto-download PDF when opened directly via pdfUrl (?format=pdf)
+  // Auto-download / open PDF when opened directly via pdfUrl (?format=pdf)
   useEffect(() => {
     if (!shouldAutoDownloadPdf || isLoading || !resolvedQuotation || hasTriggeredAutoPdfRef.current) {
       return;
     }
     hasTriggeredAutoPdfRef.current = true;
+    if (drivePdfUrl) {
+      window.location.replace(drivePdfUrl);
+      return;
+    }
     let cancelled = false;
 
     const runAutoPdf = async () => {
@@ -480,7 +487,7 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [shouldAutoDownloadPdf, isLoading, resolvedQuotation]);
+  }, [shouldAutoDownloadPdf, isLoading, resolvedQuotation, drivePdfUrl]);
 
   const isInIframe = () => {
     try {
@@ -510,8 +517,9 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
   const handlePrintClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (!resolvedQuotation) return;
     try {
-      localStorage.setItem('print_quotation_data', JSON.stringify(resolvedQuotation));
-      sessionStorage.setItem('print_quotation_data', JSON.stringify(resolvedQuotation));
+      const compactSnapshot = JSON.stringify(createCompactQuotationSnapshot(resolvedQuotation));
+      localStorage.setItem('print_quotation_data', compactSnapshot);
+      sessionStorage.setItem('print_quotation_data', compactSnapshot);
     } catch {
       // ignore storage errors
     }
@@ -726,6 +734,19 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
             <span>พิมพ์</span>
           </a>
 
+          {drivePdfUrl && (
+            <a
+              href={drivePdfUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors no-underline"
+              title="เปิดดูไฟล์ PDF บน Google Drive โดยตรง"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>เปิด PDF (Drive)</span>
+            </a>
+          )}
+
           <button
             type="button"
             onClick={handleDownloadPDF}
@@ -794,6 +815,17 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span>เปิดดูใบเสนอราคา</span>
               </a>
+              {drivePdfUrl && (
+                <a
+                  href={drivePdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors no-underline whitespace-nowrap"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>เปิด PDF (Google Drive)</span>
+                </a>
+              )}
             </div>
           </div>
         )}
