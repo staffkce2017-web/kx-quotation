@@ -80,7 +80,23 @@ import {
   invertSignatureImage,
   convertToBlueInk,
   convertToBlackInk,
+  compactSignatureDataUrl,
 } from '../utils/signatureProcessor';
+import {
+  HEADER_BRANDING_STORAGE_KEY,
+  SIGNATURES_STORAGE_KEY,
+  SIGNATURE_DEFAULTS_UPDATED_EVENT,
+  SavedSignatureDefaults,
+  loadSavedSignatureDefaults,
+  saveSignatureDefaults,
+  flushSignatureDefaultsToFirestore,
+  loadSignatureDefaultsFromFirestoreOnce,
+  scheduleSignatureDefaultsCloudSync,
+  getStaffSavedSignature,
+  saveStaffSignature,
+  getRoleStaffSavedSignature,
+  saveRoleStaffSignature,
+} from '../utils/signatureDefaults';
 import { ManagePreparedByModal } from './ManagePreparedByModal';
 import {
   deduplicateFoodItems,
@@ -166,33 +182,7 @@ import {
   Loader2,
 } from 'lucide-react';
 
-const HEADER_BRANDING_STORAGE_KEY = 'kx_quotation_header_branding_v1';
-const SIGNATURES_STORAGE_KEY = 'kx_quotation_default_signatures_v1';
 const BANK_INFO_STORAGE_KEY = 'kx_bank_payment_info_pref_v1';
-const STAFF_SIGNATURES_STORAGE_KEY = 'kx_staff_signatures_cache_v1';
-
-export const getStaffSavedSignature = (staffName: string): string | null => {
-  try {
-    const raw = localStorage.getItem(STAFF_SIGNATURES_STORAGE_KEY);
-    if (raw) {
-      const map = JSON.parse(raw);
-      const cleanKey = staffName.replace(/\s*\(.*\)$/, '').trim();
-      return map[staffName] || map[cleanKey] || null;
-    }
-  } catch (e) {}
-  return null;
-};
-
-export const saveStaffSignature = (staffName: string, signatureUrl: string) => {
-  try {
-    const raw = localStorage.getItem(STAFF_SIGNATURES_STORAGE_KEY);
-    const map = raw ? JSON.parse(raw) : {};
-    const cleanKey = staffName.replace(/\s*\(.*\)$/, '').trim();
-    map[staffName] = signatureUrl;
-    map[cleanKey] = signatureUrl;
-    localStorage.setItem(STAFF_SIGNATURES_STORAGE_KEY, JSON.stringify(map));
-  } catch (e) {}
-};
 
 function getSavedBankInfo(): Partial<BankInfo> | null {
   try {
@@ -203,6 +193,8 @@ function getSavedBankInfo(): Partial<BankInfo> | null {
 }
 
 export {
+  getStaffSavedSignature,
+  saveStaffSignature,
   createTextSvgSignature,
   DEFAULT_PRESET_PREPARED_BY,
   PREPARED_BY_PRESETS_STORAGE_KEY,
@@ -274,16 +266,7 @@ const getSavedHeaderBranding = () => {
 };
 
 const getSavedSignatures = () => {
-  try {
-    const saved = localStorage.getItem(SIGNATURES_STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      return parsed;
-    }
-  } catch (e) {
-    console.warn('Failed to load signatures from localStorage:', e);
-  }
-  return null;
+  return loadSavedSignatureDefaults();
 };
 
 interface QuotationEditorProps {
@@ -823,9 +806,12 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
   const [layoutSettings, setLayoutSettings] = useState<QuotationLayoutSettings>(() => {
     const saved = getSavedHeaderBranding();
     const savedLayout = saved?.layoutSettings || {};
+    const savedSig = loadSavedSignatureDefaults();
     return {
       ...DEFAULT_LAYOUT_SETTINGS,
       ...savedLayout,
+      ...(savedSig?.signatureHeight !== undefined ? { signatureHeight: savedSig.signatureHeight } : {}),
+      ...(savedSig?.signatureGridCols !== undefined ? { signatureGridCols: savedSig.signatureGridCols } : {}),
       ...(initialQuotation?.layoutSettings || {}),
     };
   });
@@ -957,6 +943,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
             headerMarginBottom: layoutSettings.headerMarginBottom,
             showLogo: layoutSettings.showLogo,
             showHeaderCompanyInfo: layoutSettings.showHeaderCompanyInfo,
+            signatureHeight: layoutSettings.signatureHeight,
+            signatureGridCols: layoutSettings.signatureGridCols,
           },
         })
       );
@@ -1692,31 +1680,57 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
   const approvedBySigInputRef = useRef<HTMLInputElement>(null);
   const authorizedSigInputRef = useRef<HTMLInputElement>(null);
 
-  // Customer / Received By Signature State (Image 2)
-  const [receivedByEnabled, setReceivedByEnabled] = useState<boolean>(
-    initialQuotation?.signatures?.receivedBy?.enabled !== false
-  );
-  const [receivedByTitle, setReceivedByTitle] = useState<string>(
-    initialQuotation?.signatures?.receivedBy?.title || 'ผู้รับบริการ/Received By'
-  );
+  // Track whether user explicitly touched any signature / signer control in this editor session
+  const hasUserEditedSignaturesRef = useRef<boolean>(false);
+
+  // Customer / Received By Signature State
+  const [receivedByEnabled, setReceivedByEnabled] = useState<boolean>(() => {
+    if (initialQuotation?.signatures?.receivedBy?.enabled !== undefined) {
+      return initialQuotation.signatures.receivedBy.enabled !== false;
+    }
+    return getSavedSignatures()?.receivedBy?.enabled ?? true;
+  });
+  const [receivedByTitle, setReceivedByTitle] = useState<string>(() => {
+    if (initialQuotation?.signatures?.receivedBy?.title) {
+      return initialQuotation.signatures.receivedBy.title;
+    }
+    return getSavedSignatures()?.receivedBy?.title || 'ผู้รับบริการ/Received By';
+  });
   const [receivedByName, setReceivedByName] = useState<string>(() => {
     if (initialQuotation?.signatures?.receivedBy?.name !== undefined) {
       return initialQuotation.signatures.receivedBy.name;
     }
+    const savedName = getSavedSignatures()?.receivedBy?.name;
+    if (!isEditing && savedName !== undefined) {
+      return savedName;
+    }
     return initialQuotation?.customer?.contactPerson || initialQuotation?.customer?.name || '';
   });
-  const [receivedBySignatureUrl, setReceivedBySignatureUrl] = useState<string>(
-    initialQuotation?.signatures?.receivedBy?.signatureUrl || ''
-  );
+  const [receivedBySignatureUrl, setReceivedBySignatureUrl] = useState<string>(() => {
+    if (initialQuotation?.signatures?.receivedBy?.signatureUrl !== undefined) {
+      return initialQuotation.signatures.receivedBy.signatureUrl;
+    }
+    return getSavedSignatures()?.receivedBy?.signatureUrl ?? '';
+  });
   const [receivedByMode, setReceivedByMode] = useState<'handwrite' | 'image' | 'text'>(() => {
     if (initialQuotation?.signatures?.receivedBy?.mode) {
       return initialQuotation.signatures.receivedBy.mode;
     }
-    return initialQuotation?.signatures?.receivedBy?.signatureUrl ? 'image' : 'handwrite';
+    const saved = getSavedSignatures();
+    if (saved?.receivedBy?.mode && initialQuotation?.signatures?.receivedBy?.signatureUrl === undefined) {
+      return saved.receivedBy.mode;
+    }
+    const sigUrl =
+      initialQuotation?.signatures?.receivedBy?.signatureUrl ??
+      saved?.receivedBy?.signatureUrl;
+    return sigUrl ? 'image' : 'handwrite';
   });
-  const [receivedByDate, setReceivedByDate] = useState<string>(
-    initialQuotation?.signatures?.receivedBy?.date || ''
-  );
+  const [receivedByDate, setReceivedByDate] = useState<string>(() => {
+    if (initialQuotation?.signatures?.receivedBy?.date !== undefined) {
+      return initialQuotation.signatures.receivedBy.date;
+    }
+    return getSavedSignatures()?.receivedBy?.date ?? '';
+  });
 
   // Dynamic Prepared By Presets State & Modal
   const [preparedByPresets, setPreparedByPresets] = useState<SignerPreset[]>(loadPreparedByPresets);
@@ -1749,10 +1763,12 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
   const handleSavePresetsList = (newPresets: SignerPreset[]): boolean => {
     setPreparedByPresets(newPresets);
-    return savePreparedByPresets(newPresets);
+    const saved = savePreparedByPresets(newPresets);
+    scheduleSignatureDefaultsCloudSync();
+    return saved;
   };
 
-  // Keep active preparedBy synced with active presets when not explicitly custom-typed
+  // Keep active preparedBy synced with saved defaults or active presets
   const resolveInitialPreparedByPreset = (): SignerPreset | undefined => {
     const saved = getSavedSignatures();
     const candidates = [saved?.preparedBy?.name, userProfile?.displayName].filter(
@@ -1769,29 +1785,32 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     return preparedByPresets[0];
   };
 
-  const [preparedByEnabled, setPreparedByEnabled] = useState<boolean>(
-    initialQuotation?.signatures?.preparedBy?.enabled !== false
-  );
-  const [preparedByTitle, setPreparedByTitle] = useState<string>(
-    initialQuotation?.signatures?.preparedBy?.title || 'ผู้จัดทำ/Prepared By'
-  );
-  const [preparedByDate, setPreparedByDate] = useState<string>(
-    initialQuotation?.signatures?.preparedBy?.date || ''
-  );
-  const [preparedByMode, setPreparedByMode] = useState<'handwrite' | 'image' | 'text'>(() => {
-    if (initialQuotation?.signatures?.preparedBy?.mode) {
-      return initialQuotation.signatures.preparedBy.mode;
+  const [preparedByEnabled, setPreparedByEnabled] = useState<boolean>(() => {
+    if (initialQuotation?.signatures?.preparedBy?.enabled !== undefined) {
+      return initialQuotation.signatures.preparedBy.enabled !== false;
     }
-    const defaultPreset = resolveInitialPreparedByPreset();
-    const sigUrl =
-      initialQuotation?.signatures?.preparedBy?.signatureUrl ||
-      defaultPreset?.signatureUrl;
-    return sigUrl ? 'image' : 'text';
+    return getSavedSignatures()?.preparedBy?.enabled ?? true;
+  });
+  const [preparedByTitle, setPreparedByTitle] = useState<string>(() => {
+    if (initialQuotation?.signatures?.preparedBy?.title) {
+      return initialQuotation.signatures.preparedBy.title;
+    }
+    return getSavedSignatures()?.preparedBy?.title || 'ผู้จัดทำ/Prepared By';
+  });
+  const [preparedByDate, setPreparedByDate] = useState<string>(() => {
+    if (initialQuotation?.signatures?.preparedBy?.date !== undefined) {
+      return initialQuotation.signatures.preparedBy.date;
+    }
+    return getSavedSignatures()?.preparedBy?.date ?? '';
   });
 
   const [preparedBy, setPreparedBy] = useState(() => {
     if (initialQuotation?.signatures?.preparedBy?.name !== undefined) {
       return initialQuotation.signatures.preparedBy.name;
+    }
+    const saved = getSavedSignatures();
+    if (saved?.preparedBy?.name !== undefined) {
+      return saved.preparedBy.name;
     }
     const defaultPreset = resolveInitialPreparedByPreset();
     return defaultPreset?.name || 'พจนา (ฝ่ายขาย)';
@@ -1801,37 +1820,52 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     if (initialQuotation?.signatures?.preparedBy?.signatureUrl !== undefined) {
       return initialQuotation.signatures.preparedBy.signatureUrl;
     }
-    const defaultPreset = resolveInitialPreparedByPreset();
-    if (defaultPreset?.signatureUrl) {
-      return defaultPreset.signatureUrl;
-    }
     const saved = getSavedSignatures();
     if (saved?.preparedBy?.signatureUrl !== undefined) {
       return saved.preparedBy.signatureUrl;
     }
+    const defaultPreset = resolveInitialPreparedByPreset();
     const targetName = defaultPreset?.name || userProfile?.displayName || 'พจนา (ฝ่ายขาย)';
-    return getStaffSavedSignature(targetName) || '';
+    const staffSig = getStaffSavedSignature(targetName);
+    if (staffSig !== null) {
+      return staffSig;
+    }
+    return defaultPreset?.signatureUrl || '';
   });
 
-  const [approvedByEnabled, setApprovedByEnabled] = useState<boolean>(
-    initialQuotation?.signatures?.approvedBy?.enabled !== false
-  );
-  const [approvedByTitle, setApprovedByTitle] = useState<string>(
-    initialQuotation?.signatures?.approvedBy?.title || 'ผู้ตรวจสอบ/Approved By'
-  );
-  const [approvedByDate, setApprovedByDate] = useState<string>(
-    initialQuotation?.signatures?.approvedBy?.date || ''
-  );
-  const [approvedByMode, setApprovedByMode] = useState<'handwrite' | 'image' | 'text'>(() => {
-    if (initialQuotation?.signatures?.approvedBy?.mode) {
-      return initialQuotation.signatures.approvedBy.mode;
+  const [preparedByMode, setPreparedByMode] = useState<'handwrite' | 'image' | 'text'>(() => {
+    if (initialQuotation?.signatures?.preparedBy?.mode) {
+      return initialQuotation.signatures.preparedBy.mode;
     }
     const saved = getSavedSignatures();
+    if (saved?.preparedBy?.mode && initialQuotation?.signatures?.preparedBy?.signatureUrl === undefined) {
+      return saved.preparedBy.mode;
+    }
+    const defaultPreset = resolveInitialPreparedByPreset();
     const sigUrl =
-      initialQuotation?.signatures?.approvedBy?.signatureUrl ||
-      saved?.approvedBy?.signatureUrl ||
-      PRESET_APPROVED_BY[0]?.signatureUrl;
+      initialQuotation?.signatures?.preparedBy?.signatureUrl ??
+      saved?.preparedBy?.signatureUrl ??
+      defaultPreset?.signatureUrl;
     return sigUrl ? 'image' : 'text';
+  });
+
+  const [approvedByEnabled, setApprovedByEnabled] = useState<boolean>(() => {
+    if (initialQuotation?.signatures?.approvedBy?.enabled !== undefined) {
+      return initialQuotation.signatures.approvedBy.enabled !== false;
+    }
+    return getSavedSignatures()?.approvedBy?.enabled ?? true;
+  });
+  const [approvedByTitle, setApprovedByTitle] = useState<string>(() => {
+    if (initialQuotation?.signatures?.approvedBy?.title) {
+      return initialQuotation.signatures.approvedBy.title;
+    }
+    return getSavedSignatures()?.approvedBy?.title || 'ผู้ตรวจสอบ/Approved By';
+  });
+  const [approvedByDate, setApprovedByDate] = useState<string>(() => {
+    if (initialQuotation?.signatures?.approvedBy?.date !== undefined) {
+      return initialQuotation.signatures.approvedBy.date;
+    }
+    return getSavedSignatures()?.approvedBy?.date ?? '';
   });
 
   const [approvedBy, setApprovedBy] = useState(() => {
@@ -1849,28 +1883,40 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     if (saved?.approvedBy?.signatureUrl !== undefined) {
       return saved.approvedBy.signatureUrl;
     }
-    return PRESET_APPROVED_BY.find(p => p.name === 'ศิริวรรณ')?.signatureUrl || '';
+    return PRESET_APPROVED_BY.find((p) => p.name === 'ศิริวรรณ')?.signatureUrl || '';
   });
-
-  const [authorizedEnabled, setAuthorizedEnabled] = useState<boolean>(
-    initialQuotation?.signatures?.authorizedSignature?.enabled !== false
-  );
-  const [authorizedTitle, setAuthorizedTitle] = useState<string>(
-    initialQuotation?.signatures?.authorizedSignature?.title || 'ผู้มีอำนาจลงนาม/Authorized Signature'
-  );
-  const [authorizedDate, setAuthorizedDate] = useState<string>(
-    initialQuotation?.signatures?.authorizedSignature?.date || ''
-  );
-  const [authorizedMode, setAuthorizedMode] = useState<'handwrite' | 'image' | 'text'>(() => {
-    if (initialQuotation?.signatures?.authorizedSignature?.mode) {
-      return initialQuotation.signatures.authorizedSignature.mode;
+  const [approvedByMode, setApprovedByMode] = useState<'handwrite' | 'image' | 'text'>(() => {
+    if (initialQuotation?.signatures?.approvedBy?.mode) {
+      return initialQuotation.signatures.approvedBy.mode;
     }
     const saved = getSavedSignatures();
+    if (saved?.approvedBy?.mode && initialQuotation?.signatures?.approvedBy?.signatureUrl === undefined) {
+      return saved.approvedBy.mode;
+    }
     const sigUrl =
-      initialQuotation?.signatures?.authorizedSignature?.signatureUrl ||
-      saved?.authorizedSignature?.signatureUrl ||
-      PRESET_AUTHORIZED[0]?.signatureUrl;
+      initialQuotation?.signatures?.approvedBy?.signatureUrl ??
+      saved?.approvedBy?.signatureUrl ??
+      PRESET_APPROVED_BY[0]?.signatureUrl;
     return sigUrl ? 'image' : 'text';
+  });
+
+  const [authorizedEnabled, setAuthorizedEnabled] = useState<boolean>(() => {
+    if (initialQuotation?.signatures?.authorizedSignature?.enabled !== undefined) {
+      return initialQuotation.signatures.authorizedSignature.enabled !== false;
+    }
+    return getSavedSignatures()?.authorizedSignature?.enabled ?? true;
+  });
+  const [authorizedTitle, setAuthorizedTitle] = useState<string>(() => {
+    if (initialQuotation?.signatures?.authorizedSignature?.title) {
+      return initialQuotation.signatures.authorizedSignature.title;
+    }
+    return getSavedSignatures()?.authorizedSignature?.title || 'ผู้มีอำนาจลงนาม/Authorized Signature';
+  });
+  const [authorizedDate, setAuthorizedDate] = useState<string>(() => {
+    if (initialQuotation?.signatures?.authorizedSignature?.date !== undefined) {
+      return initialQuotation.signatures.authorizedSignature.date;
+    }
+    return getSavedSignatures()?.authorizedSignature?.date ?? '';
   });
 
   const [authorizedName, setAuthorizedName] = useState(() => {
@@ -1888,49 +1934,35 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     if (saved?.authorizedSignature?.signatureUrl !== undefined) {
       return saved.authorizedSignature.signatureUrl;
     }
-    return PRESET_AUTHORIZED.find(p => p.name === 'ดร.ภัทร บุณยรัตพันธุ์')?.signatureUrl || '';
+    return PRESET_AUTHORIZED.find((p) => p.name === 'ดร.ภัทร บุณยรัตพันธุ์')?.signatureUrl || '';
+  });
+  const [authorizedMode, setAuthorizedMode] = useState<'handwrite' | 'image' | 'text'>(() => {
+    if (initialQuotation?.signatures?.authorizedSignature?.mode) {
+      return initialQuotation.signatures.authorizedSignature.mode;
+    }
+    const saved = getSavedSignatures();
+    if (saved?.authorizedSignature?.mode && initialQuotation?.signatures?.authorizedSignature?.signatureUrl === undefined) {
+      return saved.authorizedSignature.mode;
+    }
+    const sigUrl =
+      initialQuotation?.signatures?.authorizedSignature?.signatureUrl ??
+      saved?.authorizedSignature?.signatureUrl ??
+      PRESET_AUTHORIZED[0]?.signatureUrl;
+    return sigUrl ? 'image' : 'text';
   });
 
-  // Ensure preparedBy, approvedBy and authorizedSignature are processed through processSignatureDataUrl on mount/load
-  useEffect(() => {
-    if (preparedBySignatureUrl && !preparedBySignatureUrl.startsWith('data:image/svg+xml')) {
-      processSignatureDataUrl(preparedBySignatureUrl, { convertToBlue: true })
-        .then((processed) => {
-          if (processed && processed !== preparedBySignatureUrl) {
-            setPreparedBySignatureUrl(processed);
-          }
-        })
-        .catch(() => {});
-    }
-    if (approvedBySignatureUrl && !approvedBySignatureUrl.startsWith('data:image/svg+xml')) {
-      processSignatureDataUrl(approvedBySignatureUrl, { convertToBlue: true })
-        .then((processed) => {
-          if (processed && processed !== approvedBySignatureUrl) {
-            setApprovedBySignatureUrl(processed);
-          }
-        })
-        .catch(() => {});
-    }
-    if (authorizedSignatureUrl && !authorizedSignatureUrl.startsWith('data:image/svg+xml')) {
-      processSignatureDataUrl(authorizedSignatureUrl, { convertToBlue: true })
-        .then((processed) => {
-          if (processed && processed !== authorizedSignatureUrl) {
-            setAuthorizedSignatureUrl(processed);
-          }
-        })
-        .catch(() => {});
-    }
-  }, []);
-
   // Additional Signatures State (เพิ่มช่องสำหรับเขียนลายเซ็นเพิ่มเติม)
-  const [additionalSignatures, setAdditionalSignatures] = useState<AdditionalSignatureItem[]>(
-    initialQuotation?.signatures?.additionalSignatures || []
-  );
+  const [additionalSignatures, setAdditionalSignatures] = useState<AdditionalSignatureItem[]>(() => {
+    if (initialQuotation?.signatures?.additionalSignatures !== undefined) {
+      return initialQuotation.signatures.additionalSignatures;
+    }
+    return getSavedSignatures()?.additionalSignatures || [];
+  });
 
   const receivedBySigInputRef = useRef<HTMLInputElement>(null);
   const [logoUrlInput, setLogoUrlInput] = useState<string>('');
 
-  // Preset Selection Handlers
+  // Preset Selection Handlers (preserve user-edited/custom/black ink signatures rather than forcing blue SVG back)
   const handleSelectPreparedByPreset = async (selectedName: string) => {
     if (selectedName === 'custom') {
       return;
@@ -1941,16 +1973,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     if (preset) {
       setPreparedBy(preset.name);
       setPreparedByMode('image');
-      const staffSaved = getStaffSavedSignature(preset.name);
-      const targetSig = preset.signatureUrl || staffSaved || '';
-      try {
-        const processed = targetSig
-          ? await processSignatureDataUrl(targetSig, { convertToBlue: true })
-          : '';
-        setPreparedBySignatureUrl(processed);
-      } catch (e) {
-        setPreparedBySignatureUrl(targetSig);
-      }
+      const staffSaved = getRoleStaffSavedSignature('preparedBy', preset.name);
+      const targetSig = staffSaved !== null ? staffSaved : (preset.signatureUrl || '');
+      setPreparedBySignatureUrl(targetSig);
     }
   };
 
@@ -1961,12 +1986,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     const preset = PRESET_APPROVED_BY.find((p) => p.name === selectedName);
     if (preset) {
       setApprovedBy(preset.name);
-      try {
-        const processed = await processSignatureDataUrl(preset.signatureUrl, { convertToBlue: true });
-        setApprovedBySignatureUrl(processed);
-      } catch (e) {
-        setApprovedBySignatureUrl(preset.signatureUrl);
-      }
+      setApprovedByMode('image');
+      const staffSaved = getRoleStaffSavedSignature('approvedBy', preset.name);
+      const targetSig = staffSaved !== null ? staffSaved : (preset.signatureUrl || '');
+      setApprovedBySignatureUrl(targetSig);
     }
   };
 
@@ -1977,30 +2000,173 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     const preset = PRESET_AUTHORIZED.find((p) => p.name === selectedName);
     if (preset) {
       setAuthorizedName(preset.name);
-      try {
-        const processed = await processSignatureDataUrl(preset.signatureUrl, { convertToBlue: true });
-        setAuthorizedSignatureUrl(processed);
-      } catch (e) {
-        setAuthorizedSignatureUrl(preset.signatureUrl);
-      }
+      setAuthorizedMode('image');
+      const staffSaved = getRoleStaffSavedSignature('authorizedSignature', preset.name);
+      const targetSig = staffSaved !== null ? staffSaved : (preset.signatureUrl || '');
+      setAuthorizedSignatureUrl(targetSig);
     }
   };
 
-  // Auto-save signatures to localStorage
+  const buildCurrentSignatureDefaultsPayload = (): SavedSignatureDefaults => ({
+    receivedBy: {
+      enabled: receivedByEnabled,
+      title: receivedByTitle,
+      name: receivedByName,
+      signatureUrl: receivedBySignatureUrl,
+      mode: receivedByMode,
+      date: receivedByDate,
+    },
+    preparedBy: {
+      enabled: preparedByEnabled,
+      title: preparedByTitle,
+      name: preparedBy,
+      signatureUrl: preparedBySignatureUrl,
+      mode: preparedByMode,
+      date: preparedByDate,
+    },
+    approvedBy: {
+      enabled: approvedByEnabled,
+      title: approvedByTitle,
+      name: approvedBy,
+      signatureUrl: approvedBySignatureUrl,
+      mode: approvedByMode,
+      date: approvedByDate,
+    },
+    authorizedSignature: {
+      enabled: authorizedEnabled,
+      title: authorizedTitle,
+      name: authorizedName,
+      signatureUrl: authorizedSignatureUrl,
+      mode: authorizedMode,
+      date: authorizedDate,
+    },
+    additionalSignatures,
+    signatureHeight: layoutSettings.signatureHeight,
+    signatureGridCols: layoutSettings.signatureGridCols,
+  });
+
+  const buildSignatureStateFingerprint = (cfg: SavedSignatureDefaults): string =>
+    JSON.stringify({
+      receivedBy: cfg.receivedBy,
+      preparedBy: cfg.preparedBy,
+      approvedBy: cfg.approvedBy,
+      authorizedSignature: cfg.authorizedSignature,
+      additionalSignatures: cfg.additionalSignatures,
+      signatureHeight: cfg.signatureHeight,
+      signatureGridCols: cfg.signatureGridCols,
+    });
+
+  const initialSignatureStateKeyRef = useRef<string | null>(null);
+  if (initialSignatureStateKeyRef.current === null) {
+    initialSignatureStateKeyRef.current = buildSignatureStateFingerprint(
+      buildCurrentSignatureDefaultsPayload()
+    );
+  }
+
+  // Hydrate signature defaults from Firestore once per session if opening directly into editor on a cold load
   useEffect(() => {
-    try {
-      localStorage.setItem(
-        SIGNATURES_STORAGE_KEY,
-        JSON.stringify({
-          preparedBy: { name: preparedBy, signatureUrl: preparedBySignatureUrl },
-          approvedBy: { name: approvedBy, signatureUrl: approvedBySignatureUrl },
-          authorizedSignature: { name: authorizedName, signatureUrl: authorizedSignatureUrl },
-        })
-      );
-    } catch (e) {
-      console.warn('Failed to save signatures to localStorage:', e);
+    void loadSignatureDefaultsFromFirestoreOnce();
+
+    const applyHydratedCloudDefaults = (cloudDefaults: SavedSignatureDefaults) => {
+      if (isEditing || hasUserEditedSignaturesRef.current) return;
+      if (initialQuotation?.signatures) return;
+
+      setReceivedByEnabled(cloudDefaults.receivedBy.enabled);
+      setReceivedByTitle(cloudDefaults.receivedBy.title);
+      setReceivedByName(cloudDefaults.receivedBy.name);
+      setReceivedBySignatureUrl(cloudDefaults.receivedBy.signatureUrl);
+      setReceivedByMode(cloudDefaults.receivedBy.mode);
+      setReceivedByDate(cloudDefaults.receivedBy.date);
+
+      setPreparedByEnabled(cloudDefaults.preparedBy.enabled);
+      setPreparedByTitle(cloudDefaults.preparedBy.title);
+      setPreparedBy(cloudDefaults.preparedBy.name);
+      setPreparedBySignatureUrl(cloudDefaults.preparedBy.signatureUrl);
+      setPreparedByMode(cloudDefaults.preparedBy.mode);
+      setPreparedByDate(cloudDefaults.preparedBy.date);
+
+      setApprovedByEnabled(cloudDefaults.approvedBy.enabled);
+      setApprovedByTitle(cloudDefaults.approvedBy.title);
+      setApprovedBy(cloudDefaults.approvedBy.name);
+      setApprovedBySignatureUrl(cloudDefaults.approvedBy.signatureUrl);
+      setApprovedByMode(cloudDefaults.approvedBy.mode);
+      setApprovedByDate(cloudDefaults.approvedBy.date);
+
+      setAuthorizedEnabled(cloudDefaults.authorizedSignature.enabled);
+      setAuthorizedTitle(cloudDefaults.authorizedSignature.title);
+      setAuthorizedName(cloudDefaults.authorizedSignature.name);
+      setAuthorizedSignatureUrl(cloudDefaults.authorizedSignature.signatureUrl);
+      setAuthorizedMode(cloudDefaults.authorizedSignature.mode);
+      setAuthorizedDate(cloudDefaults.authorizedSignature.date);
+
+      setAdditionalSignatures(cloudDefaults.additionalSignatures || []);
+      if (
+        cloudDefaults.signatureHeight !== undefined ||
+        cloudDefaults.signatureGridCols !== undefined
+      ) {
+        setLayoutSettings((prev) => ({
+          ...prev,
+          ...(cloudDefaults.signatureHeight !== undefined
+            ? { signatureHeight: cloudDefaults.signatureHeight }
+            : {}),
+          ...(cloudDefaults.signatureGridCols !== undefined
+            ? { signatureGridCols: cloudDefaults.signatureGridCols }
+            : {}),
+        }));
+      }
+
+      initialSignatureStateKeyRef.current = buildSignatureStateFingerprint(cloudDefaults);
+    };
+
+    const handleUpdated = (e: Event) => {
+      const detail = (e as CustomEvent<SavedSignatureDefaults>).detail;
+      if (detail) {
+        applyHydratedCloudDefaults(detail);
+      }
+    };
+
+    window.addEventListener(SIGNATURE_DEFAULTS_UPDATED_EVENT, handleUpdated);
+    return () => window.removeEventListener(SIGNATURE_DEFAULTS_UPDATED_EVENT, handleUpdated);
+  }, []);
+
+  // Permanently persist signature & signer state on any modification until user edits or clears again
+  useEffect(() => {
+    const payload = buildCurrentSignatureDefaultsPayload();
+    const fingerprint = buildSignatureStateFingerprint(payload);
+    if (fingerprint === initialSignatureStateKeyRef.current) {
+      return;
     }
-  }, [preparedBy, preparedBySignatureUrl, approvedBy, approvedBySignatureUrl, authorizedName, authorizedSignatureUrl]);
+    hasUserEditedSignaturesRef.current = true;
+    saveSignatureDefaults(payload, { syncCloud: true });
+  }, [
+    receivedByEnabled,
+    receivedByTitle,
+    receivedByName,
+    receivedBySignatureUrl,
+    receivedByMode,
+    receivedByDate,
+    preparedByEnabled,
+    preparedByTitle,
+    preparedBy,
+    preparedBySignatureUrl,
+    preparedByMode,
+    preparedByDate,
+    approvedByEnabled,
+    approvedByTitle,
+    approvedBy,
+    approvedBySignatureUrl,
+    approvedByMode,
+    approvedByDate,
+    authorizedEnabled,
+    authorizedTitle,
+    authorizedName,
+    authorizedSignatureUrl,
+    authorizedMode,
+    authorizedDate,
+    additionalSignatures,
+    layoutSettings.signatureHeight,
+    layoutSettings.signatureGridCols,
+  ]);
 
   const handleSignatureUpload = async (
     setter: (url: string) => void,
@@ -2609,7 +2775,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
         title: preparedByTitle,
         name: preparedBy,
         signatureUrl: preparedBySignatureUrl,
-        date: preparedByDate || issueDate,
+        date: preparedByDate,
         mode: preparedByMode,
         enabled: preparedByEnabled,
       },
@@ -2617,7 +2783,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
         title: approvedByTitle,
         name: approvedBy,
         signatureUrl: approvedBySignatureUrl,
-        date: approvedByDate || issueDate,
+        date: approvedByDate,
         mode: approvedByMode,
         enabled: approvedByEnabled,
       },
@@ -2625,7 +2791,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
         title: authorizedTitle,
         name: authorizedName,
         signatureUrl: authorizedSignatureUrl,
-        date: authorizedDate || issueDate,
+        date: authorizedDate,
         mode: authorizedMode,
         enabled: authorizedEnabled,
       },
@@ -2952,6 +3118,19 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     }
 
     setSaveProgressText('กำลังบันทึกข้อมูลใบเสนอราคา...');
+    // Permanently save latest signature & signer defaults (localStorage + Cloud Firestore)
+    try {
+      saveRoleStaffSignature('preparedBy', preparedBy, preparedBySignatureUrl);
+      saveRoleStaffSignature('approvedBy', approvedBy, approvedBySignatureUrl);
+      saveRoleStaffSignature('authorizedSignature', authorizedName, authorizedSignatureUrl);
+      saveSignatureDefaults(buildCurrentSignatureDefaultsPayload(), {
+        syncCloud: true,
+        immediateCloud: true,
+      });
+      await flushSignatureDefaultsToFirestore();
+    } catch (err) {
+      console.warn('Signature defaults persist notice:', err);
+    }
     // Save to customer preference & item pricing memory
     try {
       saveCustomerQuotationMemory(quotationToSave);
@@ -9280,8 +9459,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                   type="button"
                                   onClick={async () => {
                                     try {
-                                      const cleaned = await processSignatureDataUrl(receivedBySignatureUrl, { removeWhiteBg: true });
-                                      setReceivedBySignatureUrl(cleaned);
+                                      const cleaned = await processSignatureDataUrl(receivedBySignatureUrl, { removeWhiteBg: true, convertToBlue: false });
+                                      const compacted = (await compactSignatureDataUrl(cleaned, 55 * 1024)) || cleaned;
+                                      setReceivedBySignatureUrl(compacted);
                                     } catch (e) {}
                                   }}
                                   className="px-1.5 py-0.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded text-[9.5px]"
@@ -9518,7 +9698,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                   onClick={async () => {
                                     try {
                                       const blue = await convertToBlueInk(preparedBySignatureUrl);
-                                      setPreparedBySignatureUrl(blue);
+                                      const compacted = (await compactSignatureDataUrl(blue, 55 * 1024)) || blue;
+                                      setPreparedBySignatureUrl(compacted);
+                                      saveRoleStaffSignature('preparedBy', preparedBy, compacted);
                                     } catch (e) {}
                                   }}
                                   className="px-1.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded text-[10px] font-bold"
@@ -9531,7 +9713,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                   onClick={async () => {
                                     try {
                                       const black = await convertToBlackInk(preparedBySignatureUrl);
-                                      setPreparedBySignatureUrl(black);
+                                      const compacted = (await compactSignatureDataUrl(black, 55 * 1024)) || black;
+                                      setPreparedBySignatureUrl(compacted);
+                                      saveRoleStaffSignature('preparedBy', preparedBy, compacted);
                                     } catch (e) {}
                                   }}
                                   className="px-1.5 py-1 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 rounded text-[10px] font-medium"
@@ -9543,8 +9727,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                   type="button"
                                   onClick={async () => {
                                     try {
-                                      const cleaned = await processSignatureDataUrl(preparedBySignatureUrl, { removeWhiteBg: true, convertToBlue: true });
-                                      setPreparedBySignatureUrl(cleaned);
+                                      const cleaned = await processSignatureDataUrl(preparedBySignatureUrl, { removeWhiteBg: true, convertToBlue: false });
+                                      const compacted = (await compactSignatureDataUrl(cleaned, 55 * 1024)) || cleaned;
+                                      setPreparedBySignatureUrl(compacted);
+                                      saveRoleStaffSignature('preparedBy', preparedBy, compacted);
                                     } catch (e) {}
                                   }}
                                   className="px-1.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded text-[10px] font-medium"
@@ -9557,7 +9743,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                   onClick={async () => {
                                     try {
                                       const inverted = await invertSignatureImage(preparedBySignatureUrl);
-                                      setPreparedBySignatureUrl(inverted);
+                                      const compacted = (await compactSignatureDataUrl(inverted, 55 * 1024)) || inverted;
+                                      setPreparedBySignatureUrl(compacted);
+                                      saveRoleStaffSignature('preparedBy', preparedBy, compacted);
                                     } catch (e) {}
                                   }}
                                   className="px-1.5 py-1 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 rounded text-[10px] font-medium"
@@ -9567,7 +9755,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => setPreparedBySignatureUrl('')}
+                                  onClick={() => {
+                                    setPreparedBySignatureUrl('');
+                                    saveRoleStaffSignature('preparedBy', preparedBy, '');
+                                  }}
                                   className="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-600 rounded text-[10px] font-medium transition-colors"
                                   title="ลบรูปลายเซ็นและกลับไปใช้ข้อความชื่อ"
                                 >
@@ -9588,15 +9779,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                               {findPreparedPreset(preparedBy, preparedByPresets) && (
                                 <button
                                   type="button"
-                                  onClick={async () => {
+                                  onClick={() => {
                                     const preset = findPreparedPreset(preparedBy, preparedByPresets);
                                     if (preset) {
-                                      try {
-                                        const processed = await processSignatureDataUrl(preset.signatureUrl, { convertToBlue: true });
-                                        setPreparedBySignatureUrl(processed);
-                                      } catch (e) {
-                                        setPreparedBySignatureUrl(preset.signatureUrl);
-                                      }
+                                      setPreparedBySignatureUrl(preset.signatureUrl);
+                                      saveRoleStaffSignature('preparedBy', preparedBy, preset.signatureUrl);
                                       setPreparedByMode('image');
                                     }
                                   }}
@@ -9766,7 +9953,14 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         type="file"
                         ref={approvedBySigInputRef}
                         onChange={(e) => {
-                          handleSignatureUpload(setApprovedBySignatureUrl, e, () => setApprovedByMode('image'));
+                          handleSignatureUpload(
+                            (url) => {
+                              setApprovedBySignatureUrl(url);
+                              saveRoleStaffSignature('approvedBy', approvedBy, url);
+                            },
+                            e,
+                            () => setApprovedByMode('image')
+                          );
                           setApprovedByMode('image');
                         }}
                         accept="image/png,image/jpeg,image/webp,image/svg+xml"
@@ -9795,7 +9989,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                   onClick={async () => {
                                     try {
                                       const blue = await convertToBlueInk(approvedBySignatureUrl);
-                                      setApprovedBySignatureUrl(blue);
+                                      const compacted = (await compactSignatureDataUrl(blue, 55 * 1024)) || blue;
+                                      setApprovedBySignatureUrl(compacted);
+                                      saveRoleStaffSignature('approvedBy', approvedBy, compacted);
                                     } catch (e) {}
                                   }}
                                   className="px-1.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded text-[10px] font-bold"
@@ -9808,7 +10004,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                   onClick={async () => {
                                     try {
                                       const black = await convertToBlackInk(approvedBySignatureUrl);
-                                      setApprovedBySignatureUrl(black);
+                                      const compacted = (await compactSignatureDataUrl(black, 55 * 1024)) || black;
+                                      setApprovedBySignatureUrl(compacted);
+                                      saveRoleStaffSignature('approvedBy', approvedBy, compacted);
                                     } catch (e) {}
                                   }}
                                   className="px-1.5 py-1 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 rounded text-[10px] font-medium"
@@ -9820,8 +10018,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                   type="button"
                                   onClick={async () => {
                                     try {
-                                      const cleaned = await processSignatureDataUrl(approvedBySignatureUrl, { removeWhiteBg: true, convertToBlue: true });
-                                      setApprovedBySignatureUrl(cleaned);
+                                      const cleaned = await processSignatureDataUrl(approvedBySignatureUrl, { removeWhiteBg: true, convertToBlue: false });
+                                      const compacted = (await compactSignatureDataUrl(cleaned, 55 * 1024)) || cleaned;
+                                      setApprovedBySignatureUrl(compacted);
+                                      saveRoleStaffSignature('approvedBy', approvedBy, compacted);
                                     } catch (e) {}
                                   }}
                                   className="px-1.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded text-[10px] font-medium"
@@ -9834,7 +10034,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                   onClick={async () => {
                                     try {
                                       const inverted = await invertSignatureImage(approvedBySignatureUrl);
-                                      setApprovedBySignatureUrl(inverted);
+                                      const compacted = (await compactSignatureDataUrl(inverted, 55 * 1024)) || inverted;
+                                      setApprovedBySignatureUrl(compacted);
+                                      saveRoleStaffSignature('approvedBy', approvedBy, compacted);
                                     } catch (e) {}
                                   }}
                                   className="px-1.5 py-1 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 rounded text-[10px] font-medium"
@@ -9844,7 +10046,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => setApprovedBySignatureUrl('')}
+                                  onClick={() => {
+                                    setApprovedBySignatureUrl('');
+                                    saveRoleStaffSignature('approvedBy', approvedBy, '');
+                                  }}
                                   className="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-600 rounded text-[10px] font-medium transition-colors"
                                   title="ลบรูปลายเซ็นและกลับไปใช้ข้อความชื่อ"
                                 >
@@ -9867,7 +10072,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                   type="button"
                                   onClick={() => {
                                     const preset = PRESET_APPROVED_BY.find((p) => p.name === approvedBy);
-                                    if (preset) setApprovedBySignatureUrl(preset.signatureUrl);
+                                    if (preset) {
+                                      setApprovedBySignatureUrl(preset.signatureUrl);
+                                      saveRoleStaffSignature('approvedBy', approvedBy, preset.signatureUrl);
+                                      setApprovedByMode('image');
+                                    }
                                   }}
                                   className="w-full py-1 text-[10.5px] text-blue-600 hover:text-blue-800 hover:underline font-medium text-center"
                                 >
@@ -10035,7 +10244,14 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         type="file"
                         ref={authorizedSigInputRef}
                         onChange={(e) => {
-                          handleSignatureUpload(setAuthorizedSignatureUrl, e, () => setAuthorizedMode('image'));
+                          handleSignatureUpload(
+                            (url) => {
+                              setAuthorizedSignatureUrl(url);
+                              saveRoleStaffSignature('authorizedSignature', authorizedName, url);
+                            },
+                            e,
+                            () => setAuthorizedMode('image')
+                          );
                           setAuthorizedMode('image');
                         }}
                         accept="image/png,image/jpeg,image/webp,image/svg+xml"
@@ -10064,7 +10280,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                   onClick={async () => {
                                     try {
                                       const blue = await convertToBlueInk(authorizedSignatureUrl);
-                                      setAuthorizedSignatureUrl(blue);
+                                      const compacted = (await compactSignatureDataUrl(blue, 55 * 1024)) || blue;
+                                      setAuthorizedSignatureUrl(compacted);
+                                      saveRoleStaffSignature('authorizedSignature', authorizedName, compacted);
                                     } catch (e) {}
                                   }}
                                   className="px-1.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded text-[10px] font-bold"
@@ -10077,7 +10295,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                   onClick={async () => {
                                     try {
                                       const black = await convertToBlackInk(authorizedSignatureUrl);
-                                      setAuthorizedSignatureUrl(black);
+                                      const compacted = (await compactSignatureDataUrl(black, 55 * 1024)) || black;
+                                      setAuthorizedSignatureUrl(compacted);
+                                      saveRoleStaffSignature('authorizedSignature', authorizedName, compacted);
                                     } catch (e) {}
                                   }}
                                   className="px-1.5 py-1 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 rounded text-[10px] font-medium"
@@ -10089,8 +10309,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                   type="button"
                                   onClick={async () => {
                                     try {
-                                      const cleaned = await processSignatureDataUrl(authorizedSignatureUrl, { removeWhiteBg: true, convertToBlue: true });
-                                      setAuthorizedSignatureUrl(cleaned);
+                                      const cleaned = await processSignatureDataUrl(authorizedSignatureUrl, { removeWhiteBg: true, convertToBlue: false });
+                                      const compacted = (await compactSignatureDataUrl(cleaned, 55 * 1024)) || cleaned;
+                                      setAuthorizedSignatureUrl(compacted);
+                                      saveRoleStaffSignature('authorizedSignature', authorizedName, compacted);
                                     } catch (e) {}
                                   }}
                                   className="px-1.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded text-[10px] font-medium"
@@ -10103,7 +10325,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                   onClick={async () => {
                                     try {
                                       const inverted = await invertSignatureImage(authorizedSignatureUrl);
-                                      setAuthorizedSignatureUrl(inverted);
+                                      const compacted = (await compactSignatureDataUrl(inverted, 55 * 1024)) || inverted;
+                                      setAuthorizedSignatureUrl(compacted);
+                                      saveRoleStaffSignature('authorizedSignature', authorizedName, compacted);
                                     } catch (e) {}
                                   }}
                                   className="px-1.5 py-1 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 rounded text-[10px] font-medium"
@@ -10113,7 +10337,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => setAuthorizedSignatureUrl('')}
+                                  onClick={() => {
+                                    setAuthorizedSignatureUrl('');
+                                    saveRoleStaffSignature('authorizedSignature', authorizedName, '');
+                                  }}
                                   className="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-600 rounded text-[10px] font-medium transition-colors"
                                   title="ลบรูปลายเซ็นและกลับไปใช้ข้อความชื่อ"
                                 >
@@ -10136,7 +10363,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                   type="button"
                                   onClick={() => {
                                     const preset = PRESET_AUTHORIZED.find((p) => p.name === authorizedName);
-                                    if (preset) setAuthorizedSignatureUrl(preset.signatureUrl);
+                                    if (preset) {
+                                      setAuthorizedSignatureUrl(preset.signatureUrl);
+                                      saveRoleStaffSignature('authorizedSignature', authorizedName, preset.signatureUrl);
+                                      setAuthorizedMode('image');
+                                    }
                                   }}
                                   className="w-full py-1 text-[10.5px] text-blue-600 hover:text-blue-800 hover:underline font-medium text-center"
                                 >
@@ -11468,6 +11699,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
         onSelectPerson={(preset) => {
           setPreparedBy(preset.name);
           setPreparedBySignatureUrl(preset.signatureUrl);
+          saveRoleStaffSignature('preparedBy', preset.name, preset.signatureUrl);
           setPreparedByMode('image');
         }}
       />

@@ -90,6 +90,24 @@
         "logoStyle": { "type": "string", "maxLength": 64, "description": "Selected logo style preset." },
         "updatedAt": { "type": "string", "maxLength": 64, "description": "ISO timestamp of last update." }
       }
+    },
+    "SignatureSettings": {
+      "title": "SignatureSettings",
+      "description": "Shared default signer and signature configuration.",
+      "type": "object",
+      "properties": {
+        "receivedBy": { "type": "object", "description": "Default receivedBy signer block and signature." },
+        "preparedBy": { "type": "object", "description": "Default preparedBy signer block and signature." },
+        "approvedBy": { "type": "object", "description": "Default approvedBy signer block and signature." },
+        "authorizedSignature": { "type": "object", "description": "Default authorizedSignature signer block and signature." },
+        "additionalSignatures": { "type": "array", "description": "Additional witness/coordinator signer entries." },
+        "signatureHeight": { "type": "number", "description": "Configured signature height in px (16-80)." },
+        "signatureGridCols": { "type": "string", "description": "Signature grid layout column preference ('auto' or 1-4)." },
+        "preparedByPresets": { "type": "array", "description": "Custom and default prepared-by signer presets." },
+        "removedPreparedByNames": { "type": "array", "description": "Names of removed built-in prepared-by signers." },
+        "staffSignatures": { "type": "object", "description": "Per-signer saved signature image overrides keyed by signer/role." },
+        "updatedAt": { "type": "string", "maxLength": 64, "description": "ISO timestamp of last update." }
+      }
     }
   },
   "firestore": {
@@ -109,9 +127,13 @@
       "schema": { "$ref": "#/entities/BookingQuotation" },
       "description": "Quotation summaries and document links indexed by bookingId."
     },
-    "/settings/{settingId}": {
+    "/settings/brand": {
       "schema": { "$ref": "#/entities/BrandSettings" },
-      "description": "Application brand settings."
+      "description": "Application brand logo settings."
+    },
+    "/settings/signatures": {
+      "schema": { "$ref": "#/entities/SignatureSettings" },
+      "description": "Application default signer and signature settings."
     }
   }
 }

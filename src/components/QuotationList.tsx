@@ -17,6 +17,7 @@ import {
   buildPreparedByFilterOptions,
 } from '../utils/signerPresets';
 import { getVersionedDriveUrl } from '../utils/driveQuotationUpload';
+import { scheduleSignatureDefaultsCloudSync } from '../utils/signatureDefaults';
 import {
   FileText,
   Search,
@@ -536,7 +537,9 @@ export const QuotationList: React.FC<QuotationListProps> = ({
         presets={preparedByPresets}
         onSavePresets={(newPresets) => {
           setPreparedByPresets(newPresets);
-          return savePreparedByPresets(newPresets);
+          const ok = savePreparedByPresets(newPresets);
+          scheduleSignatureDefaultsCloudSync();
+          return ok;
         }}
         currentSelectedName={preparedByFilter !== 'ALL' ? preparedByFilter : undefined}
         onSelectPerson={(preset) => setPreparedByFilter(preset.name)}

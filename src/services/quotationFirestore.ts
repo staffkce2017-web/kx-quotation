@@ -41,6 +41,7 @@ import {
   hasSyncableBookingContent,
   sanitizeSafeHttpUrl,
 } from '../utils/bookingParams';
+import { compactSignatureDataUrl } from '../utils/signatureProcessor';
 import {
   deduplicateFoodItems,
   computeItemsTotalAmount,
@@ -472,7 +473,15 @@ export function subscribeToQuotations(
 /**
  * Compresses an image data URL to ensure it stays well under Firestore's 1MB document limit.
  */
-function compressImageDataUrl(dataUrl?: string, maxWidth = 180, quality = 0.45): Promise<string | undefined> {
+function compressImageDataUrl(
+  dataUrl?: string,
+  maxWidth = 180,
+  quality = 0.45,
+  preserveTransparency = false
+): Promise<string | undefined> {
+  if (preserveTransparency && dataUrl?.startsWith('data:image')) {
+    return compactSignatureDataUrl(dataUrl, 55 * 1024);
+  }
   return new Promise((resolve) => {
     if (!dataUrl || !dataUrl.startsWith('data:image')) {
       resolve(dataUrl);
@@ -545,10 +554,10 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
     compressImageDataUrl(quotation.annexConfig?.logoUrl, 220, 0.5),
     compressImageDataUrl(quotation.paymentSlip?.imageUrl, 250, 0.5),
     compressImageDataUrl(quotation.bankInfo?.qrImageUrl, 180, 0.4),
-    compressImageDataUrl(quotation.signatures?.receivedBy?.signatureUrl, 160, 0.4),
-    compressImageDataUrl(quotation.signatures?.preparedBy?.signatureUrl, 160, 0.4),
-    compressImageDataUrl(quotation.signatures?.approvedBy?.signatureUrl, 160, 0.4),
-    compressImageDataUrl(quotation.signatures?.authorizedSignature?.signatureUrl, 160, 0.4),
+    compressImageDataUrl(quotation.signatures?.receivedBy?.signatureUrl, 240, 0.85, true),
+    compressImageDataUrl(quotation.signatures?.preparedBy?.signatureUrl, 240, 0.85, true),
+    compressImageDataUrl(quotation.signatures?.approvedBy?.signatureUrl, 240, 0.85, true),
+    compressImageDataUrl(quotation.signatures?.authorizedSignature?.signatureUrl, 240, 0.85, true),
   ]);
 
   let additionalSignatures = quotation.signatures?.additionalSignatures;
@@ -556,7 +565,7 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
     additionalSignatures = await Promise.all(
       additionalSignatures.map(async (sig) => ({
         ...sig,
-        signatureUrl: await compressImageDataUrl(sig.signatureUrl, 160, 0.4),
+        signatureUrl: await compressImageDataUrl(sig.signatureUrl, 240, 0.85, true),
       }))
     );
   }

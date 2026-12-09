@@ -40,8 +40,9 @@ function ProcessedSignatureImg({ src, alt, height, className }: { src: string; a
 
   useEffect(() => {
     let isMounted = true;
-    if (src && src.startsWith('data:image/')) {
-      processSignatureDataUrl(src, { convertToBlue: true })
+    // Only auto-clean legacy opaque JPEG images; transparent PNGs and SVGs already contain the exact user-chosen ink color & transparency
+    if (src && /^data:image\/jpe?g/i.test(src)) {
+      processSignatureDataUrl(src, { removeWhiteBg: true, convertToBlue: false })
         .then((cleaned) => {
           if (isMounted) setProcessedSrc(cleaned);
         })

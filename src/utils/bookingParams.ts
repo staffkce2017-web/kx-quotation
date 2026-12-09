@@ -25,6 +25,10 @@ import {
 } from './driveQuotationUpload';
 import { isNoDiscountItem } from './thaiBahtText';
 import {
+  buildPrefillSignaturesFromDefaults,
+  loadSavedSignatureDefaults,
+} from './signatureDefaults';
+import {
   UpstreamFoodMeta,
   isFoodOrCateringItem,
   isMaidOvertimeItem,
@@ -3553,6 +3557,20 @@ export function buildBookingPrefillQuotation(
     cancellationNoticeDate,
     overtimeNote: 'กรณีใช้งานเกิน 18.00 จะมีค่าบริการจัดสถานที่',
     specialRemarks: '',
+    signatures: buildPrefillSignaturesFromDefaults({
+      preparedByName: params.preparedBy,
+      issueDate: today,
+    }),
+    layoutSettings: (() => {
+      const savedSig = loadSavedSignatureDefaults();
+      if (savedSig && (savedSig.signatureHeight !== undefined || savedSig.signatureGridCols !== undefined)) {
+        return {
+          ...(savedSig.signatureHeight !== undefined ? { signatureHeight: savedSig.signatureHeight } : {}),
+          ...(savedSig.signatureGridCols !== undefined ? { signatureGridCols: savedSig.signatureGridCols } : {}),
+        } as Quotation['layoutSettings'];
+      }
+      return undefined;
+    })(),
     status: 'DRAFT',
     statusLogs: [],
     bookingId: params.bookingId,
@@ -3879,23 +3897,23 @@ export function createCompactQuotationSnapshot(quotation: Quotation): Quotation 
           ...quotation.signatures,
           receivedBy: {
             ...quotation.signatures.receivedBy,
-            signatureUrl: stripIfLarge(quotation.signatures.receivedBy?.signatureUrl),
+            signatureUrl: stripIfLarge(quotation.signatures.receivedBy?.signatureUrl, 96 * 1024),
           },
           preparedBy: {
             ...quotation.signatures.preparedBy,
-            signatureUrl: stripIfLarge(quotation.signatures.preparedBy?.signatureUrl),
+            signatureUrl: stripIfLarge(quotation.signatures.preparedBy?.signatureUrl, 96 * 1024),
           },
           approvedBy: {
             ...quotation.signatures.approvedBy,
-            signatureUrl: stripIfLarge(quotation.signatures.approvedBy?.signatureUrl),
+            signatureUrl: stripIfLarge(quotation.signatures.approvedBy?.signatureUrl, 96 * 1024),
           },
           authorizedSignature: {
             ...quotation.signatures.authorizedSignature,
-            signatureUrl: stripIfLarge(quotation.signatures.authorizedSignature?.signatureUrl),
+            signatureUrl: stripIfLarge(quotation.signatures.authorizedSignature?.signatureUrl, 96 * 1024),
           },
           additionalSignatures: quotation.signatures.additionalSignatures?.map((s) => ({
             ...s,
-            signatureUrl: stripIfLarge(s.signatureUrl),
+            signatureUrl: stripIfLarge(s.signatureUrl, 80 * 1024),
           })),
         }
       : quotation.signatures,
@@ -4579,12 +4597,10 @@ export function buildQuotationFromBookingRecord(
       accountNumber: '037-7-14212-0',
       qrPromptPayCode: '0994000160097',
     },
-    signatures: {
-      receivedBy: { name: '', date: '' },
-      preparedBy: { name: record.preparedBy || 'พจนา', date: issueDate },
-      approvedBy: { name: 'ศิริวรรณ', date: issueDate },
-      authorizedSignature: { name: 'ดร.ภัทร บุณยรัตพันธุ์', date: issueDate },
-    },
+    signatures: buildPrefillSignaturesFromDefaults({
+      preparedByName: record.preparedBy,
+      issueDate,
+    }),
     status: record.status || 'DRAFT',
     statusLogs: [],
     bookingId: resolvedBookingId,
@@ -4779,12 +4795,10 @@ export function buildFallbackQuotationFromPrefill(
       accountNumber: '037-7-14212-0',
       qrPromptPayCode: '0994000160097',
     },
-    signatures: {
-      receivedBy: { name: '', date: '' },
-      preparedBy: { name: params.preparedBy?.trim() || 'พจนา', date: issueDate },
-      approvedBy: { name: 'ศิริวรรณ', date: issueDate },
-      authorizedSignature: { name: 'ดร.ภัทร บุณยรัตพันธุ์', date: issueDate },
-    },
+    signatures: buildPrefillSignaturesFromDefaults({
+      preparedByName: params.preparedBy,
+      issueDate,
+    }),
     status: 'DRAFT',
     statusLogs: [],
     bookingId: built.bookingId,

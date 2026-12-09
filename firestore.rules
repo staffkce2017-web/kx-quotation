@@ -95,6 +95,45 @@ service cloud.firestore {
         isOptionalString(data, 'updatedAt', 64);
     }
 
+    function isValidSignerConfigMap(cfg) {
+      return cfg is map &&
+        cfg.keys().hasAll(['enabled', 'title', 'name', 'signatureUrl', 'mode', 'date']) &&
+        cfg.keys().hasOnly(['enabled', 'title', 'name', 'signatureUrl', 'mode', 'date']) &&
+        cfg.enabled is bool &&
+        cfg.title is string && cfg.title.size() <= 200 &&
+        cfg.name is string && cfg.name.size() <= 200 &&
+        cfg.signatureUrl is string && cfg.signatureUrl.size() <= 200000 &&
+        cfg.mode in ['handwrite', 'image', 'text'] &&
+        cfg.date is string && cfg.date.size() <= 64;
+    }
+
+    function isValidSignatureSettings(data) {
+      return data.keys().hasOnly([
+          'receivedBy',
+          'preparedBy',
+          'approvedBy',
+          'authorizedSignature',
+          'additionalSignatures',
+          'signatureHeight',
+          'signatureGridCols',
+          'preparedByPresets',
+          'removedPreparedByNames',
+          'staffSignatures',
+          'updatedAt'
+        ]) &&
+        (!('receivedBy' in data) || isValidSignerConfigMap(data.receivedBy)) &&
+        (!('preparedBy' in data) || isValidSignerConfigMap(data.preparedBy)) &&
+        (!('approvedBy' in data) || isValidSignerConfigMap(data.approvedBy)) &&
+        (!('authorizedSignature' in data) || isValidSignerConfigMap(data.authorizedSignature)) &&
+        (!('additionalSignatures' in data) || (data.additionalSignatures is list && data.additionalSignatures.size() <= 30 && (data.additionalSignatures.size() == 0 || data.additionalSignatures[0] is map))) &&
+        (!('signatureHeight' in data) || ((data.signatureHeight is int || data.signatureHeight is float) && data.signatureHeight >= 16 && data.signatureHeight <= 80)) &&
+        (!('signatureGridCols' in data) || data.signatureGridCols in ['auto', 1, 2, 3, 4]) &&
+        (!('preparedByPresets' in data) || (data.preparedByPresets is list && data.preparedByPresets.size() <= 50 && (data.preparedByPresets.size() == 0 || data.preparedByPresets[0] is map))) &&
+        (!('removedPreparedByNames' in data) || (data.removedPreparedByNames is list && data.removedPreparedByNames.size() <= 100 && (data.removedPreparedByNames.size() == 0 || data.removedPreparedByNames[0] is string))) &&
+        (!('staffSignatures' in data) || (data.staffSignatures is map && data.staffSignatures.size() <= 100)) &&
+        isOptionalString(data, 'updatedAt', 64);
+    }
+
     function isValidQuotation(data) {
       return data.keys().hasAll(['id', 'quoteNumber', 'status']) &&
         data.keys().hasOnly([
@@ -333,11 +372,30 @@ service cloud.firestore {
     match /settings/{settingId} {
       allow get: if isValidId(settingId) && isVerifiedUser();
       allow list: if false;
-      allow create: if isValidId(settingId) && isVerifiedUser() && isValidBrandSettings(incoming());
-      allow update: if isValidId(settingId) &&
-        isVerifiedUser() &&
-        isValidBrandSettings(incoming()) &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['logoUrl', 'logoStyle', 'updatedAt']);
+      allow create: if isValidId(settingId) && isVerifiedUser() && (
+        (settingId == 'brand' && isValidBrandSettings(incoming())) ||
+        (settingId == 'signatures' && isValidSignatureSettings(incoming()))
+      );
+      allow update: if isValidId(settingId) && isVerifiedUser() && (
+        (settingId == 'brand' &&
+          isValidBrandSettings(incoming()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['logoUrl', 'logoStyle', 'updatedAt'])) ||
+        (settingId == 'signatures' &&
+          isValidSignatureSettings(incoming()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'receivedBy',
+            'preparedBy',
+            'approvedBy',
+            'authorizedSignature',
+            'additionalSignatures',
+            'signatureHeight',
+            'signatureGridCols',
+            'preparedByPresets',
+            'removedPreparedByNames',
+            'staffSignatures',
+            'updatedAt'
+          ]))
+      );
       allow delete: if isValidId(settingId) && isAdmin();
     }
 

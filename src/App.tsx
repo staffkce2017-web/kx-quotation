@@ -34,6 +34,7 @@ import { loadSyncConfig, syncCustomersRealtime, upsertCustomerRecord } from './u
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LoginScreen } from './components/LoginScreen';
 import { verifyFirestoreConnection } from './firebase';
+import { loadSignatureDefaultsFromFirestoreOnce } from './utils/signatureDefaults';
 
 const AddAppModal = lazy(() => import('./components/AddAppModal').then((m) => ({ default: m.AddAppModal })));
 const AppWorkspaceView = lazy(() => import('./components/AppWorkspaceView').then((m) => ({ default: m.AppWorkspaceView })));
@@ -374,6 +375,7 @@ function AppContent() {
     if (user) {
       setFirestorePermissionDenied(false);
       autoSyncLocalStorageToFirestore().catch(() => {});
+      void loadSignatureDefaultsFromFirestoreOnce();
       void verifyFirestoreConnection().then((status) => {
         if (!isCancelled && status.offline) {
           setIsCloudConnected(false);
