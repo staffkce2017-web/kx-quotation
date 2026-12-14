@@ -16,7 +16,7 @@ import {
   findCustomerByCode,
   upsertCustomerRecord,
 } from './customerSync';
-import { buildQuotationPdfFileName } from './pdfExport';
+import { buildQuotationPdfFileName, resolveQuotationUsageDate } from './pdfExport';
 import {
   getQuotationDriveUrl,
   isGoogleDriveUrl,
@@ -3801,7 +3801,13 @@ export function buildQuotationLinks(
   quoteNumber?: string,
   issueDate?: string,
   origin?: string,
-  options?: { confirmationNumber?: string; bookingCode?: string }
+  options?: {
+    confirmationNumber?: string;
+    bookingCode?: string;
+    eventDate?: string;
+    usageDate?: string;
+    items?: QuotationItem[];
+  }
 ) {
   const normalizedBase = getNormalizedOriginBase(origin);
   const cleanBookingKey = bookingIdOrConfirm?.trim() || undefined;
@@ -3840,7 +3846,18 @@ export function buildQuotationLinks(
   const apiUrl = lookupApiKey
     ? `${normalizedBase}/api/booking-quotations/${encodeURIComponent(lookupApiKey)}`
     : `${normalizedBase}/api/quotations/${encodeURIComponent(quotationId)}`;
-  const fileName = buildQuotationPdfFileName(quoteNumber || 'Quotation', 'both', issueDate);
+  const resolvedUsageDate = resolveQuotationUsageDate({
+    eventDate: options?.eventDate,
+    usageDate: options?.usageDate,
+    items: options?.items,
+    issueDate,
+  });
+  const fileName = buildQuotationPdfFileName(
+    quoteNumber || 'Quotation',
+    'both',
+    resolvedUsageDate,
+    issueDate
+  );
 
   return {
     documentUrl,
@@ -4243,6 +4260,13 @@ export function appendQuotationInfoToCallbackUrl(
     if (quotation.fileId?.trim()) {
       url.searchParams.set('fileId', quotation.fileId.trim());
     }
+    const resolvedUsageDate = resolveQuotationUsageDate(quotation);
+    const canonicalFileName = isRealQuotationNumberToken(quotation.quoteNumber)
+      ? buildQuotationPdfFileName(quotation.quoteNumber, 'both', resolvedUsageDate, quotation.issueDate)
+      : quotation.fileName?.trim();
+    if (canonicalFileName) {
+      url.searchParams.set('fileName', canonicalFileName);
+    }
     if (fileVer) {
       const ts = resolveVersionTimestampMs(fileVer);
       if (ts) url.searchParams.set('v', ts);
@@ -4466,6 +4490,19 @@ export function buildQuotationFromBookingRecord(
       undefined;
     const resolvedFileId =
       record.quotationData.fileId?.trim() || record.fileId?.trim() || undefined;
+    const resolvedUsageDate =
+      resolveQuotationUsageDate(record.quotationData) ||
+      record.eventDate ||
+      record.quotationData.issueDate ||
+      record.issueDate;
+    const canonicalFileName = isRealQuotationNumberToken(resolvedQuoteNo)
+      ? buildQuotationPdfFileName(
+          resolvedQuoteNo,
+          'both',
+          resolvedUsageDate,
+          record.quotationData.issueDate || record.issueDate
+        )
+      : record.quotationData.fileName || record.fileName;
     return sanitizeQuotationFoodItems({
       ...record.quotationData,
       bookingId: resolvedBookingId,
@@ -4478,7 +4515,7 @@ export function buildQuotationFromBookingRecord(
       pdfUrl: resolvedDriveUrl || record.quotationData.pdfUrl || record.pdfUrl || shortUrl,
       driveUrl: resolvedDriveUrl,
       fileId: resolvedFileId,
-      fileName: record.quotationData.fileName || record.fileName,
+      fileName: canonicalFileName,
       fileUpdatedAt: record.quotationData.fileUpdatedAt || record.fileUpdatedAt,
       viewUrl: shortUrl,
     });
@@ -4501,7 +4538,13 @@ export function buildQuotationFromBookingRecord(
     quoteNumber,
     issueDate,
     undefined,
-    { confirmationNumber: resolvedConfirmNo, bookingCode: resolvedBookingCode }
+    {
+      confirmationNumber: resolvedConfirmNo,
+      bookingCode: resolvedBookingCode,
+      eventDate,
+      usageDate: eventDate,
+      items: record.summary?.items as QuotationItem[] | undefined,
+    }
   );
 
   const summaryItems = Array.isArray(record.summary?.items) ? record.summary.items : [];
@@ -4617,7 +4660,9 @@ export function buildQuotationFromBookingRecord(
     pdfUrl: getQuotationDriveUrl(record) || (isGoogleDriveUrl(record.pdfUrl) ? record.pdfUrl : shortLinks.pdfUrl),
     driveUrl: getQuotationDriveUrl(record),
     fileId: record.fileId?.trim() || undefined,
-    fileName: record.fileName || shortLinks.fileName,
+    fileName: isRealQuotationNumberToken(quoteNumber)
+      ? shortLinks.fileName
+      : record.fileName || shortLinks.fileName,
     fileUpdatedAt: record.fileUpdatedAt,
     viewUrl: shortLinks.viewUrl,
     printUrl: shortLinks.printUrl,
@@ -4752,6 +4797,9 @@ export function buildFallbackQuotationFromPrefill(
     {
       confirmationNumber: built.confirmationNumber,
       bookingCode: built.bookingCode,
+      eventDate: built.eventDate,
+      usageDate: built.usageDate,
+      items: built.items as QuotationItem[] | undefined,
     }
   );
   const customerRefFallback =

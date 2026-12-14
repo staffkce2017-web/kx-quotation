@@ -1,5 +1,22 @@
 export type PDFPageSelection = 'quotation' | 'annex' | 'both';
 
+export interface QuotationDateSourceItem {
+  usageDate?: string;
+  eventDate?: string;
+  roomId?: string;
+  roomName?: string;
+  description?: string;
+}
+
+export interface QuotationDateSource {
+  eventDate?: string;
+  usageDate?: string;
+  bookingDate?: string;
+  date?: string;
+  issueDate?: string;
+  items?: QuotationDateSourceItem[];
+}
+
 export interface ExportPDFParams {
   quotationElementId?: string;
   annexElementId?: string;
@@ -7,7 +24,288 @@ export interface ExportPDFParams {
   quoteNumber: string;
   customerName?: string;
   issueDate?: string;
+  eventDate?: string;
+  usageDate?: string;
+  bookingDate?: string;
+  items?: QuotationDateSourceItem[];
   onProgress?: (status: string) => void;
+}
+
+const THAI_MONTH_MAP: Record<string, number> = {
+  มกราคม: 1,
+  'ม.ค.': 1,
+  'ม.ค': 1,
+  มค: 1,
+  กุมภาพันธ์: 2,
+  'ก.พ.': 2,
+  'ก.พ': 2,
+  กพ: 2,
+  มีนาคม: 3,
+  'มี.ค.': 3,
+  'มี.ค': 3,
+  มีค: 3,
+  เมษายน: 4,
+  'เม.ย.': 4,
+  'เม.ย': 4,
+  เมย: 4,
+  พฤษภาคม: 5,
+  'พ.ค.': 5,
+  'พ.ค': 5,
+  พค: 5,
+  มิถุนายน: 6,
+  'มิ.ย.': 6,
+  'มิ.ย': 6,
+  มิย: 6,
+  กรกฎาคม: 7,
+  'ก.ค.': 7,
+  'ก.ค': 7,
+  กค: 7,
+  สิงหาคม: 8,
+  'ส.ค.': 8,
+  'ส.ค': 8,
+  สค: 8,
+  กันยายน: 9,
+  'ก.ย.': 9,
+  'ก.ย': 9,
+  กย: 9,
+  ตุลาคม: 10,
+  'ต.ค.': 10,
+  'ต.ค': 10,
+  ตค: 10,
+  พฤศจิกายน: 11,
+  'พ.ย.': 11,
+  'พ.ย': 11,
+  พย: 11,
+  ธันวาคม: 12,
+  'ธ.ค.': 12,
+  'ธ.ค': 12,
+  ธค: 12,
+};
+
+const ENG_MONTH_MAP: Record<string, number> = {
+  january: 1,
+  jan: 1,
+  february: 2,
+  feb: 2,
+  march: 3,
+  mar: 3,
+  april: 4,
+  apr: 4,
+  may: 5,
+  june: 6,
+  jun: 6,
+  july: 7,
+  jul: 7,
+  august: 8,
+  aug: 8,
+  september: 9,
+  sep: 9,
+  sept: 9,
+  october: 10,
+  oct: 10,
+  november: 11,
+  nov: 11,
+  december: 12,
+  dec: 12,
+};
+
+function normalizeGregorianYear(rawYear: number, fallbackYear: number): number {
+  if (!Number.isFinite(rawYear) || rawYear <= 0) return fallbackYear;
+  let y = Math.trunc(rawYear);
+  if (y < 100) {
+    y = y >= 40 ? 2500 + y : 2000 + y;
+  }
+  if (y > 2400) {
+    y -= 543;
+  }
+  return y >= 1900 && y <= 2200 ? y : fallbackYear;
+}
+
+export function parseDateStringToDDMMYYYY(
+  rawDateStr?: string,
+  fallbackDateStr?: string
+): string | null {
+  if (!rawDateStr || typeof rawDateStr !== 'string') return null;
+  const trimmed = rawDateStr.trim();
+  if (!trimmed) return null;
+
+  const fallbackYear = (() => {
+    if (fallbackDateStr) {
+      const m = fallbackDateStr.trim().match(/^(\d{4})-/);
+      if (m) {
+        const parsedY = parseInt(m[1], 10);
+        return parsedY > 2400 ? parsedY - 543 : parsedY;
+      }
+    }
+    return new Date().getFullYear();
+  })();
+
+  // 1. ISO YYYY-MM-DD (also matches start of range "2026-12-30 - 2026-12-31" or ISO timestamp)
+  const isoMatch = trimmed.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (isoMatch) {
+    const year = normalizeGregorianYear(parseInt(isoMatch[1], 10), fallbackYear);
+    const month = parseInt(isoMatch[2], 10);
+    const day = parseInt(isoMatch[3], 10);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return `${String(day).padStart(2, '0')}${String(month).padStart(2, '0')}${year}`;
+    }
+  }
+
+  // 2. Slash or dash DMY: e.g. "30/12/2026", "30/12/2569", "30-12-2026"
+  const dmyMatch = trimmed.match(/(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})/);
+  if (dmyMatch) {
+    const day = parseInt(dmyMatch[1], 10);
+    const month = parseInt(dmyMatch[2], 10);
+    const year = normalizeGregorianYear(parseInt(dmyMatch[3], 10), fallbackYear);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return `${String(day).padStart(2, '0')}${String(month).padStart(2, '0')}${year}`;
+    }
+  }
+
+  // 3. Thai date format: "30 ธันวาคม 2569", "30-31 ธันวาคม 2569", "30 ธ.ค. 2569", "30 - 31 ธ.ค. 69"
+  const thaiMatch = trimmed.match(
+    /(\d{1,2})(?:\s*(?:-|–|—|ถึง|to|,|และ)\s*\d{1,2})*\s+(มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม|ม\.?ค\.?|ก\.?พ\.?|มี\.?ค\.?|เม\.?ย\.?|พ\.?ค\.?|มิ\.?ย\.?|ก\.?ค\.?|ส\.?ค\.?|ก\.?ย\.?|ต\.?ค\.?|พ\.?ย\.?|ธ\.?ค\.?)(?:\s+(\d{2,4}))?/i
+  );
+  if (thaiMatch) {
+    const day = parseInt(thaiMatch[1], 10);
+    const monthToken = thaiMatch[2].replace(/\s+/g, '');
+    const month = THAI_MONTH_MAP[monthToken] || THAI_MONTH_MAP[monthToken.replace(/\.$/, '')];
+    const year = thaiMatch[3]
+      ? normalizeGregorianYear(parseInt(thaiMatch[3], 10), fallbackYear)
+      : fallbackYear;
+    if (month && day >= 1 && day <= 31) {
+      return `${String(day).padStart(2, '0')}${String(month).padStart(2, '0')}${year}`;
+    }
+  }
+
+  // 4. English date format: "30 Dec 2026", "30-31 December 2026", "December 30, 2026"
+  const engDmyMatch = trimmed.match(
+    /(\d{1,2})(?:\s*(?:-|–|—|to|,|and)\s*\d{1,2})*\s+(january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec)(?:,?\s+(\d{2,4}))?/i
+  );
+  if (engDmyMatch) {
+    const day = parseInt(engDmyMatch[1], 10);
+    const month = ENG_MONTH_MAP[engDmyMatch[2].toLowerCase()];
+    const year = engDmyMatch[3]
+      ? normalizeGregorianYear(parseInt(engDmyMatch[3], 10), fallbackYear)
+      : fallbackYear;
+    if (month && day >= 1 && day <= 31) {
+      return `${String(day).padStart(2, '0')}${String(month).padStart(2, '0')}${year}`;
+    }
+  }
+
+  const engMdyMatch = trimmed.match(
+    /(january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec)\s+(\d{1,2})(?:\s*(?:-|–|—|to)\s*\d{1,2})?(?:,?\s+(\d{2,4}))?/i
+  );
+  if (engMdyMatch) {
+    const month = ENG_MONTH_MAP[engMdyMatch[1].toLowerCase()];
+    const day = parseInt(engMdyMatch[2], 10);
+    const year = engMdyMatch[3]
+      ? normalizeGregorianYear(parseInt(engMdyMatch[3], 10), fallbackYear)
+      : fallbackYear;
+    if (month && day >= 1 && day <= 31) {
+      return `${String(day).padStart(2, '0')}${String(month).padStart(2, '0')}${year}`;
+    }
+  }
+
+  // 5. Generic Date fallback
+  const parsed = new Date(trimmed);
+  if (!isNaN(parsed.getTime())) {
+    const year = normalizeGregorianYear(parsed.getFullYear(), fallbackYear);
+    const month = String(parsed.getMonth() + 1).padStart(2, '0');
+    const day = String(parsed.getDate()).padStart(2, '0');
+    return `${day}${month}${year}`;
+  }
+
+  return null;
+}
+
+/**
+ * Resolves the primary event/usage date string from a quotation or record.
+ * Strictly prioritizes eventDate / usageDate / bookingDate / item usage dates before falling back to issueDate.
+ */
+export function resolveQuotationUsageDate(source?: QuotationDateSource | null): string | undefined {
+  if (!source) return undefined;
+
+  const directCandidates = [source.eventDate, source.usageDate, source.bookingDate, source.date];
+  for (const cand of directCandidates) {
+    if (typeof cand === 'string' && cand.trim() && parseDateStringToDDMMYYYY(cand, source.issueDate)) {
+      return cand.trim();
+    }
+  }
+
+  if (Array.isArray(source.items) && source.items.length > 0) {
+    const roomItem = source.items.find(
+      (it) =>
+        Boolean(it.roomId || it.roomName) ||
+        (it.description || '').includes('ค่าเช่าห้อง') ||
+        (it.description || '').includes('ค่าห้อง')
+    );
+    const orderedItems = roomItem
+      ? [roomItem, ...source.items.filter((it) => it !== roomItem)]
+      : source.items;
+    for (const item of orderedItems) {
+      const itemDate = item.usageDate || item.eventDate;
+      if (typeof itemDate === 'string' && itemDate.trim() && parseDateStringToDDMMYYYY(itemDate, source.issueDate)) {
+        return itemDate.trim();
+      }
+    }
+  }
+
+  if (typeof source.issueDate === 'string' && source.issueDate.trim()) {
+    return source.issueDate.trim();
+  }
+  return undefined;
+}
+
+/**
+ * Extracts the middle running sequence digits (3+ digits padded) from a quotation number.
+ * Examples:
+ * - "KX/004/12/69"   -> "004"
+ * - "KX/4/12/69"     -> "004"
+ * - "KX/2569/12/004" -> "004"
+ * - "KX-6912-004"    -> "004"
+ * - "KX-004"         -> "004"
+ */
+export function extractQuotationMiddleDigits(quoteNumber?: string): string {
+  const raw = String(quoteNumber || '').trim();
+  if (!raw) return '001';
+
+  const parts = raw.split(/[/\-_\s]+/).filter(Boolean);
+
+  // Format: KX/2569/12/004 (4+ segments where segment 2 is 4-digit year >= 2000)
+  if (parts.length >= 4 && /^\d{4}$/.test(parts[1]) && parseInt(parts[1], 10) >= 2000) {
+    return parts[3].replace(/\D/g, '').padStart(3, '0') || '001';
+  }
+
+  // Format: KX/004/12/69 (segment 2 is the running number)
+  if (parts.length >= 4 && /^\d{1,5}$/.test(parts[1])) {
+    return parts[1].padStart(3, '0');
+  }
+
+  // Format: KX-6912-004 (3 segments where segment 2 is YYMM/YYYY 4-digit block)
+  if (parts.length === 3 && /^\d{4}$/.test(parts[1]) && /^\d{1,5}$/.test(parts[2])) {
+    return parts[2].padStart(3, '0');
+  }
+
+  // General 2+ parts like KX-004 or KX/004/69
+  if (parts.length >= 2 && /^\d{1,5}$/.test(parts[1]) && !(parts[1].length === 4 && parseInt(parts[1], 10) >= 2000)) {
+    return parts[1].padStart(3, '0');
+  }
+
+  const candidate3 = parts.find((part) => /^\d{3}$/.test(part));
+  if (candidate3) return candidate3;
+
+  const candidateAny = parts.find(
+    (part) => /^\d{1,5}$/.test(part) && !(part.length === 4 && parseInt(part, 10) >= 2000)
+  );
+  if (candidateAny) return candidateAny.padStart(3, '0');
+
+  const allDigits = raw.replace(/\D/g, '');
+  if (allDigits) {
+    return allDigits.slice(-3).padStart(3, '0');
+  }
+
+  return '001';
 }
 
 /**
@@ -64,43 +362,44 @@ function sanitizeModernColorsInClone(clonedElement: HTMLElement) {
   }
 }
 
+/**
+ * Builds the canonical filename WITHOUT extension: e.g. "KX30122026-004"
+ */
+export function buildQuotationPdfBaseName(
+  quoteNumber: string,
+  selection: PDFPageSelection = 'both',
+  usageDateStr?: string,
+  fallbackIssueDateStr?: string
+): string {
+  const formattedDate =
+    parseDateStringToDDMMYYYY(usageDateStr, fallbackIssueDateStr) ||
+    parseDateStringToDDMMYYYY(fallbackIssueDateStr) ||
+    (() => {
+      const now = new Date();
+      return `${String(now.getDate()).padStart(2, '0')}${String(now.getMonth() + 1).padStart(2, '0')}${now.getFullYear()}`;
+    })();
+
+  const quoteNumberPart = extractQuotationMiddleDigits(quoteNumber);
+  const base = `KX${formattedDate}-${quoteNumberPart}`;
+  if (selection === 'quotation') {
+    return `${base}_ใบเสนอราคา`;
+  }
+  if (selection === 'annex') {
+    return `${base}_ข้อกำหนดและค่าปรับ`;
+  }
+  return base;
+}
+
+/**
+ * Builds the canonical PDF filename WITH `.pdf` extension: e.g. "KX30122026-004.pdf"
+ */
 export function buildQuotationPdfFileName(
   quoteNumber: string,
   selection: PDFPageSelection = 'both',
-  dateStr?: string
+  usageDateStr?: string,
+  fallbackIssueDateStr?: string
 ): string {
-  const sanitizeFileName = (str: string) =>
-    str.replace(/[/\\?%*:|"<>]/g, '-').trim();
-
-  const safeQuoteNo = sanitizeFileName(quoteNumber || 'Quotation');
-
-  const dateObj = dateStr && /^\d{4}-\d{2}-\d{2}/.test(dateStr)
-    ? new Date(`${dateStr.slice(0, 10)}T00:00:00`)
-    : new Date();
-  const validDate = isNaN(dateObj.getTime()) ? new Date() : dateObj;
-  const day = String(validDate.getDate()).padStart(2, '0');
-  const month = String(validDate.getMonth() + 1).padStart(2, '0');
-  const year = validDate.getFullYear();
-  const formattedDate = `${day}${month}${year}`;
-
-  const parts = (quoteNumber || '').trim().split(/[/-]/).filter(Boolean);
-  let quoteNumberPart = safeQuoteNo;
-  if (parts.length >= 4 && /^\d{4}$/.test(parts[1]) && parseInt(parts[1], 10) >= 2000) {
-    quoteNumberPart = parts[3];
-  } else if (parts.length >= 4 && /^\d+$/.test(parts[1])) {
-    quoteNumberPart = parts[1];
-  } else {
-    quoteNumberPart =
-      parts.find((part) => /^\d{3,5}$/.test(part)) || parts[parts.length - 1] || safeQuoteNo;
-  }
-
-  let fileName = `KX${formattedDate}-${quoteNumberPart}.pdf`;
-  if (selection === 'quotation') {
-    fileName = `KX${formattedDate}-${quoteNumberPart}_ใบเสนอราคา.pdf`;
-  } else if (selection === 'annex') {
-    fileName = `KX${formattedDate}-${quoteNumberPart}_ข้อกำหนดและค่าปรับ.pdf`;
-  }
-  return fileName;
+  return `${buildQuotationPdfBaseName(quoteNumber, selection, usageDateStr, fallbackIssueDateStr)}.pdf`;
 }
 
 function arrayBufferToBase64(buffer: ArrayBuffer): string {
@@ -124,6 +423,10 @@ async function generatePDFDocument({
   quoteNumber,
   customerName: _customerName,
   issueDate,
+  eventDate,
+  usageDate,
+  bookingDate,
+  items,
   onProgress,
 }: ExportPDFParams) {
   // 1. Wait for web fonts to be completely ready
@@ -153,7 +456,20 @@ async function generatePDFDocument({
   const a4WidthMm = 210;
   const a4HeightMm = 297;
 
-  const fileName = buildQuotationPdfFileName(quoteNumber, selection, issueDate);
+  const resolvedUsageDate = resolveQuotationUsageDate({
+    eventDate,
+    usageDate,
+    bookingDate,
+    items,
+    issueDate,
+  });
+  const baseName = buildQuotationPdfBaseName(quoteNumber, selection, resolvedUsageDate, issueDate);
+  const fileName = `${baseName}.pdf`;
+  try {
+    pdf.setProperties({ title: baseName });
+  } catch {
+    // ignore property setter errors
+  }
 
   const isMobileOrLine =
     typeof navigator !== 'undefined' &&

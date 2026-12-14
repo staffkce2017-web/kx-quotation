@@ -29,7 +29,13 @@ import {
   ExternalLink,
   Link2,
 } from 'lucide-react';
-import { PDFPageSelection, generateAndDownloadPDF } from '../utils/pdfExport';
+import {
+  PDFPageSelection,
+  generateAndDownloadPDF,
+  buildQuotationPdfBaseName,
+  buildQuotationPdfFileName,
+  resolveQuotationUsageDate,
+} from '../utils/pdfExport';
 import { QRCodeCanvas } from './QRCodeCanvas';
 import { generatePromptPayPayload } from '../utils/promptpay';
 import { formatCurrency } from '../utils/thaiBahtText';
@@ -93,6 +99,23 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
       setDocQuotation(sanitizeQuotationFoodItems(quotation));
     }
   }, [quotation]);
+
+  useEffect(() => {
+    if (!isOpen || !docQuotation || typeof document === 'undefined') return;
+    const prevTitle = document.title;
+    const usageDate = resolveQuotationUsageDate(docQuotation);
+    const pageSel: PDFPageSelection =
+      activePage === 'quotation' ? 'quotation' : activePage === 'annex' ? 'annex' : 'both';
+    document.title = buildQuotationPdfBaseName(
+      docQuotation.quoteNumber || 'Quotation',
+      pageSel,
+      usageDate,
+      docQuotation.issueDate
+    );
+    return () => {
+      document.title = prevTitle;
+    };
+  }, [isOpen, docQuotation, activePage]);
 
   // Quick QR Editor Modal State
   const [isQREditModalOpen, setIsQREditModalOpen] = useState(false);
@@ -211,10 +234,22 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
         quoteNumber: docQuotation.quoteNumber,
         customerName: docQuotation.customer.name,
         issueDate: docQuotation.issueDate,
+        eventDate: docQuotation.eventDate,
+        usageDate: docQuotation.usageDate,
+        items: docQuotation.items,
         onProgress: setPdfProgress,
       });
 
-      if (base64Data && (pdfSelection === 'both' || !drivePdfUrl)) {
+      const updatedMs = docQuotation.updatedAt ? Date.parse(docQuotation.updatedAt) : 0;
+      const fileUpdatedMs = docQuotation.fileUpdatedAt ? Date.parse(docQuotation.fileUpdatedAt) : 0;
+      const isDriveStaleOrRenamed =
+        !drivePdfUrl ||
+        docQuotation.fileName !== fileName ||
+        (Number.isFinite(updatedMs) &&
+          Number.isFinite(fileUpdatedMs) &&
+          updatedMs - fileUpdatedMs > 5000);
+
+      if (base64Data && pdfSelection === 'both' && isDriveStaleOrRenamed) {
         setPdfProgress('กำลังอัปโหลดไฟล์ PDF ไปยัง Google Drive...');
         const uploadRes = await uploadQuotationPdfToDrive({
           fileName,
@@ -237,7 +272,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
             driveUrl: uploadRes.url,
             fileUrl: uploadRes.url,
             pdfUrl: uploadRes.url,
-            fileName: uploadRes.fileName || fileName,
+            fileName,
             fileUpdatedAt: fileUpdatedIso,
             updatedAt: fileUpdatedIso,
           };
@@ -312,10 +347,15 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
   };
 
   const getFileNamePreview = () => {
-    const safeNo = quotation.quoteNumber.replace(/[/\\?%*:|"<>]/g, '-');
-    if (pdfSelection === 'quotation') return `${safeNo}_ใบเสนอราคา.pdf`;
-    if (pdfSelection === 'annex') return `${safeNo}_ข้อกำหนดและค่าปรับ.pdf`;
-    return `${safeNo}.pdf (2 หน้าครบชุด)`;
+    const usageDate = resolveQuotationUsageDate(docQuotation);
+    const previewName = buildQuotationPdfFileName(
+      docQuotation.quoteNumber || 'Quotation',
+      pdfSelection,
+      usageDate,
+      docQuotation.issueDate
+    );
+    if (pdfSelection === 'both') return `${previewName} (2 หน้าครบชุด)`;
+    return previewName;
   };
 
   return (

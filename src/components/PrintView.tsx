@@ -4,7 +4,12 @@ import { QuotationDocument } from './QuotationDocument';
 import { AnnexDocument } from './AnnexDocument';
 import { ScaledDocumentFrame } from './ScaledDocumentFrame';
 import { Printer, X, Download, Loader2, FileText } from 'lucide-react';
-import { generateAndDownloadPDF, PDFPageSelection } from '../utils/pdfExport';
+import {
+  generateAndDownloadPDF,
+  PDFPageSelection,
+  buildQuotationPdfBaseName,
+  resolveQuotationUsageDate,
+} from '../utils/pdfExport';
 import { getVersionedDriveUrl } from '../utils/driveQuotationUpload';
 
 interface PrintViewProps {
@@ -26,6 +31,21 @@ export const PrintView: React.FC<PrintViewProps> = ({
   const selectedPage: PDFPageSelection = page === 'quotation' || page === 'annex' ? page : 'both';
   const drivePdfUrl = getVersionedDriveUrl(quotation);
 
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const prevTitle = document.title;
+    const usageDate = resolveQuotationUsageDate(quotation);
+    document.title = buildQuotationPdfBaseName(
+      quotation.quoteNumber || 'Quotation',
+      selectedPage,
+      usageDate,
+      quotation.issueDate
+    );
+    return () => {
+      document.title = prevTitle;
+    };
+  }, [quotation, selectedPage]);
+
   const handleDownloadPDF = async () => {
     setIsDownloading(true);
     setPdfError('');
@@ -37,6 +57,9 @@ export const PrintView: React.FC<PrintViewProps> = ({
         quoteNumber: quotation.quoteNumber,
         customerName: quotation.customer.name,
         issueDate: quotation.issueDate,
+        eventDate: quotation.eventDate,
+        usageDate: quotation.usageDate,
+        items: quotation.items,
       });
     } catch (err) {
       console.error('Download error in print view:', err);

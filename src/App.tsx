@@ -952,15 +952,21 @@ function AppContent() {
       cleanBookingId || cleanBookingCode || cleanConfirmNo || undefined;
     const normalizedQuoteNumber =
       saved.quoteNumber?.trim() || getNextQuotationNumber(quotations, saved.issueDate);
+    const cleanedItems = deduplicateFoodItems(saved.items || []);
     const links = buildQuotationLinks(
       saved.id,
       cleanBookingId,
       normalizedQuoteNumber,
       saved.issueDate,
       undefined,
-      { confirmationNumber: cleanConfirmNo, bookingCode: cleanBookingCode }
+      {
+        confirmationNumber: cleanConfirmNo,
+        bookingCode: cleanBookingCode,
+        eventDate: saved.eventDate,
+        usageDate: saved.usageDate,
+        items: cleanedItems,
+      }
     );
-    const cleanedItems = deduplicateFoodItems(saved.items || []);
     const totalAmount = computeItemsTotalAmount(cleanedItems);
     const nowIso = new Date().toISOString();
     const issuedAt = saved.issuedAt || saved.createdAt || nowIso;
@@ -968,7 +974,9 @@ function AppContent() {
     const resolvedFileId = saved.fileId?.trim() || undefined;
     const resolvedFileUrl = resolvedDriveUrl || links.fileUrl;
     const resolvedPdfUrl = resolvedDriveUrl || links.pdfUrl;
-    const resolvedFileName = saved.fileName?.trim() || links.fileName;
+    const resolvedFileName = isRealQuotationNumberToken(normalizedQuoteNumber)
+      ? links.fileName
+      : saved.fileName?.trim() || links.fileName;
     const resolvedFileUpdatedAt = saved.fileUpdatedAt?.trim() || undefined;
 
     const enrichedSaved: Quotation = createCompactQuotationSnapshot({

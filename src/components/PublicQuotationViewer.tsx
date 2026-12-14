@@ -25,7 +25,12 @@ import {
   createCompactQuotationSnapshot,
 } from '../utils/bookingParams';
 import { sanitizeQuotationFoodItems, computeItemsTotalAmount } from '../utils/foodDeduplication';
-import { generateAndDownloadPDF, PDFPageSelection } from '../utils/pdfExport';
+import {
+  generateAndDownloadPDF,
+  PDFPageSelection,
+  buildQuotationPdfBaseName,
+  resolveQuotationUsageDate,
+} from '../utils/pdfExport';
 import {
   getVersionedDriveUrl,
   appendCacheBuster,
@@ -415,6 +420,21 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
     : '';
   const drivePdfUrl = resolvedQuotation ? getVersionedDriveUrl(resolvedQuotation) : undefined;
 
+  useEffect(() => {
+    if (!resolvedQuotation || typeof document === 'undefined') return;
+    const prevTitle = document.title;
+    const usageDate = resolveQuotationUsageDate(resolvedQuotation);
+    document.title = buildQuotationPdfBaseName(
+      resolvedQuotation.quoteNumber || 'Quotation',
+      activePage,
+      usageDate,
+      resolvedQuotation.issueDate
+    );
+    return () => {
+      document.title = prevTitle;
+    };
+  }, [resolvedQuotation, activePage]);
+
   // Clean bloated query parameters from browser URL once persistent quotation data is loaded
   useEffect(() => {
     if (!resolvedQuotation || !resolvedFromPersistentSource || typeof window === 'undefined') {
@@ -490,6 +510,9 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
         quoteNumber: resolvedQuotation.quoteNumber,
         customerName: resolvedQuotation.customer.name,
         issueDate: resolvedQuotation.issueDate,
+        eventDate: resolvedQuotation.eventDate,
+        usageDate: resolvedQuotation.usageDate,
+        items: resolvedQuotation.items,
       });
     } catch (err) {
       console.error('Public PDF generation error:', err);

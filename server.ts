@@ -851,45 +851,153 @@ function getRequestBaseUrl(req: express.Request): string {
   return `${proto}://${host.split(',')[0].trim()}`;
 }
 
-function buildPdfFileNameServer(quoteNumber?: string, issueDate?: string, fallbackId?: string): string {
-  const numStr = String(quoteNumber || '').trim();
-  const parts = numStr.split(/[/-]/).filter(Boolean);
-  let seq = '001';
-  if (parts.length >= 4 && /^\d{4}$/.test(parts[1]) && parseInt(parts[1], 10) >= 2000) {
-    seq = parts[3].padStart(3, '0');
-  } else if (parts.length >= 4 && /^\d+$/.test(parts[1])) {
-    seq = parts[1].padStart(3, '0');
-  } else {
-    const candidate = parts.find((p) => /^\d{3,5}$/.test(p));
-    if (candidate) {
-      seq = candidate.padStart(3, '0');
-    } else {
-      const digits = numStr.replace(/\D/g, '');
-      if (digits) seq = digits.slice(-3).padStart(3, '0');
+const THAI_MONTH_MAP_SERVER: Record<string, number> = {
+  มกราคม: 1, 'ม.ค.': 1, 'ม.ค': 1, มค: 1,
+  กุมภาพันธ์: 2, 'ก.พ.': 2, 'ก.พ': 2, กพ: 2,
+  มีนาคม: 3, 'มี.ค.': 3, 'มี.ค': 3, มีค: 3,
+  เมษายน: 4, 'เม.ย.': 4, 'เม.ย': 4, เมย: 4,
+  พฤษภาคม: 5, 'พ.ค.': 5, 'พ.ค': 5, พค: 5,
+  มิถุนายน: 6, 'มิ.ย.': 6, 'มิ.ย': 6, มิย: 6,
+  กรกฎาคม: 7, 'ก.ค.': 7, 'ก.ค': 7, กค: 7,
+  สิงหาคม: 8, 'ส.ค.': 8, 'ส.ค': 8, สค: 8,
+  กันยายน: 9, 'ก.ย.': 9, 'ก.ย': 9, กย: 9,
+  ตุลาคม: 10, 'ต.ค.': 10, 'ต.ค': 10, ตค: 10,
+  พฤศจิกายน: 11, 'พ.ย.': 11, 'พ.ย': 11, พย: 11,
+  ธันวาคม: 12, 'ธ.ค.': 12, 'ธ.ค': 12, ธค: 12,
+};
+
+const ENG_MONTH_MAP_SERVER: Record<string, number> = {
+  january: 1, jan: 1, february: 2, feb: 2, march: 3, mar: 3,
+  april: 4, apr: 4, may: 5, june: 6, jun: 6, july: 7, jul: 7,
+  august: 8, aug: 8, september: 9, sep: 9, sept: 9,
+  october: 10, oct: 10, november: 11, nov: 11, december: 12, dec: 12,
+};
+
+function normalizeGregorianYearServer(rawYear: number, fallbackYear: number): number {
+  if (!Number.isFinite(rawYear) || rawYear <= 0) return fallbackYear;
+  let y = Math.trunc(rawYear);
+  if (y < 100) y = y >= 40 ? 2500 + y : 2000 + y;
+  if (y > 2400) y -= 543;
+  return y >= 1900 && y <= 2200 ? y : fallbackYear;
+}
+
+function parseDateToDDMMYYYYServer(rawDate?: string, fallbackDate?: string): string | null {
+  if (!rawDate || typeof rawDate !== 'string') return null;
+  const trimmed = rawDate.trim();
+  if (!trimmed) return null;
+
+  const fallbackYear = (() => {
+    if (fallbackDate) {
+      const m = fallbackDate.trim().match(/^(\d{4})-/);
+      if (m) {
+        const y = parseInt(m[1], 10);
+        return y > 2400 ? y - 543 : y;
+      }
+    }
+    return new Date().getFullYear();
+  })();
+
+  const isoMatch = trimmed.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (isoMatch) {
+    const y = normalizeGregorianYearServer(parseInt(isoMatch[1], 10), fallbackYear);
+    const m = parseInt(isoMatch[2], 10);
+    const d = parseInt(isoMatch[3], 10);
+    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+      return `${String(d).padStart(2, '0')}${String(m).padStart(2, '0')}${y}`;
     }
   }
 
-  let dd: string;
-  let mm: string;
-  let yyyy: number;
-  const ymd = issueDate?.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (ymd) {
-    yyyy = parseInt(ymd[1], 10);
-    if (yyyy > 2400) yyyy -= 543;
-    mm = ymd[2];
-    dd = ymd[3];
-  } else {
-    const d = issueDate ? new Date(issueDate) : new Date();
-    const validDate = isNaN(d.getTime()) ? new Date() : d;
-    dd = String(validDate.getDate()).padStart(2, '0');
-    mm = String(validDate.getMonth() + 1).padStart(2, '0');
-    yyyy = validDate.getFullYear();
+  const dmyMatch = trimmed.match(/(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})/);
+  if (dmyMatch) {
+    const d = parseInt(dmyMatch[1], 10);
+    const m = parseInt(dmyMatch[2], 10);
+    const y = normalizeGregorianYearServer(parseInt(dmyMatch[3], 10), fallbackYear);
+    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+      return `${String(d).padStart(2, '0')}${String(m).padStart(2, '0')}${y}`;
+    }
   }
 
-  if (!numStr && fallbackId) {
-    return `${fallbackId.replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`;
+  const thaiMatch = trimmed.match(
+    /(\d{1,2})(?:\s*(?:-|–|—|ถึง|to|,|และ)\s*\d{1,2})*\s+(มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม|ม\.?ค\.?|ก\.?พ\.?|มี\.?ค\.?|เม\.?ย\.?|พ\.?ค\.?|มิ\.?ย\.?|ก\.?ค\.?|ส\.?ค\.?|ก\.?ย\.?|ต\.?ค\.?|พ\.?ย\.?|ธ\.?ค\.?)(?:\s+(\d{2,4}))?/i
+  );
+  if (thaiMatch) {
+    const d = parseInt(thaiMatch[1], 10);
+    const token = thaiMatch[2].replace(/\s+/g, '');
+    const m = THAI_MONTH_MAP_SERVER[token] || THAI_MONTH_MAP_SERVER[token.replace(/\.$/, '')];
+    const y = thaiMatch[3] ? normalizeGregorianYearServer(parseInt(thaiMatch[3], 10), fallbackYear) : fallbackYear;
+    if (m && d >= 1 && d <= 31) {
+      return `${String(d).padStart(2, '0')}${String(m).padStart(2, '0')}${y}`;
+    }
   }
-  return `KX${dd}${mm}${yyyy}-${seq}.pdf`;
+
+  const engDmyMatch = trimmed.match(
+    /(\d{1,2})(?:\s*(?:-|–|—|to|,|and)\s*\d{1,2})*\s+(january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec)(?:,?\s+(\d{2,4}))?/i
+  );
+  if (engDmyMatch) {
+    const d = parseInt(engDmyMatch[1], 10);
+    const m = ENG_MONTH_MAP_SERVER[engDmyMatch[2].toLowerCase()];
+    const y = engDmyMatch[3] ? normalizeGregorianYearServer(parseInt(engDmyMatch[3], 10), fallbackYear) : fallbackYear;
+    if (m && d >= 1 && d <= 31) {
+      return `${String(d).padStart(2, '0')}${String(m).padStart(2, '0')}${y}`;
+    }
+  }
+
+  const parsed = new Date(trimmed);
+  if (!isNaN(parsed.getTime())) {
+    const y = normalizeGregorianYearServer(parsed.getFullYear(), fallbackYear);
+    const m = String(parsed.getMonth() + 1).padStart(2, '0');
+    const d = String(parsed.getDate()).padStart(2, '0');
+    return `${d}${m}${y}`;
+  }
+  return null;
+}
+
+function extractMiddleDigitsServer(quoteNumber?: string): string {
+  const numStr = String(quoteNumber || '').trim();
+  if (!numStr) return '001';
+  const parts = numStr.split(/[/\-_\s]+/).filter(Boolean);
+
+  if (parts.length >= 4 && /^\d{4}$/.test(parts[1]) && parseInt(parts[1], 10) >= 2000) {
+    return parts[3].replace(/\D/g, '').padStart(3, '0') || '001';
+  }
+  if (parts.length >= 4 && /^\d{1,5}$/.test(parts[1])) {
+    return parts[1].padStart(3, '0');
+  }
+  if (parts.length === 3 && /^\d{4}$/.test(parts[1]) && /^\d{1,5}$/.test(parts[2])) {
+    return parts[2].padStart(3, '0');
+  }
+  if (parts.length >= 2 && /^\d{1,5}$/.test(parts[1]) && !(parts[1].length === 4 && parseInt(parts[1], 10) >= 2000)) {
+    return parts[1].padStart(3, '0');
+  }
+  const cand3 = parts.find((p) => /^\d{3}$/.test(p));
+  if (cand3) return cand3;
+  const candAny = parts.find((p) => /^\d{1,5}$/.test(p) && !(p.length === 4 && parseInt(p, 10) >= 2000));
+  if (candAny) return candAny.padStart(3, '0');
+  const digits = numStr.replace(/\D/g, '');
+  if (digits) return digits.slice(-3).padStart(3, '0');
+  return '001';
+}
+
+function buildPdfFileNameServer(
+  quoteNumber?: string,
+  usageDate?: string,
+  fallbackId?: string,
+  issueDate?: string
+): string {
+  const numStr = String(quoteNumber || '').trim();
+  const formattedDate =
+    parseDateToDDMMYYYYServer(usageDate, issueDate) ||
+    parseDateToDDMMYYYYServer(issueDate) ||
+    (() => {
+      const now = new Date();
+      return `${String(now.getDate()).padStart(2, '0')}${String(now.getMonth() + 1).padStart(2, '0')}${now.getFullYear()}`;
+    })();
+
+  if (!numStr && fallbackId) {
+    return `KX${formattedDate}-${fallbackId.replace(/[^a-zA-Z0-9_-]/g, '').slice(-3).padStart(3, '0')}.pdf`;
+  }
+  const seq = extractMiddleDigitsServer(numStr);
+  return `KX${formattedDate}-${seq}.pdf`;
 }
 
 function isRealQuoteNumberServer(val?: string): boolean {
@@ -906,7 +1014,8 @@ function buildLinksForRecord(
   quoteNumber?: string,
   issueDate?: string,
   confirmationNumber?: string,
-  bookingCode?: string
+  bookingCode?: string,
+  usageDate?: string
 ) {
   const base = getRequestBaseUrl(req);
   const sp = new URLSearchParams();
@@ -949,7 +1058,7 @@ function buildLinksForRecord(
   const apiUrl = apiLookupKey
     ? `${base}/api/booking-quotations/${encodeURIComponent(apiLookupKey)}`
     : `${base}/api/quotations/${encodeURIComponent(quotationId)}`;
-  const fileName = buildPdfFileNameServer(quoteNumber, issueDate, quotationId);
+  const fileName = buildPdfFileNameServer(quoteNumber, usageDate || issueDate, quotationId, issueDate);
   return { documentUrl, quotationUrl, fileUrl, pdfUrl, fileName, viewUrl, printUrl, apiUrl };
 }
 
@@ -1704,6 +1813,14 @@ async function startServer() {
       ).trim();
       const resolvedIssueDate =
         record?.issueDate || quotation?.issueDate || new Date().toISOString().split('T')[0];
+      const resolvedUsageDate = String(
+        quotation?.eventDate ||
+          quotation?.usageDate ||
+          record?.eventDate ||
+          quotation?.items?.[0]?.usageDate ||
+          quotation?.items?.[0]?.eventDate ||
+          resolvedIssueDate
+      ).trim();
 
       const links = buildLinksForRecord(
         req,
@@ -1712,7 +1829,8 @@ async function startServer() {
         resolvedQuoteNumber,
         resolvedIssueDate,
         rawConfirmNo || undefined,
-        rawBookingCode || undefined
+        rawBookingCode || undefined,
+        resolvedUsageDate
       );
       const totalAmount =
         typeof record?.totalAmount === 'number'
@@ -1739,10 +1857,11 @@ async function startServer() {
       const resolvedDriveUrl = driveCandidate ? String(driveCandidate).trim() : undefined;
       const resolvedFileUrl = resolvedDriveUrl || links.fileUrl;
       const resolvedPdfUrl = resolvedDriveUrl || links.pdfUrl;
-      const resolvedFileName =
-        (typeof record?.fileName === 'string' && record.fileName.trim()) ||
-        (typeof quotation?.fileName === 'string' && quotation.fileName.trim()) ||
-        links.fileName;
+      const resolvedFileName = isRealQuoteNumberServer(resolvedQuoteNumber)
+        ? links.fileName
+        : (typeof record?.fileName === 'string' && record.fileName.trim()) ||
+          (typeof quotation?.fileName === 'string' && quotation.fileName.trim()) ||
+          links.fileName;
       const resolvedFileUpdatedAt =
         (typeof record?.fileUpdatedAt === 'string' && record.fileUpdatedAt.trim()) ||
         (typeof quotation?.fileUpdatedAt === 'string' && quotation.fileUpdatedAt.trim()) ||
@@ -1909,7 +2028,7 @@ async function startServer() {
         pdfUrl: record?.pdfUrl || resolvedPdfUrl,
         driveUrl: record?.driveUrl || resolvedDriveUrl,
         fileId: record?.fileId || resolvedFileId,
-        fileName: record?.fileName || resolvedFileName,
+        fileName: resolvedFileName,
         fileUpdatedAt: record?.fileUpdatedAt || resolvedFileUpdatedAt,
         issuedAt: record?.issuedAt || issuedAt,
         viewUrl: record?.viewUrl || links.viewUrl,

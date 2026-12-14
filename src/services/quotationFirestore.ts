@@ -157,6 +157,9 @@ export function buildBookingQuotationRecord(
     {
       confirmationNumber: cleanConfirmNo,
       bookingCode: cleanBookingCode,
+      eventDate: quotation.eventDate,
+      usageDate: quotation.usageDate,
+      items: cleanedItems,
     }
   );
   const nowIso = new Date().toISOString();
@@ -165,7 +168,9 @@ export function buildBookingQuotationRecord(
   const resolvedFileId = quotation.fileId?.trim() || undefined;
   const resolvedFileUrl = resolvedDriveUrl || links.fileUrl;
   const resolvedPdfUrl = resolvedDriveUrl || links.pdfUrl;
-  const resolvedFileName = quotation.fileName?.trim() || links.fileName;
+  const resolvedFileName = isRealQuotationNumberToken(quotation.quoteNumber)
+    ? links.fileName
+    : quotation.fileName?.trim() || links.fileName;
   const resolvedFileUpdatedAt = quotation.fileUpdatedAt?.trim() || undefined;
   const compactSnapshot = createCompactQuotationSnapshot({
     ...quotation,
@@ -595,15 +600,21 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
   const cleanBookingId = quotation.bookingId?.trim() || undefined;
   const cleanBookingCode = quotation.bookingCode?.trim() || undefined;
   const cleanConfirmNo = quotation.confirmationNumber?.trim() || undefined;
+  const cleanedItems = deduplicateFoodItems(quotation.items || []);
   const links = buildQuotationLinks(
     quotation.id,
     cleanBookingId,
     normalizedQuoteNumber,
     quotation.issueDate,
     undefined,
-    { confirmationNumber: cleanConfirmNo, bookingCode: cleanBookingCode }
+    {
+      confirmationNumber: cleanConfirmNo,
+      bookingCode: cleanBookingCode,
+      eventDate: quotation.eventDate,
+      usageDate: quotation.usageDate,
+      items: cleanedItems,
+    }
   );
-  const cleanedItems = deduplicateFoodItems(quotation.items || []);
   const totalAmount = computeItemsTotalAmount(cleanedItems);
   const nowIso = new Date().toISOString();
   const issuedAt = quotation.issuedAt || nowIso;
@@ -611,7 +622,9 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
   const resolvedFileId = quotation.fileId?.trim() || undefined;
   const resolvedFileUrl = resolvedDriveUrl || links.fileUrl;
   const resolvedPdfUrl = resolvedDriveUrl || links.pdfUrl;
-  const resolvedFileName = quotation.fileName?.trim() || links.fileName;
+  const resolvedFileName = isRealQuotationNumberToken(normalizedQuoteNumber)
+    ? links.fileName
+    : quotation.fileName?.trim() || links.fileName;
   const resolvedFileUpdatedAt = quotation.fileUpdatedAt?.trim() || undefined;
 
   const updatedQuotation: Quotation = createCompactQuotationSnapshot({

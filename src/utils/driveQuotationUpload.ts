@@ -127,9 +127,11 @@ function normalizeUploadResponse(raw: any, fallbackFileName: string): DriveQuota
   }
   const url = typeof raw.url === 'string' ? raw.url.trim() : '';
   const fileId = typeof raw.fileId === 'string' ? raw.fileId.trim() : '';
+  const rawName = typeof raw.fileName === 'string' ? raw.fileName.trim() : '';
+  const isCanonicalPattern = (name: string) => /^KX\d{8}-\d+/i.test(name);
   const fileName =
-    typeof raw.fileName === 'string' && raw.fileName.trim()
-      ? raw.fileName.trim()
+    rawName && (!isCanonicalPattern(fallbackFileName) || isCanonicalPattern(rawName))
+      ? rawName
       : fallbackFileName;
   const ok = Boolean(raw.success) && Boolean(url || fileId);
   if (!ok) {

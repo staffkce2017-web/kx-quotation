@@ -3069,6 +3069,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
         quoteNumber: cleanQuoteNumber,
         customerName: quotationToSave.customer?.name || '',
         issueDate: quotationToSave.issueDate,
+        eventDate: quotationToSave.eventDate,
+        usageDate: quotationToSave.usageDate,
+        items: quotationToSave.items,
         onProgress: (msg) => setSaveProgressText(msg),
       });
 
@@ -3100,7 +3103,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
           driveUrl: uploadRes.url,
           fileUrl: uploadRes.url,
           pdfUrl: uploadRes.url,
-          fileName: uploadRes.fileName || pdfResult.fileName,
+          fileName: pdfResult.fileName,
           fileUpdatedAt: fileUpdatedIso,
           updatedAt: fileUpdatedIso,
         };
@@ -3108,7 +3111,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
         console.warn('Google Drive upload notice (non-blocking):', uploadRes.error);
         quotationToSave = {
           ...quotationToSave,
-          fileName: quotationToSave.fileName || pdfResult.fileName,
+          fileName: pdfResult.fileName,
         };
       }
     } catch (pdfErr) {
