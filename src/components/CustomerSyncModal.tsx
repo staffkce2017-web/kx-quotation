@@ -295,83 +295,83 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
   });
 
   return (
-    <div className="fixed inset-0 bg-neutral-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
-      <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-neutral-200 overflow-hidden">
+    <div className="fixed inset-0 bg-[#000000]/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
+      <div className="bg-[#ffffff] rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-[#999ca3]/40 overflow-hidden">
         {/* Header */}
-        <div className="p-5 border-b border-neutral-200 bg-neutral-50/70 flex items-center justify-between">
+        <div className="p-5 border-b border-[#999ca3]/25 bg-[#31393b] text-[#ffffff] flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-900 border border-amber-500/20 flex items-center justify-center">
-              <Database className="w-5 h-5 text-amber-600" />
+            <div className="w-10 h-10 rounded-xl bg-[#e16236] text-[#ffffff] flex items-center justify-center shadow-xs">
+              <Database className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold text-neutral-900">
+                <h2 className="text-base font-bold text-[#ffffff]">
                   ฐานข้อมูลลูกค้า & ดึงข้อมูลอัตโนมัติ
                 </h2>
-                <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200 font-semibold">
+                <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#ffffff]/10 text-[#ffffff] border border-[#ffffff]/20 font-semibold tabular-nums">
                   {customers.length} รายการ
                 </span>
               </div>
-              <p className="text-xs text-neutral-500 mt-0.5">
+              <p className="text-xs text-[#999ca3] mt-0.5">
                 พิมพ์รหัสลูกค้าในใบเสนอราคาเพื่อดึง ชื่อบริษัท ที่อยู่ เลขผู้เสียภาษี และผู้ติดต่อได้ทันที
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200/60 transition-colors"
+            className="p-1.5 rounded-lg text-[#999ca3] hover:text-[#ffffff] hover:bg-[#ffffff]/10 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex border-b border-neutral-200 px-5 bg-white gap-2 pt-2">
+        <div className="flex flex-wrap border-b border-[#999ca3]/30 px-5 bg-[#f8f9fa] gap-2 pt-2">
           <button
             onClick={() => { setActiveTab('link'); setEditingCustomer(null); setIsAddingNew(false); }}
-            className={`px-3 py-2 text-xs font-bold border-b-2 flex items-center gap-1.5 transition-colors ${
+            className={`px-3 py-2 text-xs font-bold border-b-2 flex items-center gap-1.5 transition-colors cursor-pointer ${
               activeTab === 'link'
-                ? 'border-neutral-900 text-neutral-900'
-                : 'border-transparent text-neutral-500 hover:text-neutral-900'
+                ? 'border-[#e16236] text-[#000000]'
+                : 'border-transparent text-[#31393b]/70 hover:text-[#000000]'
             }`}
           >
-            <Link2 className="w-3.5 h-3.5" />
+            <Link2 className="w-3.5 h-3.5 text-[#e16236]" />
             ดึงข้อมูลจากลิงก์ (Google Sheets)
           </button>
 
           <button
             onClick={() => { setActiveTab('file'); setEditingCustomer(null); setIsAddingNew(false); }}
-            className={`px-3 py-2 text-xs font-bold border-b-2 flex items-center gap-1.5 transition-colors ${
+            className={`px-3 py-2 text-xs font-bold border-b-2 flex items-center gap-1.5 transition-colors cursor-pointer ${
               activeTab === 'file'
-                ? 'border-neutral-900 text-neutral-900'
-                : 'border-transparent text-neutral-500 hover:text-neutral-900'
+                ? 'border-[#e16236] text-[#000000]'
+                : 'border-transparent text-[#31393b]/70 hover:text-[#000000]'
             }`}
           >
-            <Upload className="w-3.5 h-3.5" />
+            <Upload className="w-3.5 h-3.5 text-[#31393b]" />
             นำเข้าไฟล์ CSV / Excel
           </button>
 
           <button
             onClick={() => { setActiveTab('paste'); setEditingCustomer(null); setIsAddingNew(false); }}
-            className={`px-3 py-2 text-xs font-bold border-b-2 flex items-center gap-1.5 transition-colors ${
+            className={`px-3 py-2 text-xs font-bold border-b-2 flex items-center gap-1.5 transition-colors cursor-pointer ${
               activeTab === 'paste'
-                ? 'border-neutral-900 text-neutral-900'
-                : 'border-transparent text-neutral-500 hover:text-neutral-900'
+                ? 'border-[#e16236] text-[#000000]'
+                : 'border-transparent text-[#31393b]/70 hover:text-[#000000]'
             }`}
           >
-            <ClipboardPaste className="w-3.5 h-3.5" />
+            <ClipboardPaste className="w-3.5 h-3.5 text-[#31393b]" />
             วางข้อความ / ฟอร์ม
           </button>
 
           <button
             onClick={() => setActiveTab('list')}
-            className={`px-3 py-2 text-xs font-bold border-b-2 flex items-center gap-1.5 transition-colors ${
+            className={`px-3 py-2 text-xs font-bold border-b-2 flex items-center gap-1.5 transition-colors cursor-pointer ${
               activeTab === 'list'
-                ? 'border-neutral-900 text-neutral-900'
-                : 'border-transparent text-neutral-500 hover:text-neutral-900'
+                ? 'border-[#e16236] text-[#000000]'
+                : 'border-transparent text-[#31393b]/70 hover:text-[#000000]'
             }`}
           >
-            <Users className="w-3.5 h-3.5" />
+            <Users className="w-3.5 h-3.5 text-[#31393b]" />
             รายชื่อลูกค้าทั้งหมด ({customers.length})
           </button>
         </div>
@@ -381,19 +381,19 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
           <div
             className={`mx-5 mt-4 p-3 rounded-lg text-xs flex items-start gap-2 border ${
               syncMessage.type === 'success'
-                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                : 'bg-rose-50 text-rose-800 border-rose-200'
+                ? 'bg-[#f8f9fa] text-[#000000] border-[#31393b]/35'
+                : 'bg-[#f8f9fa] text-[#e16236] border-[#e16236]'
             }`}
           >
             {syncMessage.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+              <CheckCircle2 className="w-4 h-4 text-[#e16236] shrink-0 mt-0.5" />
             ) : (
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <AlertCircle className="w-4 h-4 text-[#e16236] shrink-0 mt-0.5" />
             )}
             <div className="flex-1 font-medium">{syncMessage.text}</div>
             <button
               onClick={() => setSyncMessage(null)}
-              className="text-neutral-400 hover:text-neutral-700"
+              className="text-[#999ca3] hover:text-[#000000]"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -405,16 +405,16 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
           {/* TAB 1: Link Sync */}
           {activeTab === 'link' && (
             <div className="space-y-4">
-              <div className="bg-amber-50/60 border border-amber-200 rounded-xl p-4">
-                <h3 className="font-bold text-amber-950 flex items-center gap-1.5 mb-1 text-xs">
-                  <Sparkles className="w-4 h-4 text-amber-600" />
+              <div className="bg-[#f8f9fa] border border-[#999ca3]/35 rounded-xl p-4">
+                <h3 className="font-bold text-[#000000] flex items-center gap-1.5 mb-1.5 text-xs">
+                  <Sparkles className="w-4 h-4 text-[#e16236]" />
                   วิธีเชื่อมต่อ Google Sheets ดึงข้อมูลลูกค้า
                 </h3>
-                <ol className="list-decimal list-inside space-y-1 text-neutral-600 text-[11px] leading-relaxed">
+                <ol className="list-decimal list-inside space-y-1 text-[#31393b] text-[11px] leading-relaxed">
                   <li>เปิด Google Sheets ที่เก็บข้อมูลลูกค้า/การขอใบเสนอราคา</li>
                   <li>
-                    กดปุ่ม <strong>แชร์ (Share)</strong> มุมขวาบน และเลือก{' '}
-                    <span className="font-semibold text-neutral-900 bg-amber-100/70 px-1 rounded">
+                    กดปุ่ม <strong className="text-[#000000]">แชร์ (Share)</strong> มุมขวาบน และเลือก{' '}
+                    <span className="font-semibold text-[#000000] bg-[#e16236]/10 px-1.5 py-0.5 rounded">
                       "ทุกคนที่มีลิงก์มีสิทธิ์ดู" (Anyone with the link can view)
                     </span>
                   </li>
@@ -424,7 +424,7 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
 
               <div>
                 <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <label className="block font-semibold text-neutral-700">
+                  <label className="block font-semibold text-[#31393b]">
                     ลิงก์ Google Sheets หรือ URL ของไฟล์ CSV:
                   </label>
                   {sheetUrl.trim() !== DEFAULT_CUSTOMER_SHEET_URL && (
@@ -440,7 +440,7 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
                         saveSyncConfig(nextCfg);
                         setSyncConfig(nextCfg);
                       }}
-                      className="text-[11px] font-semibold text-amber-800 hover:underline cursor-pointer"
+                      className="text-[11px] font-semibold text-[#e16236] hover:underline cursor-pointer"
                     >
                       ใช้ลิงก์เริ่มต้น
                     </button>
@@ -464,21 +464,21 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
                       }
                     }}
                     placeholder={DEFAULT_CUSTOMER_SHEET_URL}
-                    className="flex-1 px-3 py-2.5 border border-neutral-300 rounded-lg font-mono text-xs focus:outline-none focus:ring-2 focus:ring-neutral-800"
+                    className="flex-1 px-3 py-2.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg font-mono text-xs text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                   />
                   <button
                     type="button"
                     onClick={handleFetchFromLink}
                     disabled={isFetching}
-                    className="px-4 py-2.5 bg-neutral-900 hover:bg-neutral-800 disabled:bg-neutral-400 text-white font-bold rounded-lg flex items-center gap-2 transition-all shadow-xs shrink-0"
+                    className="px-4 py-2.5 bg-[#e16236] hover:bg-[#c95128] disabled:opacity-50 text-[#ffffff] font-bold rounded-lg flex items-center gap-2 transition-all shadow-xs shrink-0 cursor-pointer"
                   >
                     <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
                     {isFetching ? 'กำลังซิงค์...' : 'ดึงข้อมูลสดทันที'}
                   </button>
                 </div>
 
-                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 p-2.5 bg-emerald-50/60 border border-emerald-200 rounded-lg text-[11px]">
-                  <label className="flex items-center gap-2 cursor-pointer text-emerald-950 font-medium">
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 p-2.5 bg-[#f8f9fa] border border-[#999ca3]/35 rounded-lg text-[11px]">
+                  <label className="flex items-center gap-2 cursor-pointer text-[#000000] font-medium">
                     <input
                       type="checkbox"
                       checked={syncConfig.autoSync !== false}
@@ -491,13 +491,13 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
                         saveSyncConfig(newConf);
                         setSyncConfig(newConf);
                       }}
-                      className="rounded text-emerald-600 focus:ring-emerald-500"
+                      className="rounded accent-[#e16236]"
                     />
-                    <span>⚡ เปิดใช้งานระบบซิงค์ Real-time อัตโนมัติ (ดึงข้อมูลล่าสุดอัตโนมัติทุก 30 วินาที และเมื่อสลับแท็บกลับมา)</span>
+                    <span>เปิดใช้งานระบบซิงค์ Real-time อัตโนมัติ (ดึงข้อมูลล่าสุดอัตโนมัติทุก 30 วินาที และเมื่อสลับแท็บกลับมา)</span>
                   </label>
 
                   {syncConfig.lastSyncedAt && (
-                    <span className="text-neutral-500 font-mono text-[10px]">
+                    <span className="text-[#999ca3] font-mono text-[10px]">
                       ซิงค์ล่าสุด: {new Date(syncConfig.lastSyncedAt).toLocaleTimeString('th-TH')}
                     </span>
                   )}
@@ -505,57 +505,57 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
               </div>
 
               {/* Sample Supported Header Formats */}
-              <div className="border border-neutral-200 rounded-xl p-3.5 bg-neutral-50 space-y-2">
-                <span className="font-bold text-neutral-700 block">
-                  ระบบฉลาด ตรวจจับคอลัมน์ให้อัตโนมัติ (ไม่จำกัดลำดับคอลัมน์):
+              <div className="border border-[#999ca3]/35 rounded-xl p-3.5 bg-[#f8f9fa] space-y-2">
+                <span className="font-bold text-[#31393b] block">
+                  ระบบตรวจจับคอลัมน์ให้อัตโนมัติ (ไม่จำกัดลำดับคอลัมน์):
                 </span>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
-                  <div className="p-2 bg-white rounded border border-neutral-200">
-                    <span className="text-neutral-500 font-semibold block">รหัสลูกค้า:</span>
-                    <span className="font-mono text-neutral-900">รหัสลูกค้า, KX Code, Code</span>
+                  <div className="p-2 bg-[#ffffff] rounded border border-[#999ca3]/30">
+                    <span className="text-[#999ca3] font-semibold block">รหัสลูกค้า:</span>
+                    <span className="font-mono text-[#000000]">รหัสลูกค้า, KX Code, Code</span>
                   </div>
-                  <div className="p-2 bg-white rounded border border-neutral-200">
-                    <span className="text-neutral-500 font-semibold block">ชื่อบริษัท:</span>
-                    <span className="text-neutral-900">ชื่อบริษัท, บริษัท, ชื่อลูกค้า</span>
+                  <div className="p-2 bg-[#ffffff] rounded border border-[#999ca3]/30">
+                    <span className="text-[#999ca3] font-semibold block">ชื่อบริษัท:</span>
+                    <span className="text-[#000000]">ชื่อบริษัท, บริษัท, ชื่อลูกค้า</span>
                   </div>
-                  <div className="p-2 bg-white rounded border border-neutral-200">
-                    <span className="text-neutral-500 font-semibold block">เลขผู้เสียภาษี:</span>
-                    <span className="text-neutral-900">เลขประจำตัวผู้เสียภาษี (13 หลัก)</span>
+                  <div className="p-2 bg-[#ffffff] rounded border border-[#999ca3]/30">
+                    <span className="text-[#999ca3] font-semibold block">เลขผู้เสียภาษี:</span>
+                    <span className="text-[#000000]">เลขประจำตัวผู้เสียภาษี (13 หลัก)</span>
                   </div>
-                  <div className="p-2 bg-white rounded border border-neutral-200">
-                    <span className="text-neutral-500 font-semibold block">ผู้ติดต่อ:</span>
-                    <span className="text-neutral-900">ชื่อผู้ติดต่อ, ผู้ประสานงาน</span>
+                  <div className="p-2 bg-[#ffffff] rounded border border-[#999ca3]/30">
+                    <span className="text-[#999ca3] font-semibold block">ผู้ติดต่อ:</span>
+                    <span className="text-[#000000]">ชื่อผู้ติดต่อ, ผู้ประสานงาน</span>
                   </div>
-                  <div className="p-2 bg-white rounded border border-neutral-200">
-                    <span className="text-neutral-500 font-semibold block">เบอร์โทรศัพท์:</span>
-                    <span className="text-neutral-900">เบอร์โทร, เบอร์มือถือ, Phone</span>
+                  <div className="p-2 bg-[#ffffff] rounded border border-[#999ca3]/30">
+                    <span className="text-[#999ca3] font-semibold block">เบอร์โทรศัพท์:</span>
+                    <span className="text-[#000000]">เบอร์โทร, เบอร์มือถือ, Phone</span>
                   </div>
-                  <div className="p-2 bg-white rounded border border-neutral-200">
-                    <span className="text-neutral-500 font-semibold block">ที่อยู่:</span>
-                    <span className="text-neutral-900">ที่อยู่บริษัท, ที่อยู่ออกใบกำกับ</span>
+                  <div className="p-2 bg-[#ffffff] rounded border border-[#999ca3]/30">
+                    <span className="text-[#999ca3] font-semibold block">ที่อยู่:</span>
+                    <span className="text-[#000000]">ที่อยู่บริษัท, ที่อยู่ออกใบกำกับ</span>
                   </div>
                 </div>
               </div>
 
               {/* Recent Import Preview Table */}
               {recentImported && recentImported.length > 0 && (
-                <div className="space-y-2 border border-emerald-200 bg-emerald-50/40 rounded-xl p-3.5">
+                <div className="space-y-2 border border-[#e16236]/40 bg-[#f8f9fa] rounded-xl p-3.5">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-emerald-900 flex items-center gap-1.5">
-                      <Check className="w-4 h-4 text-emerald-600" />
+                    <span className="font-bold text-[#000000] flex items-center gap-1.5">
+                      <Check className="w-4 h-4 text-[#e16236]" />
                       ตัวอย่างข้อมูลที่ดึงมาสำเร็จ ({recentImported.length} รายการ):
                     </span>
                     <button
                       type="button"
                       onClick={() => setActiveTab('list')}
-                      className="text-emerald-800 font-semibold hover:underline"
+                      className="text-[#e16236] font-semibold hover:underline cursor-pointer"
                     >
                       ดูทั้งหมดในฐานข้อมูล →
                     </button>
                   </div>
-                  <div className="max-h-48 overflow-y-auto rounded-lg border border-neutral-200 bg-white">
+                  <div className="max-h-48 overflow-y-auto rounded-lg border border-[#999ca3]/35 bg-[#ffffff]">
                     <table className="w-full text-[11px] text-left">
-                      <thead className="bg-neutral-100 text-neutral-600 border-b border-neutral-200">
+                      <thead className="bg-[#f8f9fa] text-[#31393b] border-b border-[#999ca3]/35">
                         <tr>
                           <th className="p-2 font-semibold">รหัสลูกค้า</th>
                           <th className="p-2 font-semibold">ชื่อบริษัท</th>
@@ -564,18 +564,18 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
                           <th className="p-2 font-semibold text-right">ส่วนลด (คอลัมน์ J)</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-neutral-100">
+                      <tbody className="divide-y divide-[#999ca3]/20">
                         {recentImported.slice(0, 10).map((r, i) => (
-                          <tr key={i} className="hover:bg-neutral-50">
-                            <td className="p-2 font-mono font-bold text-neutral-900">{r.customerCode}</td>
-                            <td className="p-2 text-neutral-800 font-medium">{r.name}</td>
-                            <td className="p-2 text-neutral-600">{r.contactPerson || '-'}</td>
-                            <td className="p-2 text-neutral-600 font-mono">{r.mobile || r.phone || '-'}</td>
+                          <tr key={i} className="hover:bg-[#f8f9fa]">
+                            <td className="p-2 font-mono font-bold text-[#000000]">{r.customerCode}</td>
+                            <td className="p-2 text-[#000000] font-medium">{r.name}</td>
+                            <td className="p-2 text-[#31393b]">{r.contactPerson || '-'}</td>
+                            <td className="p-2 text-[#31393b] font-mono tabular-nums">{r.mobile || r.phone || '-'}</td>
                             <td className="p-2 text-right">
-                              <span className={`inline-block font-mono font-bold px-2 py-0.5 rounded text-[10px] ${
+                              <span className={`inline-block font-mono font-bold px-2 py-0.5 rounded text-[10px] tabular-nums ${
                                 (r.discountRate ?? 0) > 0
-                                  ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                                  : 'bg-neutral-100 text-neutral-600'
+                                  ? 'bg-[#e16236]/10 text-[#e16236] border border-[#e16236]/40'
+                                  : 'bg-[#f8f9fa] text-[#999ca3]'
                               }`}>
                                 {r.discountRate ?? 0}%
                               </span>
@@ -593,12 +593,12 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
           {/* TAB 2: File Upload */}
           {activeTab === 'file' && (
             <div className="space-y-4">
-              <label className="border-2 border-dashed border-neutral-300 hover:border-neutral-500 rounded-xl p-8 flex flex-col items-center justify-center cursor-pointer bg-neutral-50/50 hover:bg-neutral-50 transition-colors">
-                <Upload className="w-10 h-10 text-neutral-400 mb-2" />
-                <span className="font-bold text-neutral-800 text-sm">
+              <label className="border-2 border-dashed border-[#999ca3]/55 hover:border-[#e16236] rounded-xl p-8 flex flex-col items-center justify-center cursor-pointer bg-[#f8f9fa] hover:bg-[#ffffff] transition-colors">
+                <Upload className="w-10 h-10 text-[#999ca3] mb-2" />
+                <span className="font-bold text-[#000000] text-sm">
                   คลิกเพื่อเลือกไฟล์ หรือลากไฟล์มาวางที่นี่
                 </span>
-                <span className="text-neutral-500 text-[11px] mt-1">
+                <span className="text-[#31393b] text-[11px] mt-1">
                   รองรับไฟล์ .csv, .txt (UTF-8) ที่ส่งออกจาก Google Sheets หรือ Excel
                 </span>
                 <input
@@ -610,9 +610,9 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
               </label>
 
               {recentImported && recentImported.length > 0 && (
-                <div className="space-y-2 border border-emerald-200 bg-emerald-50/40 rounded-xl p-3.5">
-                  <span className="font-bold text-emerald-900 flex items-center gap-1.5">
-                    <Check className="w-4 h-4 text-emerald-600" />
+                <div className="space-y-2 border border-[#e16236]/40 bg-[#f8f9fa] rounded-xl p-3.5">
+                  <span className="font-bold text-[#000000] flex items-center gap-1.5">
+                    <Check className="w-4 h-4 text-[#e16236]" />
                     นำเข้าสำเร็จ {recentImported.length} รายการ
                   </span>
                 </div>
@@ -624,15 +624,15 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
           {activeTab === 'paste' && (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <label className="font-semibold text-neutral-700">
+                <label className="font-semibold text-[#31393b]">
                   วางข้อความจากการขอใบเสนอราคา หรือข้อความจาก LINE / อีเมล:
                 </label>
                 <button
                   type="button"
                   onClick={handleInsertSampleText}
-                  className="text-amber-800 font-semibold hover:underline text-[11px] flex items-center gap-1"
+                  className="text-[#e16236] font-semibold hover:underline text-[11px] flex items-center gap-1 cursor-pointer"
                 >
-                  <Sparkles className="w-3 h-3 text-amber-600" />
+                  <Sparkles className="w-3 h-3 text-[#e16236]" />
                   ลองใส่ตัวอย่างฟอร์ม KX
                 </button>
               </div>
@@ -652,14 +652,14 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
 - ชื่อบริษัท,บริษัท ป๊อปอัพ จำกัด
 - ที่อยู่,1042/99 ซ.สุขุมวิท 101 แขวงบางจาก เขตพระโขนง จ.กรุงเทพมหานคร 10260
 - เลขประจำตัวผู้เสียภาษี,0105563143308"
-                className="w-full p-3 border border-neutral-300 rounded-xl font-mono text-xs focus:outline-none focus:ring-2 focus:ring-neutral-800"
+                className="w-full p-3 bg-[#ffffff] border border-[#999ca3]/55 rounded-xl font-mono text-xs text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
               />
 
               <div className="flex items-center justify-between">
-                <span className="text-neutral-500 text-[11px]">
+                <span className="text-[#31393b] text-[11px]">
                   {pastePreviewCount !== null && pastePreviewCount > 0 ? (
-                    <span className="text-emerald-700 font-bold">
-                      ✓ ตรวจพบข้อมูลลูกค้า {pastePreviewCount} รายการ
+                    <span className="text-[#e16236] font-bold">
+                      ตรวจพบข้อมูลลูกค้า {pastePreviewCount} รายการ
                     </span>
                   ) : (
                     'วางข้อความแล้วระบบจะแยก รหัสลูกค้า, ชื่อบริษัท, ที่อยู่, ผู้ติดต่อ และเบอร์โทร ให้อัตโนมัติ'
@@ -670,7 +670,7 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
                   type="button"
                   onClick={handleProcessPastedText}
                   disabled={!pastedText.trim()}
-                  className="px-4 py-2 bg-neutral-900 hover:bg-neutral-800 disabled:bg-neutral-300 text-white font-bold rounded-lg transition-colors flex items-center gap-1.5"
+                  className="px-4 py-2 bg-[#e16236] hover:bg-[#c95128] disabled:opacity-50 text-[#ffffff] font-bold rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                   <ClipboardPaste className="w-4 h-4" />
                   ประมวลผลและบันทึก
@@ -684,16 +684,16 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
             <div className="space-y-3">
               {/* If editing or adding customer form is open */}
               {(editingCustomer || isAddingNew) && (
-                <div className="border border-amber-300 bg-amber-50/50 rounded-xl p-4 space-y-3">
-                  <div className="flex items-center justify-between border-b border-amber-200 pb-2">
-                    <span className="font-bold text-amber-950 flex items-center gap-1.5 text-xs">
-                      <Edit2 className="w-3.5 h-3.5 text-amber-700" />
+                <div className="border border-[#e16236]/40 bg-[#f8f9fa] rounded-xl p-4 space-y-3">
+                  <div className="flex items-center justify-between border-b border-[#999ca3]/30 pb-2">
+                    <span className="font-bold text-[#000000] flex items-center gap-1.5 text-xs">
+                      <Edit2 className="w-3.5 h-3.5 text-[#e16236]" />
                       {editingCustomer ? `แก้ไขข้อมูลลูกค้า (${editingCustomer.customerCode})` : 'เพิ่มข้อมูลลูกค้าใหม่'}
                     </span>
                     <button
                       type="button"
                       onClick={() => { setEditingCustomer(null); setIsAddingNew(false); }}
-                      className="text-neutral-400 hover:text-neutral-700"
+                      className="text-[#999ca3] hover:text-[#000000] cursor-pointer"
                     >
                       ✕
                     </button>
@@ -701,7 +701,7 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     <div>
-                      <label className="font-semibold text-neutral-700 block mb-1">
+                      <label className="font-semibold text-[#31393b] block mb-1">
                         รหัสลูกค้า (Customer Code) *
                       </label>
                       <input
@@ -709,12 +709,12 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
                         value={editFormData.customerCode || ''}
                         onChange={(e) => setEditFormData({ ...editFormData, customerCode: e.target.value })}
                         placeholder="เช่น KX001699"
-                        className="w-full px-3 py-1.5 border border-neutral-300 rounded font-mono font-bold text-neutral-900 bg-white"
+                        className="w-full px-3 py-1.5 border border-[#999ca3]/55 rounded font-mono font-bold text-[#000000] bg-[#ffffff] focus:outline-none focus:border-[#e16236]"
                       />
                     </div>
 
                     <div>
-                      <label className="font-semibold text-neutral-700 block mb-1">
+                      <label className="font-semibold text-[#31393b] block mb-1">
                         ชื่อบริษัท / ลูกค้า *
                       </label>
                       <input
@@ -722,12 +722,12 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
                         value={editFormData.name || ''}
                         onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })}
                         placeholder="เช่น บริษัท ป๊อปอัพ จำกัด"
-                        className="w-full px-3 py-1.5 border border-neutral-300 rounded text-neutral-900 bg-white"
+                        className="w-full px-3 py-1.5 border border-[#999ca3]/55 rounded text-[#000000] bg-[#ffffff] focus:outline-none focus:border-[#e16236]"
                       />
                     </div>
 
                     <div>
-                      <label className="font-semibold text-neutral-700 block mb-1">
+                      <label className="font-semibold text-[#31393b] block mb-1">
                         เลขประจำตัวผู้เสียภาษี
                       </label>
                       <input
@@ -735,12 +735,12 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
                         value={editFormData.taxId || ''}
                         onChange={(e) => setEditFormData({ ...editFormData, taxId: e.target.value })}
                         placeholder="13 หลัก เช่น 0105563143308"
-                        className="w-full px-3 py-1.5 border border-neutral-300 rounded font-mono text-neutral-900 bg-white"
+                        className="w-full px-3 py-1.5 border border-[#999ca3]/55 rounded font-mono text-[#000000] bg-[#ffffff] focus:outline-none focus:border-[#e16236]"
                       />
                     </div>
 
                     <div>
-                      <label className="font-semibold text-neutral-700 block mb-1">
+                      <label className="font-semibold text-[#31393b] block mb-1">
                         ชื่อผู้ติดต่อ
                       </label>
                       <input
@@ -748,12 +748,12 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
                         value={editFormData.contactPerson || ''}
                         onChange={(e) => setEditFormData({ ...editFormData, contactPerson: e.target.value })}
                         placeholder="เช่น คุณหฤทัย พระชนีย์"
-                        className="w-full px-3 py-1.5 border border-neutral-300 rounded text-neutral-900 bg-white"
+                        className="w-full px-3 py-1.5 border border-[#999ca3]/55 rounded text-[#000000] bg-[#ffffff] focus:outline-none focus:border-[#e16236]"
                       />
                     </div>
 
                     <div>
-                      <label className="font-semibold text-neutral-700 block mb-1">
+                      <label className="font-semibold text-[#31393b] block mb-1">
                         เบอร์โทรศัพท์ / มือถือ
                       </label>
                       <input
@@ -761,12 +761,12 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
                         value={editFormData.mobile || ''}
                         onChange={(e) => setEditFormData({ ...editFormData, mobile: e.target.value })}
                         placeholder="เช่น 086-416-6490"
-                        className="w-full px-3 py-1.5 border border-neutral-300 rounded font-mono text-neutral-900 bg-white"
+                        className="w-full px-3 py-1.5 border border-[#999ca3]/55 rounded font-mono text-[#000000] bg-[#ffffff] focus:outline-none focus:border-[#e16236]"
                       />
                     </div>
 
                     <div>
-                      <label className="font-semibold text-neutral-700 block mb-1">
+                      <label className="font-semibold text-[#31393b] block mb-1">
                         อีเมล
                       </label>
                       <input
@@ -774,12 +774,12 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
                         value={editFormData.email || ''}
                         onChange={(e) => setEditFormData({ ...editFormData, email: e.target.value })}
                         placeholder="เช่น contact@popup.co.th"
-                        className="w-full px-3 py-1.5 border border-neutral-300 rounded text-neutral-900 bg-white"
+                        className="w-full px-3 py-1.5 border border-[#999ca3]/55 rounded text-[#000000] bg-[#ffffff] focus:outline-none focus:border-[#e16236]"
                       />
                     </div>
 
                     <div>
-                      <label className="font-semibold text-neutral-700 block mb-1">
+                      <label className="font-semibold text-[#31393b] block mb-1">
                         ส่วนลด (คอลัมน์ J ใน Sheets) %
                       </label>
                       <input
@@ -790,12 +790,12 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
                         value={editFormData.discountRate ?? 0}
                         onChange={(e) => setEditFormData({ ...editFormData, discountRate: Number(e.target.value) || 0 })}
                         placeholder="0"
-                        className="w-full px-3 py-1.5 border border-amber-300 rounded font-mono font-bold text-neutral-900 bg-amber-50/40 text-right"
+                        className="w-full px-3 py-1.5 border border-[#e16236]/55 rounded font-mono tabular-nums font-bold text-[#000000] bg-[#ffffff] text-right focus:outline-none focus:border-[#e16236]"
                       />
                     </div>
 
                     <div className="sm:col-span-2">
-                      <label className="font-semibold text-neutral-700 block mb-1">
+                      <label className="font-semibold text-[#31393b] block mb-1">
                         ที่อยู่
                       </label>
                       <textarea
@@ -803,23 +803,23 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
                         value={editFormData.address || ''}
                         onChange={(e) => setEditFormData({ ...editFormData, address: e.target.value })}
                         placeholder="ที่อยู่ตาม ภ.พ.20 หรือที่อยู่ออกใบกำกับภาษี"
-                        className="w-full px-3 py-1.5 border border-neutral-300 rounded text-neutral-900 bg-white text-xs"
+                        className="w-full px-3 py-1.5 border border-[#999ca3]/55 rounded text-[#000000] bg-[#ffffff] text-xs focus:outline-none focus:border-[#e16236]"
                       />
                     </div>
                   </div>
 
-                  <div className="flex justify-end gap-2 pt-2 border-t border-amber-200">
+                  <div className="flex justify-end gap-2 pt-2 border-t border-[#999ca3]/30">
                     <button
                       type="button"
                       onClick={() => { setEditingCustomer(null); setIsAddingNew(false); }}
-                      className="px-3 py-1.5 bg-neutral-200 hover:bg-neutral-300 text-neutral-800 rounded font-semibold text-xs"
+                      className="px-3 py-1.5 bg-[#ffffff] border border-[#999ca3]/50 hover:bg-[#f8f9fa] text-[#31393b] rounded font-semibold text-xs cursor-pointer"
                     >
                       ยกเลิก
                     </button>
                     <button
                       type="button"
                       onClick={handleSaveCustomer}
-                      className="px-4 py-1.5 bg-amber-600 hover:bg-amber-500 text-white rounded font-bold text-xs flex items-center gap-1 shadow-xs"
+                      className="px-4 py-1.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded font-bold text-xs flex items-center gap-1 shadow-xs cursor-pointer"
                     >
                       <Save className="w-3.5 h-3.5" />
                       บันทึกข้อมูล
@@ -830,13 +830,13 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="relative flex-1 min-w-[200px]">
-                  <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-neutral-400" />
+                  <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#999ca3]" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="ค้นหาด้วยรหัส (เช่น 1699 หรือ KX001699), ชื่อบริษัท, ผู้ติดต่อ..."
-                    className="w-full pl-8 pr-3 py-2 border border-neutral-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-neutral-800"
+                    className="w-full pl-8 pr-3 py-2 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-xs text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                   />
                 </div>
 
@@ -852,7 +852,7 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
                         department: 'เอกชน',
                       });
                     }}
-                    className="px-3 py-1.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors shadow-xs"
+                    className="px-3 py-1.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors shadow-xs cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     เพิ่มลูกค้าใหม่
@@ -861,7 +861,7 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
                   <button
                     type="button"
                     onClick={handleResetDefaults}
-                    className="px-2.5 py-1.5 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg border border-neutral-200 text-xs font-semibold flex items-center gap-1 transition-colors"
+                    className="px-2.5 py-1.5 bg-[#ffffff] text-[#31393b] hover:bg-[#f8f9fa] rounded-lg border border-[#999ca3]/50 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
                     title="รีเซ็ตเป็นข้อมูลลูกค้าเริ่มต้น KX"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
@@ -870,59 +870,59 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
                 </div>
               </div>
 
-              <div className="border border-neutral-200 rounded-xl overflow-hidden">
-                <div className="max-h-[340px] overflow-y-auto divide-y divide-neutral-100">
+              <div className="border border-[#999ca3]/35 rounded-xl overflow-hidden bg-[#ffffff]">
+                <div className="max-h-[340px] overflow-y-auto divide-y divide-[#999ca3]/25">
                   {filteredCustomers.length === 0 ? (
-                    <div className="p-8 text-center text-neutral-400">
+                    <div className="p-8 text-center text-[#999ca3]">
                       ไม่พบข้อมูลลูกค้าที่ค้นหา
                     </div>
                   ) : (
                     filteredCustomers.map((cust) => (
                       <div
                         key={cust.id || cust.customerCode}
-                        className="p-3 hover:bg-neutral-50 transition-colors flex items-start justify-between gap-3"
+                        className="p-3 hover:bg-[#f8f9fa] transition-colors flex items-start justify-between gap-3"
                       >
                         <div className="space-y-1 flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="px-2 py-0.5 rounded font-mono font-bold bg-neutral-900 text-white text-[11px]">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="px-2 py-0.5 rounded font-mono font-bold bg-[#31393b] text-[#ffffff] text-[11px]">
                               {cust.customerCode}
                             </span>
-                            <span className="font-bold text-neutral-900 text-xs">
+                            <span className="font-bold text-[#000000] text-xs">
                               {cust.name}
                             </span>
                             {cust.source && (
-                              <span className="text-[10px] px-1.5 py-0.2 rounded bg-neutral-100 text-neutral-600 border border-neutral-200">
+                              <span className="text-[10px] px-1.5 py-0.2 rounded bg-[#f8f9fa] text-[#31393b] border border-[#999ca3]/35">
                                 {cust.source}
                               </span>
                             )}
                             {cust.discountRate !== undefined && cust.discountRate > 0 && (
-                              <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 border border-amber-300 font-bold">
+                              <span className="text-[10px] px-1.5 py-0.2 rounded bg-[#e16236]/10 text-[#e16236] border border-[#e16236]/35 font-bold tabular-nums">
                                 คอลัมน์ J: ลด {cust.discountRate}%
                               </span>
                             )}
                           </div>
 
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-neutral-600">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-[#31393b]">
                             {cust.contactPerson && (
                               <div className="flex items-center gap-1">
-                                <Users className="w-3 h-3 text-neutral-400 shrink-0" />
+                                <Users className="w-3 h-3 text-[#999ca3] shrink-0" />
                                 <span>{cust.contactPerson}</span>
                               </div>
                             )}
                             {cust.mobile && (
-                              <div className="flex items-center gap-1 font-mono">
-                                <Phone className="w-3 h-3 text-neutral-400 shrink-0" />
+                              <div className="flex items-center gap-1 font-mono tabular-nums">
+                                <Phone className="w-3 h-3 text-[#999ca3] shrink-0" />
                                 <span>{cust.mobile}</span>
                               </div>
                             )}
                             {cust.taxId && (
-                              <div className="font-mono text-neutral-500">
+                              <div className="font-mono text-[#31393b]/80 tabular-nums">
                                 เลขผู้เสียภาษี: {cust.taxId}
                               </div>
                             )}
                             {cust.address && (
-                              <div className="sm:col-span-2 text-neutral-500 flex items-start gap-1">
-                                <MapPin className="w-3 h-3 text-neutral-400 shrink-0 mt-0.5" />
+                              <div className="sm:col-span-2 text-[#31393b]/80 flex items-start gap-1">
+                                <MapPin className="w-3 h-3 text-[#999ca3] shrink-0 mt-0.5" />
                                 <span className="line-clamp-1">{cust.address}</span>
                               </div>
                             )}
@@ -937,7 +937,7 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
                               setIsAddingNew(false);
                               setEditFormData({ ...cust });
                             }}
-                            className="p-1.5 text-neutral-500 hover:text-neutral-800 hover:bg-neutral-200/60 rounded transition-colors"
+                            className="p-1.5 text-[#31393b] hover:text-[#e16236] hover:bg-[#e16236]/10 rounded transition-colors cursor-pointer"
                             title="แก้ไขข้อมูลลูกค้ารายนี้"
                           >
                             <Edit2 className="w-3.5 h-3.5" />
@@ -946,7 +946,7 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
                           <button
                             type="button"
                             onClick={() => handleDeleteCustomer(cust.id, cust.customerCode)}
-                            className="p-1.5 text-neutral-400 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors"
+                            className="p-1.5 text-[#999ca3] hover:text-[#e16236] hover:bg-[#e16236]/10 rounded transition-colors cursor-pointer"
                             title="ลบลูกค้ารายนี้"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -959,7 +959,7 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
                                 onSelectCustomer(cust);
                                 onClose();
                               }}
-                              className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold rounded-lg text-xs transition-colors shadow-2xs"
+                              className="px-3 py-1.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] font-bold rounded-lg text-xs transition-colors shadow-2xs cursor-pointer"
                             >
                               เลือกใช้นี้
                             </button>
@@ -975,14 +975,14 @@ export const CustomerSyncModal: React.FC<CustomerSyncModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-neutral-200 bg-neutral-50 flex items-center justify-between text-xs text-neutral-500">
+        <div className="p-4 border-t border-[#999ca3]/30 bg-[#f8f9fa] flex items-center justify-between text-xs text-[#31393b]">
           <div className="flex items-center gap-2">
             <span>ฐานข้อมูลลูกค้าพร้อมทำงานแบบออฟไลน์และซิงค์ผ่านลิงก์</span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 bg-neutral-200 hover:bg-neutral-300 text-neutral-800 font-semibold rounded-lg transition-colors"
+            className="px-4 py-1.5 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] font-semibold rounded-lg transition-colors cursor-pointer"
           >
             ปิดหน้าต่าง
           </button>

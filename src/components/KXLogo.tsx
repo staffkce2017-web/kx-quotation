@@ -19,7 +19,7 @@ export const KXMark: React.FC<{
   className?: string;
 }> = ({ size = 'md', textColor = 'dark', className = '' }) => {
   const isLight = textColor === 'light';
-  const strokeColor = isLight ? '#FFFFFF' : '#18181B';
+  const strokeColor = isLight ? '#FFFFFF' : '#000000';
 
   const dimensions = {
     xs: { width: 34, height: 24, stroke: 5.5 },

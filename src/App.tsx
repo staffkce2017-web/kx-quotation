@@ -1500,10 +1500,10 @@ function AppContent() {
     // Wait for remote/server verification before rendering/printing so we don't trigger window.print on stale cache or draft prefill
     if (isResolvingRemotePrint || (!printQuotation && isLoadingQuotations)) {
       return (
-        <div className="min-h-screen bg-neutral-900 flex items-center justify-center text-white">
+        <div className="min-h-screen bg-[#ffffff] flex items-center justify-center text-[#000000]">
           <div className="text-center space-y-3">
-            <div className="w-10 h-10 border-3 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
-            <p className="text-xs text-neutral-400 font-medium tracking-wide">
+            <div className="w-10 h-10 border-3 border-[#e16236] border-t-transparent rounded-full animate-spin mx-auto"></div>
+            <p className="text-xs text-[#31393b] font-medium tracking-wide">
               กำลังโหลดเอกสารสำหรับการพิมพ์...
             </p>
           </div>
@@ -1515,8 +1515,8 @@ function AppContent() {
       return (
         <Suspense
           fallback={
-            <div className="min-h-screen bg-neutral-900 flex items-center justify-center text-white">
-              <div className="w-10 h-10 border-3 border-amber-500 border-t-transparent rounded-full animate-spin" />
+            <div className="min-h-screen bg-[#ffffff] flex items-center justify-center text-[#000000]">
+              <div className="w-10 h-10 border-3 border-[#e16236] border-t-transparent rounded-full animate-spin" />
             </div>
           }
         >
@@ -1538,15 +1538,15 @@ function AppContent() {
     }
 
     return (
-      <div className="min-h-screen bg-neutral-100 flex flex-col items-center justify-center p-4">
-        <div className="bg-white p-6 rounded-xl shadow-lg border border-neutral-200 text-center max-w-md w-full space-y-4">
-          <p className="text-sm font-semibold text-neutral-800">ไม่พบเอกสารใบเสนอราคาที่ต้องการพิมพ์</p>
+      <div className="min-h-screen bg-[#f8f9fa] flex flex-col items-center justify-center p-4">
+        <div className="bg-[#ffffff] p-6 rounded-xl shadow-sm border border-[#999ca3]/40 text-center max-w-md w-full space-y-4">
+          <p className="text-sm font-semibold text-[#000000]">ไม่พบเอกสารใบเสนอราคาที่ต้องการพิมพ์</p>
           <button
             onClick={() => {
               window.history.replaceState({}, '', window.location.pathname);
               window.location.reload();
             }}
-            className="px-4 py-2 bg-neutral-900 text-white rounded-lg text-xs font-bold cursor-pointer"
+            className="px-4 py-2 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-lg text-xs font-semibold cursor-pointer transition-colors"
           >
             กลับสู่หน้าหลัก
           </button>
@@ -1561,8 +1561,8 @@ function AppContent() {
     return (
       <Suspense
         fallback={
-          <div className="min-h-screen bg-neutral-100 flex items-center justify-center">
-            <div className="w-10 h-10 border-3 border-amber-500 border-t-transparent rounded-full animate-spin" />
+          <div className="min-h-screen bg-[#ffffff] flex items-center justify-center">
+            <div className="w-10 h-10 border-3 border-[#e16236] border-t-transparent rounded-full animate-spin" />
           </div>
         }
       >
@@ -1613,10 +1613,10 @@ function AppContent() {
   // Loading Screen for Auth
   if (loading) {
     return (
-      <div className="min-h-screen bg-neutral-900 flex items-center justify-center text-white">
+      <div className="min-h-screen bg-[#ffffff] flex items-center justify-center text-[#000000]">
         <div className="text-center space-y-3">
-          <div className="w-10 h-10 border-3 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
-          <p className="text-xs text-neutral-400 font-medium tracking-wide">
+          <div className="w-10 h-10 border-3 border-[#e16236] border-t-transparent rounded-full animate-spin mx-auto"></div>
+          <p className="text-xs text-[#31393b] font-medium tracking-wide">
             กำลังตรวจสอบสิทธิ์การใช้งาน Knowledge Xchange...
           </p>
         </div>
@@ -1632,7 +1632,7 @@ function AppContent() {
   const currentActiveApp = apps.find((a) => a.id === activeAppId) || apps[0] || DEFAULT_WORKSPACE_APPS[0];
 
   return (
-    <div className="min-h-screen bg-neutral-100 flex font-sans text-neutral-900 select-text">
+    <div className="min-h-screen bg-[#f8f9fa] flex text-[#000000] select-text">
       {/* Left Sidebar Menu */}
       <Sidebar
         apps={apps}
@@ -1712,7 +1712,7 @@ function AppContent() {
                 <Suspense
                   fallback={
                     <div className="py-16 flex items-center justify-center">
-                      <div className="w-8 h-8 border-3 border-amber-500 border-t-transparent rounded-full animate-spin" />
+                      <div className="w-8 h-8 border-3 border-[#e16236] border-t-transparent rounded-full animate-spin" />
                     </div>
                   }
                 >
@@ -1727,7 +1727,7 @@ function AppContent() {
                 <Suspense
                   fallback={
                     <div className="py-16 flex items-center justify-center">
-                      <div className="w-8 h-8 border-3 border-amber-500 border-t-transparent rounded-full animate-spin" />
+                      <div className="w-8 h-8 border-3 border-[#e16236] border-t-transparent rounded-full animate-spin" />
                     </div>
                   }
                 >
@@ -1758,7 +1758,7 @@ function AppContent() {
           <Suspense
             fallback={
               <div className="flex-1 flex items-center justify-center">
-                <div className="w-8 h-8 border-3 border-amber-500 border-t-transparent rounded-full animate-spin" />
+                <div className="w-8 h-8 border-3 border-[#e16236] border-t-transparent rounded-full animate-spin" />
               </div>
             }
           >
@@ -1860,8 +1860,8 @@ function AppContent() {
 
       {/* Non-blocking Confirmation Toast */}
       {statusToast && (
-        <div className="fixed bottom-5 right-5 z-[90] bg-neutral-900 text-white px-4 py-2.5 rounded-xl shadow-xl border border-neutral-700 text-xs font-semibold flex items-center gap-2 no-print">
-          <span className="w-2 h-2 rounded-full bg-emerald-400" />
+        <div className="fixed bottom-5 right-5 z-[90] bg-[#31393b] text-[#ffffff] px-4 py-2.5 rounded-xl shadow-lg border border-[#999ca3]/30 text-xs font-semibold flex items-center gap-2 no-print">
+          <span className="w-2 h-2 rounded-full bg-[#e16236]" />
           <span>{statusToast}</span>
         </div>
       )}

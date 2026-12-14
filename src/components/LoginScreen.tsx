@@ -77,29 +77,25 @@ export const LoginScreen: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-neutral-900 text-neutral-100 flex flex-col justify-center items-center p-4 relative overflow-hidden">
-      {/* Background Subtle Gradient Accents */}
-      <div className="absolute top-0 -left-40 w-96 h-96 bg-blue-600/15 rounded-full blur-3xl pointer-events-none"></div>
-      <div className="absolute bottom-0 -right-40 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
-
-      <div className="w-full max-w-md bg-neutral-950/80 backdrop-blur-md border border-neutral-800 rounded-2xl shadow-2xl overflow-hidden relative z-10">
+    <div className="min-h-screen bg-[#f8f9fa] text-[#000000] flex flex-col justify-center items-center p-4 sm:p-6">
+      <div className="w-full max-w-md bg-[#ffffff] border border-[#999ca3]/40 rounded-2xl shadow-sm overflow-hidden">
         {/* Brand Header */}
-        <div className="p-6 text-center border-b border-neutral-800/80 bg-neutral-900/60">
-          <div className="flex justify-center mb-3">
-            <div className="bg-white p-2.5 rounded-xl shadow-md inline-block">
+        <div className="px-6 pt-7 pb-6 text-center border-b border-[#999ca3]/30 bg-[#ffffff]">
+          <div className="flex justify-center mb-3.5">
+            <div className="p-2.5 rounded-xl border border-[#999ca3]/30 bg-[#ffffff] inline-flex items-center justify-center">
               <KXLogo size="md" />
             </div>
           </div>
-          <h1 className="text-lg font-bold text-white tracking-wide">
-            ระบบใบเสนอราคา & ติดตามสถานะงาน
+          <h1 className="text-lg font-bold text-[#000000] tracking-tight">
+            ระบบใบเสนอราคาและติดตามสถานะงาน
           </h1>
-          <p className="text-xs text-neutral-400 mt-1">
-            Knowledge Xchange (KX) Innovation • เข้าสู่ระบบเพื่อเริ่มใช้งาน
+          <p className="text-xs text-[#31393b] mt-1">
+            Knowledge Xchange (KX) · เข้าสู่ระบบเพื่อเริ่มใช้งาน
           </p>
         </div>
 
         {/* Tab Switcher */}
-        <div className="flex border-b border-neutral-800 text-xs font-semibold">
+        <div className="flex border-b border-[#999ca3]/30 bg-[#f8f9fa] text-xs font-semibold">
           <button
             type="button"
             onClick={() => {
@@ -108,8 +104,8 @@ export const LoginScreen: React.FC = () => {
             }}
             className={`flex-1 py-3 text-center transition-colors cursor-pointer ${
               tab === 'signin'
-                ? 'text-white border-b-2 border-white bg-neutral-900/80'
-                : 'text-neutral-400 hover:text-neutral-200'
+                ? 'text-[#e16236] border-b-2 border-[#e16236] bg-[#ffffff]'
+                : 'text-[#31393b]/75 hover:text-[#000000]'
             }`}
           >
             เข้าสู่ระบบ (Sign In)
@@ -122,18 +118,18 @@ export const LoginScreen: React.FC = () => {
             }}
             className={`flex-1 py-3 text-center transition-colors cursor-pointer ${
               tab === 'signup'
-                ? 'text-white border-b-2 border-white bg-neutral-900/80'
-                : 'text-neutral-400 hover:text-neutral-200'
+                ? 'text-[#e16236] border-b-2 border-[#e16236] bg-[#ffffff]'
+                : 'text-[#31393b]/75 hover:text-[#000000]'
             }`}
           >
             ลงทะเบียนผู้ใช้ใหม่ (Sign Up)
           </button>
         </div>
 
-        <div className="p-6 space-y-5">
+        <div className="p-6 space-y-5 bg-[#ffffff]">
           {errorMsg && (
-            <div className="p-3 bg-rose-950/50 border border-rose-800 text-rose-300 text-xs rounded-lg flex items-start gap-2">
-              <Shield className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+            <div className="p-3 bg-[#e16236]/8 border border-[#e16236]/40 text-[#000000] text-xs rounded-xl flex items-start gap-2">
+              <Shield className="w-4 h-4 text-[#e16236] shrink-0 mt-0.5" />
               <span>{errorMsg}</span>
             </div>
           )}
@@ -142,40 +138,40 @@ export const LoginScreen: React.FC = () => {
           {tab === 'signin' ? (
             <form onSubmit={handleSignIn} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-neutral-300 mb-1.5">
+                <label className="block text-xs font-semibold text-[#31393b] mb-1.5">
                   อีเมล (Email)
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-neutral-500 absolute left-3 top-2.5" />
+                  <Mail className="w-4 h-4 text-[#999ca3] absolute left-3.5 top-3" />
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="sale@kxinnovation.com"
                     required
-                    className="w-full pl-9 pr-3 py-2 bg-neutral-900 border border-neutral-700 rounded-lg text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-white focus:ring-1 focus:ring-white transition-colors"
+                    className="w-full pl-10 pr-3.5 py-2.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-xs text-[#000000] placeholder-[#999ca3] focus:outline-none focus:border-[#e16236] focus:ring-2 focus:ring-[#e16236]/15 transition-colors"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-neutral-300 mb-1.5">
+                <label className="block text-xs font-semibold text-[#31393b] mb-1.5">
                   รหัสผ่าน (Password)
                 </label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-neutral-500 absolute left-3 top-2.5" />
+                  <Lock className="w-4 h-4 text-[#999ca3] absolute left-3.5 top-3" />
                   <input
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
                     required
-                    className="w-full pl-9 pr-10 py-2 bg-neutral-900 border border-neutral-700 rounded-lg text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-white focus:ring-1 focus:ring-white transition-colors"
+                    className="w-full pl-10 pr-10 py-2.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-xs text-[#000000] placeholder-[#999ca3] focus:outline-none focus:border-[#e16236] focus:ring-2 focus:ring-[#e16236]/15 transition-colors"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-2.5 text-neutral-500 hover:text-neutral-300"
+                    className="absolute right-3 top-2.5 p-0.5 text-[#999ca3] hover:text-[#31393b] cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -185,7 +181,7 @@ export const LoginScreen: React.FC = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 bg-white text-neutral-900 hover:bg-neutral-200 font-bold rounded-lg text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="w-full py-2.5 px-4 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] font-semibold rounded-lg text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 min-h-[42px]"
               >
                 {loading ? (
                   <span>กำลังเข้าสู่ระบบ...</span>
@@ -200,60 +196,60 @@ export const LoginScreen: React.FC = () => {
           ) : (
             <form onSubmit={handleSignUp} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-neutral-300 mb-1.5">
+                <label className="block text-xs font-semibold text-[#31393b] mb-1.5">
                   ชื่อ - นามสกุล หรือชื่อเล่น
                 </label>
                 <div className="relative">
-                  <User className="w-4 h-4 text-neutral-500 absolute left-3 top-2.5" />
+                  <User className="w-4 h-4 text-[#999ca3] absolute left-3.5 top-3" />
                   <input
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="พจนา (ฝ่ายขาย)"
                     required
-                    className="w-full pl-9 pr-3 py-2 bg-neutral-900 border border-neutral-700 rounded-lg text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-white focus:ring-1 focus:ring-white transition-colors"
+                    className="w-full pl-10 pr-3.5 py-2.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-xs text-[#000000] placeholder-[#999ca3] focus:outline-none focus:border-[#e16236] focus:ring-2 focus:ring-[#e16236]/15 transition-colors"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-neutral-300 mb-1.5">
+                <label className="block text-xs font-semibold text-[#31393b] mb-1.5">
                   อีเมลองค์กร / ส่วนตัว
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-neutral-500 absolute left-3 top-2.5" />
+                  <Mail className="w-4 h-4 text-[#999ca3] absolute left-3.5 top-3" />
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="your.email@kxinnovation.com"
                     required
-                    className="w-full pl-9 pr-3 py-2 bg-neutral-900 border border-neutral-700 rounded-lg text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-white focus:ring-1 focus:ring-white transition-colors"
+                    className="w-full pl-10 pr-3.5 py-2.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-xs text-[#000000] placeholder-[#999ca3] focus:outline-none focus:border-[#e16236] focus:ring-2 focus:ring-[#e16236]/15 transition-colors"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-neutral-300 mb-1.5">
+                <label className="block text-xs font-semibold text-[#31393b] mb-1.5">
                   ตำแหน่ง / สิทธิ์การใช้งาน (Role)
                 </label>
                 <select
                   value={role}
                   onChange={(e) => setRole(e.target.value as UserRole)}
-                  className="w-full px-3 py-2 bg-neutral-900 border border-neutral-700 rounded-lg text-xs text-white focus:outline-none focus:border-white transition-colors cursor-pointer"
+                  className="w-full px-3.5 py-2.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-xs text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-2 focus:ring-[#e16236]/15 transition-colors cursor-pointer"
                 >
-                  <option value="SALES">💼 ฝ่ายขายและประสานงาน (Sales)</option>
-                  <option value="ACCOUNTING">📊 ฝ่ายการเงินและบัญชี (Accounting)</option>
-                  <option value="ADMIN">👑 ผู้บริหาร / ผู้ดูแลระบบ (Admin)</option>
+                  <option value="SALES">ฝ่ายขายและประสานงาน (Sales)</option>
+                  <option value="ACCOUNTING">ฝ่ายการเงินและบัญชี (Accounting)</option>
+                  <option value="ADMIN">ผู้บริหาร / ผู้ดูแลระบบ (Admin)</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-neutral-300 mb-1.5">
+                <label className="block text-xs font-semibold text-[#31393b] mb-1.5">
                   ตั้งรหัสผ่าน (อย่างน้อย 6 ตัวอักษร)
                 </label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-neutral-500 absolute left-3 top-2.5" />
+                  <Lock className="w-4 h-4 text-[#999ca3] absolute left-3.5 top-3" />
                   <input
                     type={showPassword ? 'text' : 'password'}
                     value={password}
@@ -261,12 +257,12 @@ export const LoginScreen: React.FC = () => {
                     placeholder="••••••••"
                     required
                     minLength={6}
-                    className="w-full pl-9 pr-10 py-2 bg-neutral-900 border border-neutral-700 rounded-lg text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-white focus:ring-1 focus:ring-white transition-colors"
+                    className="w-full pl-10 pr-10 py-2.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-xs text-[#000000] placeholder-[#999ca3] focus:outline-none focus:border-[#e16236] focus:ring-2 focus:ring-[#e16236]/15 transition-colors"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-2.5 text-neutral-500 hover:text-neutral-300"
+                    className="absolute right-3 top-2.5 p-0.5 text-[#999ca3] hover:text-[#31393b] cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -276,7 +272,7 @@ export const LoginScreen: React.FC = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="w-full py-2.5 px-4 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] font-semibold rounded-lg text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 min-h-[42px]"
               >
                 {loading ? (
                   <span>กำลังสร้างบัญชี...</span>
@@ -291,20 +287,20 @@ export const LoginScreen: React.FC = () => {
           )}
 
           {/* Google Sign-in */}
-          <div className="pt-2">
+          <div className="pt-1">
             <div className="relative flex py-2 items-center">
-              <div className="flex-grow border-t border-neutral-800"></div>
-              <span className="flex-shrink mx-3 text-[10px] text-neutral-500 uppercase tracking-wider">
+              <div className="flex-grow border-t border-[#999ca3]/30"></div>
+              <span className="flex-shrink mx-3 text-[11px] text-[#31393b]/70">
                 หรือเข้าสู่ระบบด้วย
               </span>
-              <div className="flex-grow border-t border-neutral-800"></div>
+              <div className="flex-grow border-t border-[#999ca3]/30"></div>
             </div>
 
             <button
               type="button"
               onClick={handleGoogleSignIn}
               disabled={loading}
-              className="w-full py-2 bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-neutral-200 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-xs disabled:opacity-50"
+              className="w-full py-2.5 px-4 bg-[#ffffff] hover:bg-[#f8f9fa] border border-[#999ca3]/55 text-[#31393b] rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 min-h-[40px]"
             >
               <svg className="w-4 h-4" viewBox="0 0 24 24">
                 <path
@@ -329,31 +325,31 @@ export const LoginScreen: React.FC = () => {
           </div>
 
           {/* Quick Team Sign-In (One-click login for KX roles) */}
-          <div className="pt-2 border-t border-neutral-800 space-y-2">
-            <div className="flex items-center justify-between text-[11px] text-neutral-400">
-              <span className="flex items-center gap-1 font-semibold text-neutral-300">
-                <KeyRound className="w-3.5 h-3.5 text-amber-400" />
-                <span>เข้าสู่ระบบด่วนสำหรับทีมงาน KX:</span>
+          <div className="pt-3 border-t border-[#999ca3]/30 space-y-2.5">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="flex items-center gap-1.5 font-semibold text-[#31393b]">
+                <KeyRound className="w-3.5 h-3.5 text-[#e16236]" />
+                <span>เข้าสู่ระบบด่วนสำหรับทีมงาน KX</span>
               </span>
-              <span className="text-[10px] text-neutral-500">คลิกเดียวเข้าได้ทันที</span>
+              <span className="text-[10.5px] text-[#31393b]/70">คลิกเดียวเข้าได้ทันที</span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {PRESET_USERS.map((preset) => (
                 <button
                   key={preset.id}
                   type="button"
                   onClick={() => loginWithPreset(preset)}
-                  className="flex items-center gap-2 p-2 bg-neutral-900/90 hover:bg-neutral-800 border border-neutral-800 hover:border-neutral-700 rounded-lg text-left transition-all cursor-pointer group"
+                  className="flex items-center gap-2.5 p-2.5 bg-[#ffffff] hover:bg-[#f8f9fa] border border-[#999ca3]/40 hover:border-[#e16236] rounded-xl text-left transition-colors cursor-pointer group"
                 >
-                  <div className={`w-7 h-7 rounded-full ${preset.avatarColor} text-white flex items-center justify-center font-bold text-xs shrink-0 group-hover:scale-105 transition-transform`}>
+                  <div className="w-7 h-7 rounded-full bg-[#31393b] group-hover:bg-[#e16236] text-[#ffffff] flex items-center justify-center font-bold text-xs shrink-0 transition-colors">
                     {preset.name.charAt(0)}
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold text-neutral-200 truncate group-hover:text-white">
+                    <div className="text-xs font-semibold text-[#000000] truncate">
                       {preset.name}
                     </div>
-                    <div className="text-[9.5px] text-neutral-400 truncate">
+                    <div className="text-[10px] text-[#31393b]/75 truncate">
                       {preset.roleLabel.split('/')[0]}
                     </div>
                   </div>
@@ -364,8 +360,8 @@ export const LoginScreen: React.FC = () => {
         </div>
 
         {/* Footer Security Badge */}
-        <div className="px-6 py-3 bg-neutral-900/80 border-t border-neutral-800 text-center text-[10px] text-neutral-500 flex items-center justify-center gap-1.5">
-          <Shield className="w-3 h-3 text-emerald-500" />
+        <div className="px-6 py-3 bg-[#f8f9fa] border-t border-[#999ca3]/30 text-center text-[10.5px] text-[#31393b]/80 flex items-center justify-center gap-1.5">
+          <Shield className="w-3.5 h-3.5 text-[#31393b]" />
           <span>ระบบรักษาความปลอดภัยมาตรฐาน KMUTT & Knowledge Xchange</span>
         </div>
       </div>

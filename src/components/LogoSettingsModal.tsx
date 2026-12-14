@@ -96,26 +96,26 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({ isOpen, on
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-neutral-200 animate-in zoom-in-95 duration-150 flex flex-col max-h-[92vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#000000]/60 p-4 backdrop-blur-xs animate-in fade-in duration-150">
+      <div className="bg-[#ffffff] rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-[#999ca3]/40 animate-in zoom-in-95 duration-150 flex flex-col max-h-[92vh]">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between bg-neutral-50 shrink-0">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 bg-orange-100 text-orange-600 rounded-lg">
+        <div className="px-6 py-4 border-b border-[#999ca3]/25 flex items-center justify-between bg-[#31393b] text-[#ffffff] shrink-0">
+          <div className="flex items-center gap-2.5">
+            <div className="p-1.5 bg-[#e16236] text-[#ffffff] rounded-lg">
               <Sparkles className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-bold text-neutral-900 text-base">
+              <h3 className="font-bold text-[#ffffff] text-base">
                 ตั้งค่าและเปลี่ยนรูปโลโก้ (Brand Logo)
               </h3>
-              <p className="text-xs text-neutral-500">
+              <p className="text-xs text-[#ffffff]/70">
                 เลือกรูปแบบโลโก้ KX หรืออัปโหลดไฟล์ภาพขององค์กร
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="text-neutral-400 hover:text-neutral-700 p-1.5 rounded-lg hover:bg-neutral-200/60 transition-colors cursor-pointer"
+            className="text-[#ffffff]/70 hover:text-[#ffffff] p-1.5 rounded-lg hover:bg-[#ffffff]/10 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -124,11 +124,11 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({ isOpen, on
         {/* Body */}
         <div className="p-6 space-y-5 overflow-y-auto flex-1">
           {/* Live Preview Card */}
-          <div className="bg-neutral-100/80 p-4 rounded-xl border border-neutral-200 text-center">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 block mb-2">
+          <div className="bg-[#f8f9fa] p-4 rounded-xl border border-[#999ca3]/35 text-center">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#31393b] block mb-2">
               ตัวอย่างการแสดงผลจริง (Preview)
             </span>
-            <div className="flex items-center justify-center p-4 bg-white rounded-lg shadow-2xs border border-neutral-200/80 min-h-[80px]">
+            <div className="flex items-center justify-center p-4 bg-[#ffffff] rounded-lg shadow-2xs border border-[#999ca3]/35 min-h-[80px]">
               {selectedStyle === 'custom_image' && customImage ? (
                 <div className="flex items-center justify-center py-1">
                   <img
@@ -145,15 +145,15 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({ isOpen, on
 
           {/* Error Message */}
           {errorMessage && (
-            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 flex items-start gap-2 animate-in fade-in">
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            <div className="p-3 bg-[#e16236]/10 border border-[#e16236]/40 rounded-xl text-xs text-[#000000] flex items-start gap-2 animate-in fade-in">
+              <AlertCircle className="w-4 h-4 text-[#e16236] shrink-0 mt-0.5" />
               <span>{errorMessage}</span>
             </div>
           )}
 
           {/* Options */}
           <div className="space-y-3">
-            <span className="text-xs font-bold text-neutral-700 block">
+            <span className="text-xs font-bold text-[#31393b] block">
               เลือกรูปแบบโลโก้:
             </span>
 
@@ -165,23 +165,23 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({ isOpen, on
               }}
               className={`flex items-center justify-between p-3.5 rounded-xl border cursor-pointer transition-all ${
                 selectedStyle === 'orange_modern'
-                  ? 'border-neutral-900 bg-neutral-50/80 ring-2 ring-neutral-900 shadow-xs'
-                  : 'border-neutral-200 hover:border-neutral-300 bg-white'
+                  ? 'border-[#e16236] bg-[#e16236]/5 ring-1 ring-[#e16236]'
+                  : 'border-[#999ca3]/40 hover:border-[#31393b] bg-[#ffffff]'
               }`}
             >
               <div className="flex items-center gap-3">
                 <KXMark size="sm" />
                 <div>
-                  <div className="text-xs font-bold text-neutral-900">
+                  <div className="text-xs font-bold text-[#000000]">
                     โลโก้ทางการ Knowledge Xchange (&lt;X)
                   </div>
-                  <div className="text-[11px] text-neutral-500">
-                    สัญลักษณ์ &lt;X และ KX • Innovation Ecosystem ตามมาตรฐานองค์กร
+                  <div className="text-[11px] text-[#31393b]">
+                    สัญลักษณ์ &lt;X และ KX · Innovation Ecosystem ตามมาตรฐานองค์กร
                   </div>
                 </div>
               </div>
               {selectedStyle === 'orange_modern' && (
-                <div className="w-5 h-5 rounded-full bg-neutral-900 text-white flex items-center justify-center">
+                <div className="w-5 h-5 rounded-full bg-[#e16236] text-[#ffffff] flex items-center justify-center">
                   <Check className="w-3 h-3" />
                 </div>
               )}
@@ -195,23 +195,23 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({ isOpen, on
               }}
               className={`flex items-center justify-between p-3.5 rounded-xl border cursor-pointer transition-all ${
                 selectedStyle === 'monochrome_dark'
-                  ? 'border-neutral-900 bg-neutral-50/80 ring-2 ring-neutral-900 shadow-xs'
-                  : 'border-neutral-200 hover:border-neutral-300 bg-white'
+                  ? 'border-[#e16236] bg-[#e16236]/5 ring-1 ring-[#e16236]'
+                  : 'border-[#999ca3]/40 hover:border-[#31393b] bg-[#ffffff]'
               }`}
             >
               <div className="flex items-center gap-3">
                 <KXMark size="sm" textColor="dark" />
                 <div>
-                  <div className="text-xs font-bold text-neutral-900">
+                  <div className="text-xs font-bold text-[#000000]">
                     โลโก้ KX มินิมอล (Monochrome)
                   </div>
-                  <div className="text-[11px] text-neutral-500">
+                  <div className="text-[11px] text-[#31393b]">
                     โทนสีขาว-ดำ สุภาพ เรียบหรู
                   </div>
                 </div>
               </div>
               {selectedStyle === 'monochrome_dark' && (
-                <div className="w-5 h-5 rounded-full bg-neutral-900 text-white flex items-center justify-center">
+                <div className="w-5 h-5 rounded-full bg-[#e16236] text-[#ffffff] flex items-center justify-center">
                   <Check className="w-3 h-3" />
                 </div>
               )}
@@ -221,8 +221,8 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({ isOpen, on
             <div
               className={`p-3.5 rounded-xl border transition-all ${
                 selectedStyle === 'custom_image'
-                  ? 'border-neutral-900 bg-neutral-50/80 ring-2 ring-neutral-900 shadow-xs'
-                  : 'border-neutral-200 hover:border-neutral-300 bg-white'
+                  ? 'border-[#e16236] bg-[#e16236]/5 ring-1 ring-[#e16236]'
+                  : 'border-[#999ca3]/40 hover:border-[#31393b] bg-[#ffffff]'
               }`}
             >
               <div
@@ -233,20 +233,20 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({ isOpen, on
                 }}
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-lg bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center shrink-0">
-                    <ImageIcon className="w-4 h-4" />
+                  <div className="w-9 h-9 rounded-lg bg-[#f8f9fa] border border-[#999ca3]/40 text-[#31393b] flex items-center justify-center shrink-0">
+                    <ImageIcon className="w-4 h-4 text-[#e16236]" />
                   </div>
                   <div>
-                    <div className="text-xs font-bold text-neutral-900">
+                    <div className="text-xs font-bold text-[#000000]">
                       อัปโหลดรูปภาพโลโก้ของคุณเอง (Upload Custom Logo)
                     </div>
-                    <div className="text-[11px] text-neutral-500">
+                    <div className="text-[11px] text-[#31393b]">
                       รองรับไฟล์ PNG โปร่งใส, JPG, SVG, WebP
                     </div>
                   </div>
                 </div>
                 {selectedStyle === 'custom_image' && (
-                  <div className="w-5 h-5 rounded-full bg-neutral-900 text-white flex items-center justify-center shrink-0">
+                  <div className="w-5 h-5 rounded-full bg-[#e16236] text-[#ffffff] flex items-center justify-center shrink-0">
                     <Check className="w-3 h-3" />
                   </div>
                 )}
@@ -262,8 +262,8 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({ isOpen, on
                 onDrop={handleDrop}
                 className={`mt-3 p-3.5 border-2 border-dashed rounded-xl transition-colors text-center ${
                   isDragOver
-                    ? 'border-orange-500 bg-orange-50/50'
-                    : 'border-neutral-300 bg-white hover:border-neutral-400'
+                    ? 'border-[#e16236] bg-[#e16236]/8'
+                    : 'border-[#999ca3]/50 bg-[#ffffff] hover:border-[#31393b]'
                 }`}
               >
                 <input
@@ -276,8 +276,8 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({ isOpen, on
                 />
 
                 {isProcessing ? (
-                  <div className="py-2 flex items-center justify-center gap-2 text-xs text-neutral-600">
-                    <Loader2 className="w-4 h-4 animate-spin text-orange-600" />
+                  <div className="py-2 flex items-center justify-center gap-2 text-xs text-[#31393b]">
+                    <Loader2 className="w-4 h-4 animate-spin text-[#e16236]" />
                     <span>กำลังประมวลผลและปรับขนาดรูปภาพ...</span>
                   </div>
                 ) : (
@@ -286,9 +286,9 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({ isOpen, on
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        className="px-4 py-2 bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg text-xs font-bold flex items-center gap-2 cursor-pointer shadow-xs transition-colors"
+                        className="px-4 py-2 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] rounded-lg text-xs font-bold flex items-center gap-2 cursor-pointer shadow-xs transition-colors"
                       >
-                        <Upload className="w-3.5 h-3.5 text-orange-400" />
+                        <Upload className="w-3.5 h-3.5 text-[#e16236]" />
                         <span>เลือกไฟล์รูปภาพจากเครื่อง...</span>
                       </button>
 
@@ -300,7 +300,7 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({ isOpen, on
                             setFileName('');
                             setSelectedStyle('orange_modern');
                           }}
-                          className="px-3 py-2 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg flex items-center gap-1 cursor-pointer transition-colors"
+                          className="px-3 py-2 text-xs text-[#e16236] hover:bg-[#e16236]/10 rounded-lg flex items-center gap-1 cursor-pointer transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                           <span>ลบรูปที่อัปโหลด</span>
@@ -308,9 +308,9 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({ isOpen, on
                       )}
                     </div>
 
-                    <p className="text-[11px] text-neutral-400">
+                    <p className="text-[11px] text-[#999ca3]">
                       {fileName ? (
-                        <span className="text-emerald-700 font-semibold">ไฟล์ที่เลือก: {fileName}</span>
+                        <span className="text-[#000000] font-semibold">ไฟล์ที่เลือก: {fileName}</span>
                       ) : (
                         'หรือลากไฟล์ภาพมาวางที่นี่ (Drag & Drop)'
                       )}
@@ -323,11 +323,11 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({ isOpen, on
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 bg-neutral-50 border-t border-neutral-200 flex items-center justify-between shrink-0">
+        <div className="px-6 py-3.5 bg-[#f8f9fa] border-t border-[#999ca3]/30 flex items-center justify-between shrink-0">
           <button
             type="button"
             onClick={handleResetToDefault}
-            className="text-xs text-neutral-500 hover:text-neutral-800 flex items-center gap-1 cursor-pointer transition-colors"
+            className="text-xs text-[#31393b] hover:text-[#000000] flex items-center gap-1 cursor-pointer transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>คืนค่าเริ่มต้น</span>
@@ -337,7 +337,7 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({ isOpen, on
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold text-neutral-600 hover:text-neutral-800 hover:bg-neutral-200/60 rounded-lg transition-colors cursor-pointer"
+              className="px-4 py-2 text-xs font-semibold text-[#31393b] hover:text-[#000000] hover:bg-[#999ca3]/15 rounded-lg transition-colors cursor-pointer"
             >
               ยกเลิก
             </button>
@@ -345,9 +345,9 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({ isOpen, on
               type="button"
               onClick={handleSave}
               disabled={isProcessing}
-              className="px-5 py-2 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 text-white rounded-lg text-xs font-bold shadow-xs transition-colors cursor-pointer flex items-center gap-1.5"
+              className="px-5 py-2 bg-[#e16236] hover:bg-[#c95128] disabled:opacity-50 text-[#ffffff] rounded-lg text-xs font-bold shadow-xs transition-colors cursor-pointer flex items-center gap-1.5"
             >
-              <Check className="w-4 h-4 text-emerald-400" />
+              <Check className="w-4 h-4" />
               <span>บันทึกการเปลี่ยนแปลง</span>
             </button>
           </div>

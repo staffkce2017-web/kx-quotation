@@ -70,9 +70,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-white border-r border-neutral-200 select-none">
+    <div className="flex flex-col h-full bg-[#ffffff] border-r border-[#999ca3]/35 select-none">
       {/* Top Header / Branding */}
-      <div className={`flex items-center justify-between border-b border-neutral-200 h-16 transition-all ${
+      <div className={`flex items-center justify-between border-b border-[#999ca3]/35 h-16 transition-all ${
         isCollapsed ? 'px-3 justify-center' : 'px-4'
       }`}>
         <div className="flex items-center gap-3 overflow-hidden">
@@ -81,10 +81,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
           {!isCollapsed && (
             <div className="flex flex-col min-w-0">
-              <span className="font-extrabold text-neutral-900 text-xs tracking-tight leading-tight truncate">
+              <span className="font-bold text-[#000000] text-xs tracking-tight leading-tight truncate">
                 Knowledge Xchange
               </span>
-              <span className="text-[10px] text-neutral-500 font-medium tracking-wide truncate">
+              <span className="text-[10.5px] text-[#31393b]/75 font-medium truncate">
                 Multi-App Workspace
               </span>
             </div>
@@ -94,7 +94,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Desktop Collapse Toggle */}
         <button
           onClick={onToggleCollapse}
-          className={`hidden md:flex items-center justify-center w-7 h-7 rounded-lg text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition-colors cursor-pointer shrink-0 ${
+          className={`hidden md:flex items-center justify-center w-7 h-7 rounded-lg text-[#999ca3] hover:text-[#000000] hover:bg-[#31393b]/5 transition-colors cursor-pointer shrink-0 ${
             isCollapsed ? 'hidden' : ''
           }`}
           title={isCollapsed ? 'ขยายเมนู (Expand)' : 'ย่อเมนู (Collapse)'}
@@ -105,21 +105,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Mobile Close Button */}
         <button
           onClick={onCloseMobile}
-          className="md:hidden flex items-center justify-center w-8 h-8 rounded-lg text-neutral-500 hover:bg-neutral-100 cursor-pointer"
+          className="md:hidden flex items-center justify-center w-8 h-8 rounded-lg text-[#31393b] hover:bg-[#31393b]/5 cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>
       </div>
 
       {/* App List Section */}
-      <div className="flex-1 overflow-y-auto p-2 space-y-1 scrollbar-thin">
+      <div className="flex-1 overflow-y-auto p-2.5 space-y-1 scrollbar-thin">
         {!isCollapsed && (
-          <div className="px-2 pt-2 pb-1.5 flex items-center justify-between">
-            <span className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider">
-              แอพพลิเคชัน (Apps)
+          <div className="px-2 pt-1.5 pb-1.5 flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-[#31393b]/70">
+              แอพพลิเคชัน
             </span>
-            <span className="text-[10px] text-neutral-400 font-medium">
-              {apps.length} แอพ
+            <span className="text-[10.5px] text-[#31393b]/70 font-mono tabular-nums">
+              {apps.length}
             </span>
           </div>
         )}
@@ -139,23 +139,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     onSelectApp(app.id);
                     onCloseMobile();
                   }}
-                  className={`w-full flex items-center gap-3 rounded-xl transition-all cursor-pointer text-left ${
+                  className={`w-full flex items-center gap-3 rounded-xl transition-colors cursor-pointer text-left ${
                     isCollapsed ? 'p-2.5 justify-center' : 'px-3 py-2.5'
                   } ${
                     isActive
-                      ? 'bg-neutral-900 text-white font-semibold shadow-xs'
-                      : 'text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900'
+                      ? 'bg-[#31393b] text-[#ffffff] font-semibold'
+                      : 'text-[#31393b] hover:bg-[#31393b]/5 hover:text-[#000000]'
                   }`}
                   title={isCollapsed ? `${app.name} - ${app.subtitle || ''}` : undefined}
                 >
-                  {/* App Icon with colored accent badge */}
+                  {/* App Icon */}
                   <div
-                    className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${
+                    className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
                       isActive
-                        ? 'bg-white/20 text-white'
+                        ? 'bg-[#e16236] text-[#ffffff]'
                         : isQuotation
-                        ? 'bg-amber-100 text-amber-900'
-                        : app.color || 'bg-neutral-100 text-neutral-700'
+                        ? 'bg-[#e16236]/12 text-[#e16236]'
+                        : 'bg-[#31393b]/8 text-[#31393b]'
                     }`}
                   >
                     {renderAppIcon(app.iconName, 'w-4 h-4')}
@@ -164,30 +164,28 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   {/* App Details (when expanded) */}
                   {!isCollapsed && (
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-1">
+                      <div className="flex items-center justify-between gap-1.5">
                         <span className="text-xs truncate font-medium">
                           {app.name}
                         </span>
                         {isQuotation && quotationCount !== undefined && quotationCount > 0 && (
                           <span className={`text-[10px] px-1.5 py-0.2 rounded font-bold tabular-nums shrink-0 ${
-                            isActive ? 'bg-amber-400 text-neutral-900' : 'bg-neutral-200 text-neutral-800'
+                            isActive ? 'bg-[#e16236] text-[#ffffff]' : 'bg-[#31393b]/10 text-[#31393b]'
                           }`}>
                             {quotationCount}
                           </span>
                         )}
                         {!isQuotation && app.badge && (
-                          <span className={`text-[9px] px-1.5 py-0.2 rounded font-medium shrink-0 ${
-                            isActive
-                              ? 'bg-white/25 text-white'
-                              : 'bg-neutral-100 text-neutral-600 border border-neutral-200'
+                          <span className={`text-[10px] font-medium shrink-0 ${
+                            isActive ? 'text-[#ffffff]/80' : 'text-[#31393b]/70'
                           }`}>
                             {app.badge}
                           </span>
                         )}
                       </div>
                       {app.subtitle && (
-                        <p className={`text-[10px] truncate ${
-                          isActive ? 'text-neutral-300' : 'text-neutral-500'
+                        <p className={`text-[10.5px] truncate ${
+                          isActive ? 'text-[#ffffff]/75' : 'text-[#31393b]/70'
                         }`}>
                           {app.subtitle}
                         </p>
@@ -197,7 +195,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
                   {/* External link indicator */}
                   {!isCollapsed && app.type === 'link' && (
-                    <ExternalLink className={`w-3 h-3 shrink-0 ${isActive ? 'text-neutral-400' : 'text-neutral-400'}`} />
+                    <ExternalLink className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-[#ffffff]/70' : 'text-[#999ca3]'}`} />
                   )}
                 </button>
 
@@ -210,7 +208,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         onDeleteCustomApp(app.id);
                       }
                     }}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 p-1 rounded-md text-neutral-400 hover:text-rose-600 hover:bg-neutral-200/60 transition-opacity"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 p-1 rounded-md text-[#999ca3] hover:text-[#e16236] hover:bg-[#31393b]/10 transition-opacity cursor-pointer"
                     title="ลบแอพนี้"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -219,9 +217,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
                 {/* Collapsed Tooltip */}
                 {isCollapsed && (
-                  <div className="absolute left-full ml-2 top-1/2 -translate-y-1/2 px-2.5 py-1.5 bg-neutral-900 text-white text-xs rounded-lg shadow-xl opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap z-50">
+                  <div className="absolute left-full ml-2 top-1/2 -translate-y-1/2 px-2.5 py-1.5 bg-[#31393b] text-[#ffffff] text-xs rounded-lg shadow-lg opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap z-50">
                     <p className="font-semibold">{app.name}</p>
-                    {app.subtitle && <p className="text-[10px] text-neutral-300">{app.subtitle}</p>}
+                    {app.subtitle && <p className="text-[10px] text-[#ffffff]/75">{app.subtitle}</p>}
                   </div>
                 )}
               </div>
@@ -233,12 +231,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="pt-2">
           <button
             onClick={onAddApp}
-            className={`w-full flex items-center gap-2.5 rounded-xl border border-dashed border-neutral-300 text-neutral-600 hover:text-neutral-900 hover:border-neutral-400 hover:bg-neutral-50 transition-all cursor-pointer ${
+            className={`w-full flex items-center gap-2.5 rounded-xl border border-dashed border-[#999ca3]/55 text-[#31393b] hover:text-[#e16236] hover:border-[#e16236] hover:bg-[#e16236]/5 transition-colors cursor-pointer ${
               isCollapsed ? 'p-2.5 justify-center' : 'px-3 py-2 text-xs font-semibold'
             }`}
             title="เพิ่มแอพใหม่ (Add App)"
           >
-            <div className="w-8 h-8 rounded-lg bg-neutral-100 flex items-center justify-center shrink-0 text-neutral-600">
+            <div className="w-8 h-8 rounded-lg bg-[#31393b]/6 flex items-center justify-center shrink-0">
               <Plus className="w-4 h-4" />
             </div>
             {!isCollapsed && (
@@ -249,24 +247,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       {/* Bottom Footer / Collapse Toggle in Collapsed Mode */}
-      <div className="p-2 border-t border-neutral-200">
+      <div className="p-2.5 border-t border-[#999ca3]/35">
         {isCollapsed ? (
           <button
             onClick={onToggleCollapse}
-            className="w-full flex items-center justify-center p-2 rounded-lg text-neutral-400 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer"
+            className="w-full flex items-center justify-center p-2 rounded-lg text-[#999ca3] hover:text-[#000000] hover:bg-[#31393b]/5 transition-colors cursor-pointer"
             title="ขยายเมนู (Expand Sidebar)"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
         ) : (
-          <div className="px-2 py-1 text-[10px] text-neutral-400 flex items-center justify-between">
-            <span>KX Portal v2.0</span>
+          <div className="px-2 py-1 text-[10.5px] text-[#31393b]/70 flex items-center justify-between">
+            <span>KX Portal</span>
             <button
               onClick={onToggleCollapse}
-              className="text-neutral-500 hover:text-neutral-800 flex items-center gap-0.5 cursor-pointer font-medium"
+              className="text-[#31393b] hover:text-[#e16236] flex items-center gap-0.5 cursor-pointer font-medium transition-colors"
             >
               <span>ย่อแถบ</span>
-              <ChevronLeft className="w-3 h-3" />
+              <ChevronLeft className="w-3.5 h-3.5" />
             </button>
           </div>
         )}
@@ -278,7 +276,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <>
       {/* Desktop Sidebar */}
       <aside
-        className={`hidden md:block shrink-0 transition-all duration-300 ease-in-out h-screen sticky top-0 z-30 ${
+        className={`hidden md:block shrink-0 transition-all duration-200 ease-in-out h-screen sticky top-0 z-30 ${
           isCollapsed ? 'w-[68px]' : 'w-64'
         }`}
       >
@@ -289,7 +287,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {isMobileOpen && (
         <div className="md:hidden fixed inset-0 z-50 flex">
           <div
-            className="fixed inset-0 bg-neutral-900/60 backdrop-blur-xs transition-opacity"
+            className="fixed inset-0 bg-[#000000]/45 backdrop-blur-xs transition-opacity"
             onClick={onCloseMobile}
           />
           <div className="relative w-72 max-w-[85vw] h-full shadow-2xl z-10 animate-in slide-in-from-left duration-200">

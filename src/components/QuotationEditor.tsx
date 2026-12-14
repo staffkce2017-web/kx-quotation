@@ -3200,20 +3200,20 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
   return (
     <div className="space-y-4">
       {/* Top action bar */}
-      <div className="bg-white p-4 rounded-xl border border-neutral-200 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-[#ffffff] p-4 rounded-xl border border-[#999ca3]/35 shadow-2xs flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={onCancel}
-            className="p-2 text-neutral-500 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors"
+            className="p-2 text-[#31393b] hover:text-[#000000] hover:bg-[#f8f9fa] rounded-lg transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
-            <h2 className="text-lg font-bold text-neutral-900">
+            <h2 className="text-lg font-bold text-[#000000]">
               {isEditing ? `แก้ไขใบเสนอราคา ${quoteNumber}` : 'สร้างใบเสนอราคาใหม่ (KX Quotation)'}
             </h2>
-            <p className="text-xs text-neutral-500">
+            <p className="text-xs text-[#999ca3]">
               กรอกข้อมูลรายการ ค่าห้องประชุม และอุปกรณ์เสริมตามมาตรฐานอาคาร KX
             </p>
           </div>
@@ -3222,15 +3222,15 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
         {/* Language & View Toggles & Actions */}
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Language Switcher: Thai / English */}
-          <div className="bg-neutral-100 p-1 rounded-lg flex items-center text-xs font-semibold border border-neutral-200">
+          <div className="bg-[#f8f9fa] p-1 rounded-lg flex items-center text-xs font-semibold border border-[#999ca3]/35">
             <button
               type="button"
               disabled={isTranslating}
               onClick={() => handleSwitchLanguage('th')}
               className={`px-3 py-1.5 rounded-md transition-all flex items-center gap-1.5 cursor-pointer ${
                 docLanguage === 'th'
-                  ? 'bg-white shadow-xs text-neutral-900 font-bold border border-neutral-200/60'
-                  : 'text-neutral-600 hover:text-neutral-900'
+                  ? 'bg-[#ffffff] shadow-xs text-[#000000] font-bold border border-[#999ca3]/40'
+                  : 'text-[#31393b] hover:text-[#000000]'
               }`}
               title="สลับเป็นภาษาไทย"
             >
@@ -3243,8 +3243,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
               onClick={() => handleSwitchLanguage('en')}
               className={`px-3 py-1.5 rounded-md transition-all flex items-center gap-1.5 cursor-pointer ${
                 docLanguage === 'en'
-                  ? 'bg-blue-600 shadow-xs text-white font-bold'
-                  : 'text-neutral-600 hover:text-neutral-900'
+                  ? 'bg-[#31393b] shadow-xs text-[#ffffff] font-bold'
+                  : 'text-[#31393b] hover:text-[#000000]'
               }`}
               title="สลับเป็นภาษาอังกฤษ (ระบบจะแปลข้อมูลทั้งหมดให้อัตโนมัติ)"
             >
@@ -3257,32 +3257,32 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
           </div>
 
           {/* View Toggle */}
-          <div className="bg-neutral-100 p-1 rounded-lg flex items-center text-xs font-medium">
+          <div className="bg-[#f8f9fa] p-1 rounded-lg flex items-center text-xs font-medium border border-[#999ca3]/35">
             <button
               type="button"
               onClick={() => setViewMode('form')}
-              className={`px-3 py-1.5 rounded-md transition-all ${
-                viewMode === 'form' ? 'bg-white shadow-xs text-neutral-900 font-bold' : 'text-neutral-600'
+              className={`px-3 py-1.5 rounded-md transition-all cursor-pointer ${
+                viewMode === 'form' ? 'bg-[#ffffff] shadow-xs text-[#000000] font-bold border border-[#999ca3]/40' : 'text-[#31393b] hover:text-[#000000]'
               }`}
             >
-              <Edit3 className="w-3.5 h-3.5 inline mr-1" />
+              <Edit3 className="w-3.5 h-3.5 inline mr-1 text-[#e16236]" />
               แบบฟอร์ม
             </button>
             <button
               type="button"
               onClick={() => setViewMode('preview')}
-              className={`px-3 py-1.5 rounded-md transition-all ${
-                viewMode === 'preview' ? 'bg-white shadow-xs text-neutral-900 font-bold' : 'text-neutral-600'
+              className={`px-3 py-1.5 rounded-md transition-all cursor-pointer ${
+                viewMode === 'preview' ? 'bg-[#ffffff] shadow-xs text-[#000000] font-bold border border-[#999ca3]/40' : 'text-[#31393b] hover:text-[#000000]'
               }`}
             >
-              <Eye className="w-3.5 h-3.5 inline mr-1" />
+              <Eye className="w-3.5 h-3.5 inline mr-1 text-[#e16236]" />
               ตัวอย่างเอกสาร
             </button>
             <button
               type="button"
               onClick={() => setViewMode('split')}
-              className={`px-3 py-1.5 rounded-md transition-all hidden md:flex items-center ${
-                viewMode === 'split' ? 'bg-white shadow-xs text-neutral-900 font-bold' : 'text-neutral-600'
+              className={`px-3 py-1.5 rounded-md transition-all hidden md:flex items-center cursor-pointer ${
+                viewMode === 'split' ? 'bg-[#ffffff] shadow-xs text-[#000000] font-bold border border-[#999ca3]/40' : 'text-[#31393b] hover:text-[#000000]'
               }`}
             >
               สองหน้าจอ
@@ -3293,7 +3293,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
             type="button"
             onClick={handleFormSubmit}
             disabled={isSavingQuotation}
-            className="px-5 py-2 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-60 text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="px-5 py-2 bg-[#e16236] hover:bg-[#c95128] disabled:opacity-60 text-[#ffffff] rounded-lg text-xs font-bold shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             {isSavingQuotation ? (
               <>
@@ -3329,53 +3329,53 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
           ) || bookingShortUrl;
         const bookingDriveUrl = getVersionedDriveUrl(linkSource);
         return (
-          <div className="bg-emerald-50 border border-emerald-200 text-emerald-950 px-4 py-3 rounded-xl text-xs flex flex-col gap-2.5 shadow-2xs">
+          <div className="bg-[#ffffff] border border-[#999ca3]/40 border-l-4 border-l-[#e16236] text-[#000000] px-4 py-3 rounded-xl text-xs flex flex-col gap-2.5 shadow-2xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-7 h-7 rounded-lg bg-[#e16236] text-[#ffffff] flex items-center justify-center shrink-0">
                   <BookmarkCheck className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="font-bold text-emerald-950 flex flex-wrap items-center gap-2">
+                  <div className="font-bold text-[#000000] flex flex-wrap items-center gap-2">
                     <span>เติมข้อมูลอัตโนมัติจากรายการจอง (LINE OA KX)</span>
                     {initialQuotation.bookingId && (
-                      <span className="font-mono text-[11px] bg-white px-2 py-0.5 rounded border border-emerald-200 text-emerald-800">
+                      <span className="font-mono text-[11px] bg-[#f8f9fa] px-2 py-0.5 rounded border border-[#999ca3]/35 text-[#31393b]">
                         Booking ID: {initialQuotation.bookingId}
                       </span>
                     )}
                     {initialQuotation.bookingCode && (
-                      <span className="font-mono text-[11px] bg-white px-2 py-0.5 rounded border border-emerald-200 text-emerald-800">
+                      <span className="font-mono text-[11px] bg-[#f8f9fa] px-2 py-0.5 rounded border border-[#999ca3]/35 text-[#31393b]">
                         Booking Code: {initialQuotation.bookingCode}
                       </span>
                     )}
                     {initialQuotation.confirmationNumber && (
-                      <span className="font-mono text-[11px] bg-white px-2 py-0.5 rounded border border-emerald-200 text-emerald-800">
+                      <span className="font-mono text-[11px] bg-[#f8f9fa] px-2 py-0.5 rounded border border-[#999ca3]/35 text-[#31393b]">
                         Confirm: {initialQuotation.confirmationNumber}
                       </span>
                     )}
                   </div>
-                  <div className="text-[11px] text-emerald-800 flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5">
+                  <div className="text-[11px] text-[#31393b] flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5">
                     {initialQuotation.bookingRoomName && (
-                      <span>ห้อง: <strong>{initialQuotation.bookingRoomName}</strong></span>
+                      <span>ห้อง: <strong className="text-[#000000]">{initialQuotation.bookingRoomName}</strong></span>
                     )}
                     {initialQuotation.attendees && (
-                      <span>ผู้เข้าร่วม: <strong>{initialQuotation.attendees} ท่าน</strong></span>
+                      <span>ผู้เข้าร่วม: <strong className="text-[#000000]">{initialQuotation.attendees} ท่าน</strong></span>
                     )}
                     {initialQuotation.bookingNotes && (
-                      <span>หมายเหตุ: <strong>{initialQuotation.bookingNotes}</strong></span>
+                      <span>หมายเหตุ: <strong className="text-[#000000]">{initialQuotation.bookingNotes}</strong></span>
                     )}
                   </div>
                 </div>
               </div>
-              <span className="text-[10.5px] font-semibold text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-lg border border-emerald-200">
+              <span className="text-[10.5px] font-semibold text-[#e16236] bg-[#e16236]/10 px-2.5 py-1 rounded-lg border border-[#e16236]/30">
                 บันทึกแล้วจะเชื่อมโยงกลับไปที่ LINE OA KX อัตโนมัติ
               </span>
             </div>
 
             {existingBookingQuotation && (
-              <div className="bg-amber-50 border border-amber-300 text-amber-950 px-3 py-2 rounded-lg flex flex-wrap items-center justify-between gap-2">
+              <div className="bg-[#e16236]/5 border border-[#e16236]/35 text-[#000000] px-3 py-2 rounded-lg flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                  <AlertTriangle className="w-4 h-4 text-[#e16236] shrink-0" />
                   <span>
                     พบใบเสนอราคาที่เคยออกไว้แล้วสำหรับ Booking นี้: <strong className="font-mono">{existingBookingQuotation.quoteNumber}</strong> ({existingBookingQuotation.customer.name})
                   </span>
@@ -3384,7 +3384,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenExistingQuotation(existingBookingQuotation)}
-                    className="px-3 py-1 bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold rounded-md text-[11px] cursor-pointer"
+                    className="px-3 py-1 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] font-bold rounded-md text-[11px] cursor-pointer"
                   >
                     เปิดดู / แก้ไขใบเสนอราคาเดิม
                   </button>
@@ -3392,14 +3392,14 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
               </div>
             )}
 
-            <div className="bg-white/90 border border-emerald-200 rounded-lg px-3 py-2 flex flex-col sm:flex-row sm:items-center gap-2">
+            <div className="bg-[#f8f9fa] border border-[#999ca3]/35 rounded-lg px-3 py-2 flex flex-col sm:flex-row sm:items-center gap-2">
               <div className="flex items-start sm:items-center gap-2 min-w-0 flex-1">
-                <Link2 className="w-3.5 h-3.5 text-emerald-700 shrink-0 mt-0.5 sm:mt-0" />
+                <Link2 className="w-3.5 h-3.5 text-[#31393b] shrink-0 mt-0.5 sm:mt-0" />
                 <div className="min-w-0 flex-1">
-                  <span className="text-[11px] font-semibold text-emerald-900 mr-1.5">
+                  <span className="text-[11px] font-semibold text-[#31393b] mr-1.5">
                     ลิงก์ที่เชื่อมกับใบเสนอราคานี้:
                   </span>
-                  <span className="font-mono text-[11px] text-emerald-700 break-all select-all">
+                  <span className="font-mono text-[11px] text-[#000000] break-all select-all">
                     {bookingShortUrl}
                   </span>
                 </div>
@@ -3416,11 +3416,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       // ignore clipboard error
                     }
                   }}
-                  className="px-2.5 py-1 bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 rounded-md text-[11px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                  className="px-2.5 py-1 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] border border-[#999ca3]/45 rounded-md text-[11px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap"
                 >
                   {copiedLinkedUrl ? (
                     <>
-                      <Check className="w-3 h-3 text-emerald-600" />
+                      <Check className="w-3 h-3 text-[#e16236]" />
                       <span>คัดลอกแล้ว</span>
                     </>
                   ) : (
@@ -3434,7 +3434,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   href={versionedBookingShortUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-md text-[11px] font-bold flex items-center gap-1 no-underline whitespace-nowrap"
+                  className="px-2.5 py-1 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-md text-[11px] font-bold flex items-center gap-1 no-underline whitespace-nowrap"
                 >
                   <ExternalLink className="w-3 h-3" />
                   <span>เปิดดูใบเสนอราคา</span>
@@ -3444,7 +3444,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     href={bookingDriveUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-2.5 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded-md text-[11px] font-bold flex items-center gap-1 no-underline whitespace-nowrap"
+                    className="px-2.5 py-1 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] rounded-md text-[11px] font-bold flex items-center gap-1 no-underline whitespace-nowrap"
                     title="เปิดไฟล์ PDF จาก Google Drive โดยตรง"
                   >
                     <FileText className="w-3 h-3" />
@@ -3476,14 +3476,14 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
             ) || standaloneShortUrl;
           const standaloneDriveUrl = getVersionedDriveUrl(initialQuotation);
           return (
-            <div className="bg-white border border-neutral-200 text-neutral-900 px-3.5 py-2.5 rounded-xl text-xs flex flex-col sm:flex-row sm:items-center gap-2 shadow-2xs">
+            <div className="bg-[#ffffff] border border-[#999ca3]/40 text-[#000000] px-3.5 py-2.5 rounded-xl text-xs flex flex-col sm:flex-row sm:items-center gap-2 shadow-2xs">
               <div className="flex items-start sm:items-center gap-2 min-w-0 flex-1">
-                <Link2 className="w-4 h-4 text-neutral-600 shrink-0 mt-0.5 sm:mt-0" />
+                <Link2 className="w-4 h-4 text-[#e16236] shrink-0 mt-0.5 sm:mt-0" />
                 <div className="min-w-0 flex-1">
-                  <span className="text-[11px] font-semibold text-neutral-600 mr-1.5">
+                  <span className="text-[11px] font-semibold text-[#31393b] mr-1.5">
                     ลิงก์ที่เชื่อมกับใบเสนอราคานี้:
                   </span>
-                  <span className="font-mono text-[11px] text-neutral-900 break-all select-all">
+                  <span className="font-mono text-[11px] text-[#000000] break-all select-all">
                     {standaloneShortUrl}
                   </span>
                 </div>
@@ -3500,11 +3500,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       // ignore clipboard error
                     }
                   }}
-                  className="px-2.5 py-1 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 border border-neutral-300 rounded-md text-[11px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                  className="px-2.5 py-1 bg-[#f8f9fa] hover:bg-[#ffffff] text-[#31393b] border border-[#999ca3]/45 rounded-md text-[11px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap"
                 >
                   {copiedLinkedUrl ? (
                     <>
-                      <Check className="w-3 h-3 text-emerald-600" />
+                      <Check className="w-3 h-3 text-[#e16236]" />
                       <span>คัดลอกแล้ว</span>
                     </>
                   ) : (
@@ -3518,7 +3518,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   href={versionedStandaloneShortUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-2.5 py-1 bg-neutral-900 hover:bg-neutral-800 text-white rounded-md text-[11px] font-bold flex items-center gap-1 no-underline whitespace-nowrap"
+                  className="px-2.5 py-1 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-md text-[11px] font-bold flex items-center gap-1 no-underline whitespace-nowrap"
                 >
                   <ExternalLink className="w-3 h-3" />
                   <span>เปิดดูใบเสนอราคา</span>
@@ -3528,7 +3528,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     href={standaloneDriveUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-2.5 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded-md text-[11px] font-bold flex items-center gap-1 no-underline whitespace-nowrap"
+                    className="px-2.5 py-1 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] rounded-md text-[11px] font-bold flex items-center gap-1 no-underline whitespace-nowrap"
                     title="เปิดไฟล์ PDF จาก Google Drive โดยตรง"
                   >
                     <FileText className="w-3 h-3" />
@@ -3542,9 +3542,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
       {/* Inline Validation / Duplicate Number Banner */}
       {formValidationError && (
-        <div className="bg-rose-50 border border-rose-300 text-rose-900 px-4 py-3 rounded-xl text-xs flex flex-wrap items-center justify-between gap-2 shadow-2xs">
+        <div className="bg-[#e16236]/5 border border-[#e16236]/50 text-[#000000] px-4 py-3 rounded-xl text-xs flex flex-wrap items-center justify-between gap-2 shadow-2xs">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+            <AlertTriangle className="w-4 h-4 text-[#e16236] shrink-0" />
             <span className="font-semibold">{formValidationError}</span>
           </div>
           <div className="flex items-center gap-2">
@@ -3558,14 +3558,14 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     setPendingDuplicateConfirm(false);
                     setFormValidationError(null);
                   }}
-                  className="px-3 py-1 bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold rounded-md text-[11px] cursor-pointer"
+                  className="px-3 py-1 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] font-bold rounded-md text-[11px] cursor-pointer"
                 >
                   รันเลขอัตโนมัติใหม่
                 </button>
                 <button
                   type="button"
                   onClick={commitSaveQuotation}
-                  className="px-3 py-1 bg-rose-700 hover:bg-rose-800 text-white font-bold rounded-md text-[11px] cursor-pointer"
+                  className="px-3 py-1 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] font-bold rounded-md text-[11px] cursor-pointer"
                 >
                   ยืนยันใช้เลขนี้และบันทึก
                 </button>
@@ -3577,7 +3577,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                 setFormValidationError(null);
                 setPendingDuplicateConfirm(false);
               }}
-              className="p-1 text-rose-500 hover:text-rose-800 cursor-pointer"
+              className="p-1 text-[#31393b] hover:text-[#000000] cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -3587,16 +3587,16 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
       {/* Translation Status Notification / Feedback Banner */}
       {translationStatusMsg && (
-        <div className="bg-blue-50 border border-blue-200 text-blue-900 px-4 py-2.5 rounded-xl text-xs flex items-center justify-between shadow-2xs animate-fade-in">
+        <div className="bg-[#f8f9fa] border border-[#999ca3]/40 text-[#000000] px-4 py-2.5 rounded-xl text-xs flex items-center justify-between shadow-2xs animate-fade-in">
           <div className="flex items-center gap-2">
             {isTranslating ? (
-              <span className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+              <span className="w-4 h-4 border-2 border-[#e16236] border-t-transparent rounded-full animate-spin" />
             ) : (
               <span>✨</span>
             )}
             <span className="font-medium">{translationStatusMsg}</span>
           </div>
-          <span className="text-[11px] text-blue-600 font-mono font-semibold">
+          <span className="text-[11px] text-[#e16236] font-mono font-semibold">
             {docLanguage === 'en' ? '🇬🇧 English Mode' : '🇹🇭 โหมดภาษาไทย'}
           </span>
         </div>
@@ -3617,37 +3617,37 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
             }
           >
             {/* Quick Global Action Toolbar: Expand / Collapse All Sections & Density */}
-            <div className="bg-white p-3.5 rounded-xl border border-neutral-200 shadow-2xs space-y-3">
+            <div className="bg-[#ffffff] p-3.5 rounded-xl border border-[#999ca3]/35 shadow-2xs space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-neutral-900 text-white flex items-center justify-center shadow-xs">
+                  <div className="w-8 h-8 rounded-lg bg-[#31393b] text-[#ffffff] flex items-center justify-center shadow-xs">
                     <Layers className="w-4 h-4" />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-neutral-900">จัดการแบบฟอร์ม (Form Sections)</span>
-                      <span className="text-[10px] text-neutral-700 bg-neutral-100 px-2 py-0.5 rounded-full font-mono font-semibold border border-neutral-200">
+                      <span className="text-xs font-bold text-[#000000]">จัดการแบบฟอร์ม (Form Sections)</span>
+                      <span className="text-[10px] text-[#31393b] bg-[#f8f9fa] px-2 py-0.5 rounded-full font-mono font-semibold border border-[#999ca3]/35">
                         {Object.values(collapsedSections).filter((c) => !c).length}/7 ส่วนเปิดอยู่
                       </span>
                     </div>
-                    <p className="text-[10.5px] text-neutral-500">ปรับขนาดย่อ/ขยาย และความหนาแน่นของแบบฟอร์มตามต้องการ</p>
+                    <p className="text-[10.5px] text-[#999ca3]">ปรับขนาดย่อ/ขยาย และความหนาแน่นของแบบฟอร์มตามต้องการ</p>
                   </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
                   {/* Density / Size Selector */}
-                  <div className="flex items-center gap-1 bg-neutral-100 p-1 rounded-lg border border-neutral-200/80 text-xs">
-                    <span className="text-[10px] font-semibold text-neutral-500 px-1.5 flex items-center gap-1">
-                      <Sliders className="w-3 h-3 text-neutral-500" />
+                  <div className="flex items-center gap-1 bg-[#f8f9fa] p-1 rounded-lg border border-[#999ca3]/35 text-xs">
+                    <span className="text-[10px] font-semibold text-[#31393b] px-1.5 flex items-center gap-1">
+                      <Sliders className="w-3 h-3 text-[#999ca3]" />
                       ขนาดส่วน:
                     </span>
                     <button
                       type="button"
                       onClick={() => handleSetFormDensity('compact')}
-                      className={`px-2 py-1 rounded text-[11px] font-medium transition-all ${
+                      className={`px-2 py-1 rounded text-[11px] font-medium transition-all cursor-pointer ${
                         formDensity === 'compact'
-                          ? 'bg-white text-neutral-900 shadow-xs font-bold'
-                          : 'text-neutral-600 hover:text-neutral-900'
+                          ? 'bg-[#ffffff] text-[#000000] shadow-xs font-bold border border-[#999ca3]/40'
+                          : 'text-[#31393b] hover:text-[#000000]'
                       }`}
                       title="ขนาดกะทัดรัด (ประหยัดพื้นที่หน้าจอ)"
                     >
@@ -3656,10 +3656,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     <button
                       type="button"
                       onClick={() => handleSetFormDensity('standard')}
-                      className={`px-2 py-1 rounded text-[11px] font-medium transition-all ${
+                      className={`px-2 py-1 rounded text-[11px] font-medium transition-all cursor-pointer ${
                         formDensity === 'standard'
-                          ? 'bg-white text-neutral-900 shadow-xs font-bold'
-                          : 'text-neutral-600 hover:text-neutral-900'
+                          ? 'bg-[#ffffff] text-[#000000] shadow-xs font-bold border border-[#999ca3]/40'
+                          : 'text-[#31393b] hover:text-[#000000]'
                       }`}
                       title="ขนาดมาตรฐาน"
                     >
@@ -3668,10 +3668,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     <button
                       type="button"
                       onClick={() => handleSetFormDensity('spacious')}
-                      className={`px-2 py-1 rounded text-[11px] font-medium transition-all ${
+                      className={`px-2 py-1 rounded text-[11px] font-medium transition-all cursor-pointer ${
                         formDensity === 'spacious'
-                          ? 'bg-white text-neutral-900 shadow-xs font-bold'
-                          : 'text-neutral-600 hover:text-neutral-900'
+                          ? 'bg-[#ffffff] text-[#000000] shadow-xs font-bold border border-[#999ca3]/40'
+                          : 'text-[#31393b] hover:text-[#000000]'
                       }`}
                       title="ขนาดสบายตา (ตัวหนังสือและช่องกรอกใหญ่ขึ้น)"
                     >
@@ -3684,28 +3684,28 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     <button
                       type="button"
                       onClick={expandAllSections}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-neutral-700 bg-neutral-50 hover:bg-neutral-100 border border-neutral-200 rounded-lg transition-colors shadow-2xs active:scale-95"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#31393b] bg-[#f8f9fa] hover:bg-[#ffffff] border border-[#999ca3]/40 rounded-lg transition-colors shadow-2xs active:scale-95 cursor-pointer"
                       title="กางออกและแสดงเนื้อหาทุกส่วนในแบบฟอร์ม"
                     >
-                      <ChevronsDown className="w-3.5 h-3.5 text-neutral-600" />
+                      <ChevronsDown className="w-3.5 h-3.5 text-[#31393b]" />
                       <span>กางทั้งหมด</span>
                     </button>
                     <button
                       type="button"
                       onClick={collapseAllSections}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-neutral-700 bg-neutral-50 hover:bg-neutral-100 border border-neutral-200 rounded-lg transition-colors shadow-2xs active:scale-95"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#31393b] bg-[#f8f9fa] hover:bg-[#ffffff] border border-[#999ca3]/40 rounded-lg transition-colors shadow-2xs active:scale-95 cursor-pointer"
                       title="พับเก็บเนื้อหาทุกส่วนเพื่อให้หน้าจอกระชับ"
                     >
-                      <ChevronsUp className="w-3.5 h-3.5 text-neutral-600" />
+                      <ChevronsUp className="w-3.5 h-3.5 text-[#31393b]" />
                       <span>พับทั้งหมด</span>
                     </button>
                     <button
                       type="button"
                       onClick={expandEssentialSections}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-neutral-700 bg-neutral-50 hover:bg-neutral-100 border border-neutral-200 rounded-lg transition-colors shadow-2xs active:scale-95"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#31393b] bg-[#f8f9fa] hover:bg-[#ffffff] border border-[#999ca3]/40 rounded-lg transition-colors shadow-2xs active:scale-95 cursor-pointer"
                       title="เปิดเฉพาะส่วนข้อมูลงาน ลูกค้า ห้อง และรายการสินค้า"
                     >
-                      <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                      <Sparkles className="w-3.5 h-3.5 text-[#e16236]" />
                       <span>เฉพาะส่วนหลัก</span>
                     </button>
                   </div>
@@ -3713,8 +3713,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
               </div>
 
               {/* Quick Jump / Toggle Section Chips */}
-              <div className="pt-2.5 border-t border-neutral-100 flex flex-wrap items-center gap-1.5">
-                <span className="text-[10.5px] font-semibold text-neutral-400 mr-1">ทางลัดส่วน:</span>
+              <div className="pt-2.5 border-t border-[#999ca3]/25 flex flex-wrap items-center gap-1.5">
+                <span className="text-[10.5px] font-semibold text-[#999ca3] mr-1">ทางลัดส่วน:</span>
                 {[
                   { key: 'headerBranding', num: '1', label: 'หัวกระดาษ & บริษัท' },
                   { key: 'layoutPrint', num: '2', label: 'จัดหน้า A4' },
@@ -3730,19 +3730,19 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       key={s.key}
                       type="button"
                       onClick={() => toggleSection(s.key)}
-                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition-all ${
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer ${
                         isOpen
-                          ? 'bg-neutral-900 text-white shadow-2xs font-semibold'
-                          : 'bg-neutral-50 text-neutral-600 hover:bg-neutral-100 border border-neutral-200'
+                          ? 'bg-[#31393b] text-[#ffffff] shadow-2xs font-semibold'
+                          : 'bg-[#f8f9fa] text-[#31393b] hover:bg-[#ffffff] border border-[#999ca3]/35'
                       }`}
                       title={`${isOpen ? 'คลิกเพื่อพับเก็บส่วนนี้' : 'คลิกเพื่อกางออกส่วนนี้'}`}
                     >
-                      <span className={`w-1.5 h-1.5 rounded-full ${isOpen ? 'bg-emerald-400' : 'bg-neutral-300'}`} />
+                      <span className={`w-1.5 h-1.5 rounded-full ${isOpen ? 'bg-[#e16236]' : 'bg-[#999ca3]/60'}`} />
                       <span>{s.num}. {s.label}</span>
                       {isOpen ? (
-                        <ChevronUp className="w-3 h-3 text-neutral-400" />
+                        <ChevronUp className="w-3 h-3 text-[#999ca3]" />
                       ) : (
-                        <ChevronDown className="w-3 h-3 text-neutral-400" />
+                        <ChevronDown className="w-3 h-3 text-[#999ca3]" />
                       )}
                     </button>
                   );
@@ -3751,21 +3751,21 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
             </div>
 
             {/* 1. จัดการส่วนหัวกระดาษและข้อมูลบริษัท (Header, Branding & Company Info) */}
-            <div className="bg-white rounded-xl border border-neutral-200 shadow-2xs overflow-hidden">
+            <div className="bg-[#ffffff] rounded-xl border border-[#999ca3]/35 shadow-2xs overflow-hidden">
               <div
                 onClick={() => toggleSection('headerBranding')}
-                className="w-full px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 bg-white hover:bg-neutral-50/80 transition-colors cursor-pointer border-b border-neutral-100 select-none"
+                className="w-full px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 bg-[#ffffff] hover:bg-[#f8f9fa] transition-colors cursor-pointer border-b border-[#999ca3]/25 select-none"
               >
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-neutral-900"></span>
-                  <h3 className="text-sm font-bold text-neutral-800">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#e16236]"></span>
+                  <h3 className="text-sm font-bold text-[#000000]">
                     1. จัดการส่วนหัวกระดาษและข้อมูลบริษัท (Header & Company Controls)
                   </h3>
-                  <span className="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded font-medium">
+                  <span className="text-[10px] text-[#31393b] bg-[#f8f9fa] border border-[#999ca3]/35 px-1.5 py-0.2 rounded font-medium">
                     💾 บันทึกอัตโนมัติ
                   </span>
                   {collapsedSections.headerBranding && (
-                    <span className="text-[10px] text-neutral-500 bg-neutral-100 px-1.5 py-0.5 rounded">
+                    <span className="text-[10px] text-[#31393b] bg-[#f8f9fa] border border-[#999ca3]/30 px-1.5 py-0.5 rounded">
                       ย่ออยู่
                     </span>
                   )}
@@ -3817,7 +3817,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           showHeaderCompanyInfo: true,
                         });
                       }}
-                      className="text-[11px] text-neutral-500 hover:text-neutral-800 font-medium underline"
+                      className="text-[11px] text-[#31393b] hover:text-[#e16236] font-medium underline cursor-pointer"
                     >
                       รีเซ็ตค่าเริ่มต้น
                     </button>
@@ -3828,17 +3828,17 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       e.stopPropagation();
                       toggleSection('headerBranding');
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-800 border border-neutral-200 transition-colors"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-[#f8f9fa] hover:bg-[#ffffff] text-[#31393b] border border-[#999ca3]/40 transition-colors cursor-pointer"
                     title={collapsedSections.headerBranding ? 'คลิกเพื่อกางออก' : 'คลิกเพื่อพับเก็บ'}
                   >
                     {collapsedSections.headerBranding ? (
                       <>
-                        <ChevronsDown className="w-3.5 h-3.5 text-neutral-600" />
+                        <ChevronsDown className="w-3.5 h-3.5 text-[#31393b]" />
                         <span>กางออก</span>
                       </>
                     ) : (
                       <>
-                        <ChevronsUp className="w-3.5 h-3.5 text-neutral-600" />
+                        <ChevronsUp className="w-3.5 h-3.5 text-[#31393b]" />
                         <span>พับย่อ</span>
                       </>
                     )}
@@ -3850,18 +3850,18 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
               {collapsedSections.headerBranding && (
                 <div
                   onClick={() => toggleSection('headerBranding')}
-                  className="px-5 py-2.5 bg-neutral-50/70 hover:bg-neutral-100/80 cursor-pointer flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-600 border-t border-neutral-100 transition-colors select-none"
+                  className="px-5 py-2.5 bg-[#f8f9fa] hover:bg-[#ffffff] cursor-pointer flex flex-wrap items-center justify-between gap-2 text-xs text-[#31393b] border-t border-[#999ca3]/25 transition-colors select-none"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-neutral-800">🏢 {companyName || 'Knowledge Xchange'}</span>
-                    <span className="text-neutral-400">•</span>
+                    <span className="font-semibold text-[#000000]">🏢 {companyName || 'Knowledge Xchange'}</span>
+                    <span className="text-[#999ca3]">•</span>
                     <span>หัวเรื่อง: {headerTitle} ({headerSubtitle})</span>
-                    <span className="text-neutral-400">•</span>
+                    <span className="text-[#999ca3]">•</span>
                     <span>{logoUrl ? '🖼️ ใช้โลโก้อัปโหลด' : '🖼️ โลโก้ KX'}</span>
-                    <span className="text-neutral-400">•</span>
+                    <span className="text-[#999ca3]">•</span>
                     <span>ฟอนต์ {layoutSettings.headerFontFamily || 'Trirong'}</span>
                   </div>
-                  <span className="text-[11px] text-blue-600 font-semibold hover:underline flex items-center gap-1">
+                  <span className="text-[11px] text-[#e16236] font-semibold hover:underline flex items-center gap-1">
                     <ChevronsDown className="w-3 h-3" /> คลิกเพื่อขยายแก้ไข
                   </span>
                 </div>
@@ -3871,17 +3871,17 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                 <div className="p-5 pt-4 space-y-4">
 
               {/* Toggle Switches for Header Visibility */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-neutral-50 p-2.5 rounded-lg border border-neutral-200">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-[#f8f9fa] p-2.5 rounded-lg border border-[#999ca3]/35">
                 <label className="flex items-center gap-2 cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={layoutSettings.showLogo !== false}
                     onChange={(e) => updateLayout({ showLogo: e.target.checked })}
-                    className="rounded text-neutral-900 focus:ring-neutral-800 w-4 h-4"
+                    className="rounded accent-[#e16236] focus:ring-[#e16236] w-4 h-4"
                   />
                   <div className="text-xs">
-                    <span className="font-semibold text-neutral-800">🖼️ แสดงโลโก้ & หัวเรื่อง (Show Logo & Title)</span>
-                    <p className="text-[10.5px] text-neutral-500">แสดงภาพโลโก้และข้อความชื่อเอกสารด้านซ้าย/กึ่งกลาง</p>
+                    <span className="font-semibold text-[#000000]">🖼️ แสดงโลโก้ & หัวเรื่อง (Show Logo & Title)</span>
+                    <p className="text-[10.5px] text-[#999ca3]">แสดงภาพโลโก้และข้อความชื่อเอกสารด้านซ้าย/กึ่งกลาง</p>
                   </div>
                 </label>
 
@@ -3890,36 +3890,36 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     type="checkbox"
                     checked={layoutSettings.showHeaderCompanyInfo !== false}
                     onChange={(e) => updateLayout({ showHeaderCompanyInfo: e.target.checked })}
-                    className="rounded text-neutral-900 focus:ring-neutral-800 w-4 h-4"
+                    className="rounded accent-[#e16236] focus:ring-[#e16236] w-4 h-4"
                   />
                   <div className="text-xs">
-                    <span className="font-semibold text-neutral-800">🏢 แสดงข้อมูลบริษัท & ที่อยู่ (Show Company Info)</span>
-                    <p className="text-[10.5px] text-neutral-500">แสดงชื่อบริษัท, เลขผู้เสียภาษี, เว็บไซต์, ที่อยู่ และเบอร์โทร</p>
+                    <span className="font-semibold text-[#000000]">🏢 แสดงข้อมูลบริษัท & ที่อยู่ (Show Company Info)</span>
+                    <p className="text-[10.5px] text-[#999ca3]">แสดงชื่อบริษัท, เลขผู้เสียภาษี, เว็บไซต์, ที่อยู่ และเบอร์โทร</p>
                   </div>
                 </label>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 text-xs">
                 {/* Left Column: Logo Upload, Logo Size Slider, Alignment & Offsets (5 cols) */}
-                <div className="lg:col-span-5 space-y-3.5 bg-neutral-50/70 p-3.5 rounded-xl border border-neutral-200/80">
+                <div className="lg:col-span-5 space-y-3.5 bg-[#f8f9fa] p-3.5 rounded-xl border border-[#999ca3]/35">
                   <div className="flex items-center justify-between">
-                    <label className="font-semibold text-neutral-800 flex items-center gap-1.5">
-                      <ImageIcon className="w-3.5 h-3.5 text-neutral-600" />
+                    <label className="font-semibold text-[#000000] flex items-center gap-1.5">
+                      <ImageIcon className="w-3.5 h-3.5 text-[#e16236]" />
                       <span>รูปภาพโลโก้หัวกระดาษ</span>
                     </label>
                     {logoUrl ? (
-                      <span className="text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 font-medium">
+                      <span className="text-[10px] text-[#e16236] bg-[#e16236]/10 px-1.5 py-0.5 rounded border border-[#e16236]/30 font-semibold">
                         ใช้รูปที่อัปโหลด
                       </span>
                     ) : (
-                      <span className="text-[10px] text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200 font-medium">
+                      <span className="text-[10px] text-[#31393b] bg-[#ffffff] px-1.5 py-0.5 rounded border border-[#999ca3]/35 font-medium">
                         ใช้โลโก้ KX ดั้งเดิม
                       </span>
                     )}
                   </div>
 
                   <div className="flex items-center gap-3">
-                    <div className="w-24 h-18 rounded-lg border-2 border-dashed border-neutral-300 bg-white flex items-center justify-center overflow-hidden p-1 shrink-0 relative group shadow-2xs">
+                    <div className="w-24 h-18 rounded-lg border-2 border-dashed border-[#999ca3]/50 bg-[#ffffff] flex items-center justify-center overflow-hidden p-1 shrink-0 relative group shadow-2xs">
                       {logoUrl ? (
                         <>
                           <img
@@ -3930,7 +3930,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           <button
                             type="button"
                             onClick={handleRemoveLogo}
-                            className="absolute -top-1.5 -right-1.5 bg-rose-500 text-white rounded-full p-0.5 hover:bg-rose-600 shadow-xs"
+                            className="absolute -top-1.5 -right-1.5 bg-[#e16236] text-[#ffffff] rounded-full p-0.5 hover:bg-[#c95128] shadow-xs cursor-pointer"
                             title="ลบโลโก้ที่อัปโหลด"
                           >
                             <X className="w-3 h-3" />
@@ -3939,14 +3939,14 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       ) : (
                         <div className="text-center">
                           <KXLogo size="sm" />
-                          <span className="text-[9px] text-neutral-400 block font-medium mt-1">โลโก้ KX</span>
+                          <span className="text-[9px] text-[#999ca3] block font-medium mt-1">โลโก้ KX</span>
                         </div>
                       )}
                     </div>
 
                     <div className="flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-md text-xs font-medium transition-colors shadow-2xs">
+                        <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-md text-xs font-semibold transition-colors shadow-2xs">
                           <Upload className="w-3.5 h-3.5" />
                           <span>{logoUrl ? 'เปลี่ยนรูปโลโก้' : 'อัปโหลดรูปโลโก้'}</span>
                           <input
@@ -3961,13 +3961,13 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           <button
                             type="button"
                             onClick={handleRemoveLogo}
-                            className="px-2.5 py-1.5 text-neutral-600 hover:text-rose-600 hover:bg-rose-50 border border-neutral-200 rounded-md text-xs transition-colors"
+                            className="px-2.5 py-1.5 text-[#31393b] hover:text-[#e16236] bg-[#ffffff] border border-[#999ca3]/40 rounded-md text-xs transition-colors cursor-pointer"
                           >
                             ใช้โลโก้ KX
                           </button>
                         )}
                       </div>
-                      <p className="text-[10px] text-neutral-500 leading-tight">
+                      <p className="text-[10px] text-[#999ca3] leading-tight">
                         รองรับ PNG, JPG, SVG (แนะนำไฟล์โปร่งใส ขนาดไม่เกิน 5MB)
                       </p>
 
@@ -3978,7 +3978,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           value={logoUrlInput}
                           onChange={(e) => setLogoUrlInput(e.target.value)}
                           placeholder="หรือวางลิงก์รูปภาพ URL..."
-                          className="flex-1 px-2 py-1 text-[11px] border border-neutral-300 rounded bg-white font-mono placeholder:text-neutral-400"
+                          className="flex-1 px-2 py-1 text-[11px] border border-[#999ca3]/55 rounded bg-[#ffffff] text-[#000000] font-mono placeholder:text-[#999ca3] focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none"
                         />
                         <button
                           type="button"
@@ -3989,7 +3989,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             }
                           }}
                           disabled={!logoUrlInput.trim()}
-                          className="px-2 py-1 text-[11px] bg-neutral-800 hover:bg-neutral-900 disabled:opacity-50 text-white rounded font-medium transition-colors shrink-0"
+                          className="px-2 py-1 text-[11px] bg-[#31393b] hover:bg-[#000000] disabled:opacity-50 text-[#ffffff] rounded font-medium transition-colors shrink-0 cursor-pointer"
                         >
                           ดึงรูปภาพ
                         </button>
@@ -3998,28 +3998,28 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   </div>
 
                   {/* Logo Height Slider & Quick Buttons */}
-                  <div className="pt-2 border-t border-neutral-200/80 space-y-1.5">
-                    <div className="flex justify-between items-center text-[11px] text-neutral-700 font-semibold">
+                  <div className="pt-2 border-t border-[#999ca3]/25 space-y-1.5">
+                    <div className="flex justify-between items-center text-[11px] text-[#31393b] font-semibold">
                       <span className="flex items-center gap-1">
-                        <Maximize2 className="w-3 h-3 text-neutral-500" />
+                        <Maximize2 className="w-3 h-3 text-[#999ca3]" />
                         <span>ขนาดความสูงโลโก้ (Logo Height):</span>
                       </span>
                       <div className="flex items-center gap-1">
                         <button
                           type="button"
                           onClick={() => updateLayout({ logoHeight: Math.max(24, (layoutSettings.logoHeight || 56) - 2) })}
-                          className="px-1 text-[9px] bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 rounded font-mono"
+                          className="px-1 text-[9px] bg-[#ffffff] hover:bg-[#f8f9fa] border border-[#999ca3]/45 rounded font-mono text-[#31393b] cursor-pointer"
                           title="ลดขนาด 2px"
                         >
                           -2
                         </button>
-                        <span className="font-mono font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.2 rounded text-[11px]">
+                        <span className="font-mono font-bold text-[#e16236] bg-[#e16236]/10 border border-[#e16236]/30 px-1.5 py-0.2 rounded text-[11px]">
                           {layoutSettings.logoHeight || 56}px
                         </span>
                         <button
                           type="button"
                           onClick={() => updateLayout({ logoHeight: Math.min(140, (layoutSettings.logoHeight || 56) + 2) })}
-                          className="px-1 text-[9px] bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 rounded font-mono"
+                          className="px-1 text-[9px] bg-[#ffffff] hover:bg-[#f8f9fa] border border-[#999ca3]/45 rounded font-mono text-[#31393b] cursor-pointer"
                           title="เพิ่มขนาด 2px"
                         >
                           +2
@@ -4032,7 +4032,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       max="140"
                       value={layoutSettings.logoHeight || 56}
                       onChange={(e) => updateLayout({ logoHeight: Number(e.target.value) })}
-                      className="w-full accent-neutral-900 cursor-pointer"
+                      className="w-full accent-[#e16236] cursor-pointer"
                     />
                     <div className="flex items-center justify-between gap-1">
                       {[36, 48, 56, 64, 80, 100, 120].map((size) => (
@@ -4040,10 +4040,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           key={size}
                           type="button"
                           onClick={() => updateLayout({ logoHeight: size })}
-                          className={`px-1.5 py-0.5 text-[10px] rounded border font-mono transition-colors ${
+                          className={`px-1.5 py-0.5 text-[10px] rounded border font-mono transition-colors cursor-pointer ${
                             (layoutSettings.logoHeight || 56) === size
-                              ? 'bg-neutral-900 text-white border-neutral-900 font-bold'
-                              : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-100'
+                              ? 'bg-[#31393b] text-[#ffffff] border-[#31393b] font-bold'
+                              : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/40 hover:bg-[#f8f9fa]'
                           }`}
                         >
                           {size}px
@@ -4053,10 +4053,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   </div>
 
                   {/* Logo Max Width Slider (ความกว้างสูงสุด) */}
-                  <div className="pt-2 border-t border-neutral-200/80 space-y-1.5">
-                    <div className="flex justify-between items-center text-[11px] text-neutral-700 font-semibold">
+                  <div className="pt-2 border-t border-[#999ca3]/25 space-y-1.5">
+                    <div className="flex justify-between items-center text-[11px] text-[#31393b] font-semibold">
                       <span>ความกว้างสูงสุดของรูป (Logo Max Width):</span>
-                      <span className="font-mono font-bold text-neutral-800 bg-neutral-100 px-1.5 py-0.2 rounded text-[10.5px]">
+                      <span className="font-mono font-bold text-[#000000] bg-[#ffffff] border border-[#999ca3]/35 px-1.5 py-0.2 rounded text-[10.5px]">
                         {layoutSettings.logoMaxWidth ? `${layoutSettings.logoMaxWidth}px` : 'อัตโนมัติ (Auto)'}
                       </span>
                     </div>
@@ -4066,16 +4066,16 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       max="380"
                       value={layoutSettings.logoMaxWidth || 200}
                       onChange={(e) => updateLayout({ logoMaxWidth: Number(e.target.value) })}
-                      className="w-full accent-neutral-800 cursor-pointer h-1.5"
+                      className="w-full accent-[#e16236] cursor-pointer h-1.5"
                     />
                     <div className="flex items-center justify-between gap-1">
                       <button
                         type="button"
                         onClick={() => updateLayout({ logoMaxWidth: undefined })}
-                        className={`px-1.5 py-0.5 text-[10px] rounded border transition-colors ${
+                        className={`px-1.5 py-0.5 text-[10px] rounded border transition-colors cursor-pointer ${
                           !layoutSettings.logoMaxWidth
-                            ? 'bg-neutral-900 text-white border-neutral-900 font-bold'
-                            : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-100'
+                            ? 'bg-[#31393b] text-[#ffffff] border-[#31393b] font-bold'
+                            : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/40 hover:bg-[#f8f9fa]'
                         }`}
                       >
                         Auto
@@ -4085,10 +4085,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           key={w}
                           type="button"
                           onClick={() => updateLayout({ logoMaxWidth: w })}
-                          className={`px-1.5 py-0.5 text-[10px] rounded border font-mono transition-colors ${
+                          className={`px-1.5 py-0.5 text-[10px] rounded border font-mono transition-colors cursor-pointer ${
                             layoutSettings.logoMaxWidth === w
-                              ? 'bg-neutral-900 text-white border-neutral-900 font-bold'
-                              : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-100'
+                              ? 'bg-[#31393b] text-[#ffffff] border-[#31393b] font-bold'
+                              : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/40 hover:bg-[#f8f9fa]'
                           }`}
                         >
                           {w}px
@@ -4098,11 +4098,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   </div>
 
                   {/* Header Alignment Controls */}
-                  <div className="pt-2 border-t border-neutral-200/80 space-y-2">
-                    <label className="block text-[11px] font-semibold text-neutral-700">
+                  <div className="pt-2 border-t border-[#999ca3]/25 space-y-2">
+                    <label className="block text-[11px] font-semibold text-[#31393b]">
                       การจัดวางตำแหน่งหัวกระดาษ (Header Alignment):
                     </label>
-                    <div className="grid grid-cols-3 gap-1 p-0.5 bg-neutral-200/70 rounded-md">
+                    <div className="grid grid-cols-3 gap-1 p-0.5 bg-[#ffffff] border border-[#999ca3]/35 rounded-md">
                       {[
                         { id: 'left', label: 'ชิดซ้าย', icon: AlignLeft },
                         { id: 'center', label: 'กึ่งกลาง', icon: AlignCenter },
@@ -4115,10 +4115,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             key={item.id}
                             type="button"
                             onClick={() => updateLayout({ logoAlign: item.id as any })}
-                            className={`py-1 text-center rounded flex items-center justify-center gap-1 text-[11px] font-medium transition-all ${
+                            className={`py-1 text-center rounded flex items-center justify-center gap-1 text-[11px] font-medium transition-all cursor-pointer ${
                               isSel
-                                ? 'bg-white text-neutral-900 shadow-2xs font-bold'
-                                : 'text-neutral-600 hover:text-neutral-900'
+                                ? 'bg-[#31393b] text-[#ffffff] shadow-2xs font-bold'
+                                : 'text-[#31393b] hover:text-[#000000] hover:bg-[#f8f9fa]'
                             }`}
                           >
                             <Icon className="w-3.5 h-3.5" />
@@ -4130,10 +4130,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   </div>
 
                   {/* Header Position D-Pad & Offsets */}
-                  <div className="pt-2 border-t border-neutral-200/80 space-y-2">
+                  <div className="pt-2 border-t border-[#999ca3]/25 space-y-2">
                     <div className="flex items-center justify-between">
-                      <label className="font-semibold text-neutral-700 flex items-center gap-1 text-[11px]">
-                        <Move className="w-3 h-3 text-neutral-500" />
+                      <label className="font-semibold text-[#31393b] flex items-center gap-1 text-[11px]">
+                        <Move className="w-3 h-3 text-[#999ca3]" />
                         <span>ปุ่มเลื่อนตำแหน่ง (Position Controls)</span>
                       </label>
                       <button
@@ -4144,7 +4144,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             headerOffsetY: 0,
                           })
                         }
-                        className="text-[10px] text-neutral-500 hover:text-neutral-900 underline flex items-center gap-0.5"
+                        className="text-[10px] text-[#31393b] hover:text-[#e16236] underline flex items-center gap-0.5 cursor-pointer"
                       >
                         <RotateCcw className="w-2.5 h-2.5" />
                         <span>รีเซ็ตตำแหน่ง</span>
@@ -4152,12 +4152,12 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     </div>
 
                     {/* D-Pad Quick Move Buttons */}
-                    <div className="p-2 bg-white rounded-lg border border-neutral-200 flex flex-col items-center gap-1.5 shadow-2xs">
+                    <div className="p-2 bg-[#ffffff] rounded-lg border border-[#999ca3]/35 flex flex-col items-center gap-1.5 shadow-2xs">
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => updateLayout({ headerOffsetY: Math.max(-40, (layoutSettings.headerOffsetY || 0) - 5) })}
-                          className="px-2 py-0.5 text-[10px] bg-neutral-100 hover:bg-neutral-200 rounded border border-neutral-300 font-mono text-neutral-700"
+                          className="px-2 py-0.5 text-[10px] bg-[#f8f9fa] hover:bg-[#ffffff] rounded border border-[#999ca3]/40 font-mono text-[#31393b] cursor-pointer"
                           title="เลื่อนขึ้น 5px"
                         >
                           ⬆ -5px
@@ -4165,18 +4165,18 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         <button
                           type="button"
                           onClick={() => updateLayout({ headerOffsetY: Math.max(-40, (layoutSettings.headerOffsetY || 0) - 1) })}
-                          className="p-1.5 bg-neutral-900 text-white hover:bg-neutral-800 rounded shadow-2xs"
+                          className="p-1.5 bg-[#31393b] text-[#ffffff] hover:bg-[#000000] rounded shadow-2xs cursor-pointer"
                           title="เลื่อนขึ้น 1px"
                         >
                           <ArrowUp className="w-3.5 h-3.5" />
                         </button>
-                        <span className="text-[10px] text-neutral-500 font-mono w-14 text-center font-bold">
+                        <span className="text-[10px] text-[#000000] font-mono w-14 text-center font-bold">
                           Y: {layoutSettings.headerOffsetY || 0}px
                         </span>
                         <button
                           type="button"
                           onClick={() => updateLayout({ headerOffsetY: Math.min(60, (layoutSettings.headerOffsetY || 0) + 1) })}
-                          className="p-1.5 bg-neutral-900 text-white hover:bg-neutral-800 rounded shadow-2xs"
+                          className="p-1.5 bg-[#31393b] text-[#ffffff] hover:bg-[#000000] rounded shadow-2xs cursor-pointer"
                           title="เลื่อนลง 1px"
                         >
                           <ArrowDown className="w-3.5 h-3.5" />
@@ -4184,7 +4184,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         <button
                           type="button"
                           onClick={() => updateLayout({ headerOffsetY: Math.min(60, (layoutSettings.headerOffsetY || 0) + 5) })}
-                          className="px-2 py-0.5 text-[10px] bg-neutral-100 hover:bg-neutral-200 rounded border border-neutral-300 font-mono text-neutral-700"
+                          className="px-2 py-0.5 text-[10px] bg-[#f8f9fa] hover:bg-[#ffffff] rounded border border-[#999ca3]/40 font-mono text-[#31393b] cursor-pointer"
                           title="เลื่อนลง 5px"
                         >
                           ⬇ +5px
@@ -4195,7 +4195,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         <button
                           type="button"
                           onClick={() => updateLayout({ headerOffsetX: Math.max(-60, (layoutSettings.headerOffsetX || 0) - 5) })}
-                          className="px-2 py-0.5 text-[10px] bg-neutral-100 hover:bg-neutral-200 rounded border border-neutral-300 font-mono text-neutral-700"
+                          className="px-2 py-0.5 text-[10px] bg-[#f8f9fa] hover:bg-[#ffffff] rounded border border-[#999ca3]/40 font-mono text-[#31393b] cursor-pointer"
                           title="เลื่อนซ้าย 5px"
                         >
                           ⬅ -5px
@@ -4203,18 +4203,18 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         <button
                           type="button"
                           onClick={() => updateLayout({ headerOffsetX: Math.max(-60, (layoutSettings.headerOffsetX || 0) - 1) })}
-                          className="p-1.5 bg-neutral-900 text-white hover:bg-neutral-800 rounded shadow-2xs"
+                          className="p-1.5 bg-[#31393b] text-[#ffffff] hover:bg-[#000000] rounded shadow-2xs cursor-pointer"
                           title="เลื่อนซ้าย 1px"
                         >
                           <ArrowLeft className="w-3.5 h-3.5" />
                         </button>
-                        <span className="text-[10px] text-neutral-500 font-mono w-14 text-center font-bold">
+                        <span className="text-[10px] text-[#000000] font-mono w-14 text-center font-bold">
                           X: {layoutSettings.headerOffsetX || 0}px
                         </span>
                         <button
                           type="button"
                           onClick={() => updateLayout({ headerOffsetX: Math.min(60, (layoutSettings.headerOffsetX || 0) + 1) })}
-                          className="p-1.5 bg-neutral-900 text-white hover:bg-neutral-800 rounded shadow-2xs"
+                          className="p-1.5 bg-[#31393b] text-[#ffffff] hover:bg-[#000000] rounded shadow-2xs cursor-pointer"
                           title="เลื่อนขวา 1px"
                         >
                           <ArrowRight className="w-3.5 h-3.5" />
@@ -4222,7 +4222,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         <button
                           type="button"
                           onClick={() => updateLayout({ headerOffsetX: Math.min(60, (layoutSettings.headerOffsetX || 0) + 5) })}
-                          className="px-2 py-0.5 text-[10px] bg-neutral-100 hover:bg-neutral-200 rounded border border-neutral-300 font-mono text-neutral-700"
+                          className="px-2 py-0.5 text-[10px] bg-[#f8f9fa] hover:bg-[#ffffff] rounded border border-[#999ca3]/40 font-mono text-[#31393b] cursor-pointer"
                           title="เลื่อนขวา 5px"
                         >
                           ➡ +5px
@@ -4232,9 +4232,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                     <div className="grid grid-cols-2 gap-2 pt-1">
                       <div>
-                        <div className="flex justify-between items-center text-[10.5px] text-neutral-600 mb-0.5">
+                        <div className="flex justify-between items-center text-[10.5px] text-[#31393b] mb-0.5">
                           <span>สไลเดอร์แนวนอน (X)</span>
-                          <span className="font-mono font-bold text-neutral-800">
+                          <span className="font-mono font-bold text-[#000000]">
                             {layoutSettings.headerOffsetX || 0}px
                           </span>
                         </div>
@@ -4244,14 +4244,14 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           max="60"
                           value={layoutSettings.headerOffsetX || 0}
                           onChange={(e) => updateLayout({ headerOffsetX: Number(e.target.value) })}
-                          className="w-full accent-neutral-900 cursor-pointer h-1.5"
+                          className="w-full accent-[#e16236] cursor-pointer h-1.5"
                         />
                       </div>
 
                       <div>
-                        <div className="flex justify-between items-center text-[10.5px] text-neutral-600 mb-0.5">
+                        <div className="flex justify-between items-center text-[10.5px] text-[#31393b] mb-0.5">
                           <span>สไลเดอร์แนวตั้ง (Y)</span>
-                          <span className="font-mono font-bold text-neutral-800">
+                          <span className="font-mono font-bold text-[#000000]">
                             {layoutSettings.headerOffsetY || 0}px
                           </span>
                         </div>
@@ -4261,17 +4261,17 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           max="60"
                           value={layoutSettings.headerOffsetY || 0}
                           onChange={(e) => updateLayout({ headerOffsetY: Number(e.target.value) })}
-                          className="w-full accent-neutral-900 cursor-pointer h-1.5"
+                          className="w-full accent-[#e16236] cursor-pointer h-1.5"
                         />
                       </div>
                     </div>
                   </div>
 
                   {/* Vertical Spacing & Padding Controls */}
-                  <div className="pt-2 border-t border-neutral-200/80 space-y-2.5 bg-neutral-100/60 p-2.5 rounded-lg">
+                  <div className="pt-2 border-t border-[#999ca3]/25 space-y-2.5 bg-[#ffffff] p-2.5 rounded-lg border border-[#999ca3]/30">
                     <div className="flex items-center justify-between">
-                      <label className="font-semibold text-neutral-800 flex items-center gap-1 text-[11px]">
-                        <SlidersHorizontal className="w-3.5 h-3.5 text-neutral-600" />
+                      <label className="font-semibold text-[#000000] flex items-center gap-1 text-[11px]">
+                        <SlidersHorizontal className="w-3.5 h-3.5 text-[#e16236]" />
                         <span>ระยะเว้นบน-ล่าง (Vertical Spacing)</span>
                       </label>
                       <button
@@ -4283,7 +4283,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             headerMarginBottom: 12,
                           })
                         }
-                        className="text-[10px] text-neutral-500 hover:text-neutral-900 underline"
+                        className="text-[10px] text-[#31393b] hover:text-[#e16236] underline cursor-pointer"
                       >
                         ค่ามาตรฐาน
                       </button>
@@ -4292,22 +4292,22 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     {/* Top Padding */}
                     <div className="space-y-1">
                       <div className="flex justify-between items-center text-[10.5px]">
-                        <span className="text-neutral-600 font-medium">ระยะเว้นบน (Top Padding)</span>
+                        <span className="text-[#31393b] font-medium">ระยะเว้นบน (Top Padding)</span>
                         <div className="flex items-center gap-1">
                           <button
                             type="button"
                             onClick={() => updateLayout({ headerPaddingTop: Math.max(0, (layoutSettings.headerPaddingTop || 0) - 2) })}
-                            className="px-1 text-[9px] bg-white border border-neutral-300 rounded font-mono"
+                            className="px-1 text-[9px] bg-[#f8f9fa] border border-[#999ca3]/40 rounded font-mono cursor-pointer"
                           >
                             -2
                           </button>
-                          <span className="font-mono font-bold text-neutral-900 bg-white border border-neutral-200 px-1.5 py-0.2 rounded text-[10px]">
+                          <span className="font-mono font-bold text-[#000000] bg-[#f8f9fa] border border-[#999ca3]/35 px-1.5 py-0.2 rounded text-[10px]">
                             {layoutSettings.headerPaddingTop || 0}px
                           </span>
                           <button
                             type="button"
                             onClick={() => updateLayout({ headerPaddingTop: Math.min(50, (layoutSettings.headerPaddingTop || 0) + 2) })}
-                            className="px-1 text-[9px] bg-white border border-neutral-300 rounded font-mono"
+                            className="px-1 text-[9px] bg-[#f8f9fa] border border-[#999ca3]/40 rounded font-mono cursor-pointer"
                           >
                             +2
                           </button>
@@ -4319,7 +4319,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         max="50"
                         value={layoutSettings.headerPaddingTop || 0}
                         onChange={(e) => updateLayout({ headerPaddingTop: Number(e.target.value) })}
-                        className="w-full accent-neutral-800 cursor-pointer h-1.5"
+                        className="w-full accent-[#e16236] cursor-pointer h-1.5"
                       />
                       <div className="flex items-center justify-between gap-1">
                         {[0, 4, 8, 12, 16, 24].map((pad) => (
@@ -4327,10 +4327,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             key={pad}
                             type="button"
                             onClick={() => updateLayout({ headerPaddingTop: pad })}
-                            className={`px-1.5 py-0.2 text-[9.5px] rounded border font-mono transition-colors ${
+                            className={`px-1.5 py-0.2 text-[9.5px] rounded border font-mono transition-colors cursor-pointer ${
                               (layoutSettings.headerPaddingTop || 0) === pad
-                                ? 'bg-neutral-900 text-white border-neutral-900 font-bold'
-                                : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-100'
+                                ? 'bg-[#31393b] text-[#ffffff] border-[#31393b] font-bold'
+                                : 'bg-[#f8f9fa] text-[#31393b] border-[#999ca3]/40 hover:bg-[#ffffff]'
                             }`}
                           >
                             {pad}px
@@ -4340,24 +4340,24 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     </div>
 
                     {/* Bottom Padding */}
-                    <div className="space-y-1 pt-1 border-t border-neutral-200/60">
+                    <div className="space-y-1 pt-1 border-t border-[#999ca3]/25">
                       <div className="flex justify-between items-center text-[10.5px]">
-                        <span className="text-neutral-600 font-medium">ระยะเว้นในล่าง (Bottom Padding)</span>
+                        <span className="text-[#31393b] font-medium">ระยะเว้นในล่าง (Bottom Padding)</span>
                         <div className="flex items-center gap-1">
                           <button
                             type="button"
                             onClick={() => updateLayout({ headerPaddingBottom: Math.max(0, (layoutSettings.headerPaddingBottom || 0) - 2) })}
-                            className="px-1 text-[9px] bg-white border border-neutral-300 rounded font-mono"
+                            className="px-1 text-[9px] bg-[#f8f9fa] border border-[#999ca3]/40 rounded font-mono cursor-pointer"
                           >
                             -2
                           </button>
-                          <span className="font-mono font-bold text-neutral-900 bg-white border border-neutral-200 px-1.5 py-0.2 rounded text-[10px]">
+                          <span className="font-mono font-bold text-[#000000] bg-[#f8f9fa] border border-[#999ca3]/35 px-1.5 py-0.2 rounded text-[10px]">
                             {layoutSettings.headerPaddingBottom || 0}px
                           </span>
                           <button
                             type="button"
                             onClick={() => updateLayout({ headerPaddingBottom: Math.min(50, (layoutSettings.headerPaddingBottom || 0) + 2) })}
-                            className="px-1 text-[9px] bg-white border border-neutral-300 rounded font-mono"
+                            className="px-1 text-[9px] bg-[#f8f9fa] border border-[#999ca3]/40 rounded font-mono cursor-pointer"
                           >
                             +2
                           </button>
@@ -4369,7 +4369,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         max="50"
                         value={layoutSettings.headerPaddingBottom || 0}
                         onChange={(e) => updateLayout({ headerPaddingBottom: Number(e.target.value) })}
-                        className="w-full accent-neutral-800 cursor-pointer h-1.5"
+                        className="w-full accent-[#e16236] cursor-pointer h-1.5"
                       />
                       <div className="flex items-center justify-between gap-1">
                         {[0, 4, 8, 12, 16, 24].map((pad) => (
@@ -4377,10 +4377,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             key={pad}
                             type="button"
                             onClick={() => updateLayout({ headerPaddingBottom: pad })}
-                            className={`px-1.5 py-0.2 text-[9.5px] rounded border font-mono transition-colors ${
+                            className={`px-1.5 py-0.2 text-[9.5px] rounded border font-mono transition-colors cursor-pointer ${
                               (layoutSettings.headerPaddingBottom || 0) === pad
-                                ? 'bg-neutral-900 text-white border-neutral-900 font-bold'
-                                : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-100'
+                                ? 'bg-[#31393b] text-[#ffffff] border-[#31393b] font-bold'
+                                : 'bg-[#f8f9fa] text-[#31393b] border-[#999ca3]/40 hover:bg-[#ffffff]'
                             }`}
                           >
                             {pad}px
@@ -4390,24 +4390,24 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     </div>
 
                     {/* Bottom Margin (Distance to Quote Meta) */}
-                    <div className="space-y-1 pt-1 border-t border-neutral-200/60">
+                    <div className="space-y-1 pt-1 border-t border-[#999ca3]/25">
                       <div className="flex justify-between items-center text-[10.5px]">
-                        <span className="text-neutral-600 font-medium">ระยะห่างด้านล่าง (Bottom Margin)</span>
+                        <span className="text-[#31393b] font-medium">ระยะห่างด้านล่าง (Bottom Margin)</span>
                         <div className="flex items-center gap-1">
                           <button
                             type="button"
                             onClick={() => updateLayout({ headerMarginBottom: Math.max(0, (layoutSettings.headerMarginBottom ?? 12) - 2) })}
-                            className="px-1 text-[9px] bg-white border border-neutral-300 rounded font-mono"
+                            className="px-1 text-[9px] bg-[#f8f9fa] border border-[#999ca3]/40 rounded font-mono cursor-pointer"
                           >
                             -2
                           </button>
-                          <span className="font-mono font-bold text-neutral-900 bg-white border border-neutral-200 px-1.5 py-0.2 rounded text-[10px]">
+                          <span className="font-mono font-bold text-[#000000] bg-[#f8f9fa] border border-[#999ca3]/35 px-1.5 py-0.2 rounded text-[10px]">
                             {layoutSettings.headerMarginBottom ?? 12}px
                           </span>
                           <button
                             type="button"
                             onClick={() => updateLayout({ headerMarginBottom: Math.min(40, (layoutSettings.headerMarginBottom ?? 12) + 2) })}
-                            className="px-1 text-[9px] bg-white border border-neutral-300 rounded font-mono"
+                            className="px-1 text-[9px] bg-[#f8f9fa] border border-[#999ca3]/40 rounded font-mono cursor-pointer"
                           >
                             +2
                           </button>
@@ -4419,7 +4419,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         max="40"
                         value={layoutSettings.headerMarginBottom ?? 12}
                         onChange={(e) => updateLayout({ headerMarginBottom: Number(e.target.value) })}
-                        className="w-full accent-neutral-800 cursor-pointer h-1.5"
+                        className="w-full accent-[#e16236] cursor-pointer h-1.5"
                       />
                       <div className="flex items-center justify-between gap-1">
                         {[0, 6, 12, 16, 20, 24].map((margin) => (
@@ -4427,10 +4427,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             key={margin}
                             type="button"
                             onClick={() => updateLayout({ headerMarginBottom: margin })}
-                            className={`px-1.5 py-0.2 text-[9.5px] rounded border font-mono transition-colors ${
+                            className={`px-1.5 py-0.2 text-[9.5px] rounded border font-mono transition-colors cursor-pointer ${
                               (layoutSettings.headerMarginBottom ?? 12) === margin
-                                ? 'bg-neutral-900 text-white border-neutral-900 font-bold'
-                                : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-100'
+                                ? 'bg-[#31393b] text-[#ffffff] border-[#31393b] font-bold'
+                                : 'bg-[#f8f9fa] text-[#31393b] border-[#999ca3]/40 hover:bg-[#ffffff]'
                             }`}
                           >
                             {margin}px
@@ -4444,13 +4444,13 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                 {/* Right Column: Title, Subtitle, Company Info Form & Font Controls (7 cols) */}
                 <div className="lg:col-span-7 space-y-4">
                   {/* Font Family Dropdown & Badges for Header */}
-                  <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-200/80 space-y-2.5">
+                  <div className="p-3 bg-[#f8f9fa] rounded-xl border border-[#999ca3]/35 space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <label className="font-semibold text-neutral-800 flex items-center gap-1.5 text-xs">
-                        <Type className="w-3.5 h-3.5 text-neutral-600" />
+                      <label className="font-semibold text-[#000000] flex items-center gap-1.5 text-xs">
+                        <Type className="w-3.5 h-3.5 text-[#e16236]" />
                         <span>เลือกฟอนต์หัวกระดาษ (Header Font Family)</span>
                       </label>
-                      <span className="text-[10px] text-neutral-600 bg-white border border-neutral-200 px-2 py-0.5 rounded font-mono font-medium">
+                      <span className="text-[10px] text-[#31393b] bg-[#ffffff] border border-[#999ca3]/35 px-2 py-0.5 rounded font-mono font-medium">
                         {layoutSettings.headerFontFamily || 'Trirong'}
                       </span>
                     </div>
@@ -4460,7 +4460,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       <select
                         value={layoutSettings.headerFontFamily || 'Trirong'}
                         onChange={(e) => updateLayout({ headerFontFamily: e.target.value })}
-                        className="w-full px-3 py-2 border border-neutral-300 rounded-md bg-white text-xs font-medium text-neutral-800 focus:ring-1 focus:ring-neutral-800 shadow-2xs"
+                        className="w-full px-3 py-2 border border-[#999ca3]/55 rounded-md bg-[#ffffff] text-xs font-medium text-[#000000] focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none shadow-2xs"
                       >
                         <option value="Trirong">🏛️ Trirong (ฟอนต์ทางการ / คลาสสิก มีหัว)</option>
                         <option value="Sarabun">🇹🇭 Sarabun (ฟอนต์สารบรรณ มาตรฐานเอกสารราชการ/องค์กร)</option>
@@ -4493,10 +4493,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             key={f.id}
                             type="button"
                             onClick={() => updateLayout({ headerFontFamily: f.id })}
-                            className={`py-1 px-2 text-center rounded-md border text-[10.5px] font-medium transition-all ${
+                            className={`py-1 px-2 text-center rounded-md border text-[10.5px] font-medium transition-all cursor-pointer ${
                               isSelected
-                                ? 'bg-neutral-900 text-white border-neutral-900 font-bold shadow-2xs'
-                                : 'bg-white text-neutral-700 border-neutral-200 hover:bg-neutral-100'
+                                ? 'bg-[#31393b] text-[#ffffff] border-[#31393b] font-bold shadow-2xs'
+                                : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/35 hover:bg-[#f8f9fa]'
                             }`}
                           >
                             <span>{f.label}</span>
@@ -4509,27 +4509,27 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   {/* Header Title Field with Emoji picker and Presets */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <label className="font-semibold text-neutral-800 flex items-center gap-1">
+                      <label className="font-semibold text-[#000000] flex items-center gap-1">
                         <span>ข้อความหัวเรื่อง (Header Title)</span>
-                        <span className="text-neutral-400 font-normal text-[10px]">(รองรับอีโมจิ & ข้อความอิสระ)</span>
+                        <span className="text-[#999ca3] font-normal text-[10px]">(รองรับอีโมจิ & ข้อความอิสระ)</span>
                       </label>
                       <div className="flex items-center gap-1 text-[11px]">
-                        <span className="text-neutral-500">ขนาด:</span>
+                        <span className="text-[#999ca3]">ขนาด:</span>
                         <button
                           type="button"
                           onClick={() => updateLayout({ headerTitleFontSize: Math.max(12, (layoutSettings.headerTitleFontSize || 16) - 1) })}
-                          className="px-1 text-[9px] bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 rounded font-mono"
+                          className="px-1 text-[9px] bg-[#f8f9fa] hover:bg-[#ffffff] border border-[#999ca3]/40 rounded font-mono cursor-pointer"
                           title="ลดขนาด 1px"
                         >
                           -1
                         </button>
-                        <span className="font-mono font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1 py-0.2 rounded text-[10px]">
+                        <span className="font-mono font-bold text-[#e16236] bg-[#e16236]/10 border border-[#e16236]/30 px-1 py-0.2 rounded text-[10px]">
                           {layoutSettings.headerTitleFontSize || 16}px
                         </span>
                         <button
                           type="button"
                           onClick={() => updateLayout({ headerTitleFontSize: Math.min(36, (layoutSettings.headerTitleFontSize || 16) + 1) })}
-                          className="px-1 text-[9px] bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 rounded font-mono"
+                          className="px-1 text-[9px] bg-[#f8f9fa] hover:bg-[#ffffff] border border-[#999ca3]/40 rounded font-mono cursor-pointer"
                           title="เพิ่มขนาด 1px"
                         >
                           +1
@@ -4542,22 +4542,22 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         type="text"
                         value={headerTitle}
                         onChange={(e) => setHeaderTitle(e.target.value)}
-                        className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-1 focus:ring-neutral-800 font-medium text-xs shadow-2xs"
+                        className="w-full px-3 py-2 border border-[#999ca3]/55 rounded-md bg-[#ffffff] text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] font-medium text-xs shadow-2xs"
                         placeholder="ใบเสนอราคา หรือพิมพ์ข้อความ / อีโมจิตามต้องการ..."
                       />
                     </div>
 
                     {/* Quick Emoji shortcuts for Title */}
                     <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                      <span className="text-[10px] text-neutral-400 mr-0.5 flex items-center gap-0.5">
-                        <Smile className="w-3 h-3 text-amber-500" /> อีโมจิ:
+                      <span className="text-[10px] text-[#999ca3] mr-0.5 flex items-center gap-0.5">
+                        <Smile className="w-3 h-3 text-[#e16236]" /> อีโมจิ:
                       </span>
                       {['🏢', '📄', '📑', '🏷️', '📌', '📋', '🏛️', '🌟', '✨', '💼', '🎓', '🛎️'].map((emoji) => (
                         <button
                           key={emoji}
                           type="button"
                           onClick={() => setHeaderTitle((prev) => (prev ? `${prev} ${emoji}` : emoji))}
-                          className="px-1.5 py-0.5 bg-neutral-100 hover:bg-neutral-200 rounded text-xs transition-colors"
+                          className="px-1.5 py-0.5 bg-[#f8f9fa] hover:bg-[#ffffff] border border-[#999ca3]/25 rounded text-xs transition-colors cursor-pointer"
                           title={`แทรกอีโมจิ ${emoji}`}
                         >
                           {emoji}
@@ -4568,16 +4568,16 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     {/* Title Quick Presets & Font Size Slider */}
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                       <div className="flex flex-wrap items-center gap-1">
-                        <span className="text-[10px] text-neutral-400 mr-0.5">พรีเซ็ต:</span>
+                        <span className="text-[10px] text-[#999ca3] mr-0.5">พรีเซ็ต:</span>
                         {['ใบเสนอราคา', 'ใบเสนอราคา / QUOTATION', 'ใบแจ้งค่าบริการ', 'ข้อเสนอโครงการ'].map((preset) => (
                           <button
                             key={preset}
                             type="button"
                             onClick={() => setHeaderTitle(preset)}
-                            className={`text-[10px] px-2 py-0.5 rounded border transition-colors ${
+                            className={`text-[10px] px-2 py-0.5 rounded border transition-colors cursor-pointer ${
                               headerTitle === preset
-                                ? 'bg-neutral-800 text-white border-neutral-800 font-semibold'
-                                : 'bg-white text-neutral-600 border-neutral-200 hover:bg-neutral-100'
+                                ? 'bg-[#31393b] text-[#ffffff] border-[#31393b] font-semibold'
+                                : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/35 hover:bg-[#f8f9fa]'
                             }`}
                           >
                             {preset}
@@ -4586,16 +4586,16 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       </div>
 
                       <div className="flex items-center gap-1 ml-auto">
-                        <span className="text-[10px] text-neutral-500">สเกล:</span>
+                        <span className="text-[10px] text-[#999ca3]">สเกล:</span>
                         {[14, 16, 18, 20, 24, 28].map((size) => (
                           <button
                             key={size}
                             type="button"
                             onClick={() => updateLayout({ headerTitleFontSize: size })}
-                            className={`px-1.5 py-0.5 text-[10px] rounded border font-mono transition-colors ${
+                            className={`px-1.5 py-0.5 text-[10px] rounded border font-mono transition-colors cursor-pointer ${
                               (layoutSettings.headerTitleFontSize || 16) === size
-                                ? 'bg-blue-600 text-white border-blue-600 font-bold'
-                                : 'bg-white text-neutral-600 border-neutral-200 hover:bg-neutral-100'
+                                ? 'bg-[#e16236] text-[#ffffff] border-[#e16236] font-bold'
+                                : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/35 hover:bg-[#f8f9fa]'
                             }`}
                           >
                             {size}px
@@ -4610,34 +4610,34 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       max="36"
                       value={layoutSettings.headerTitleFontSize || 16}
                       onChange={(e) => updateLayout({ headerTitleFontSize: Number(e.target.value) })}
-                      className="w-full accent-blue-600 cursor-pointer h-1.5"
+                      className="w-full accent-[#e16236] cursor-pointer h-1.5"
                     />
                   </div>
 
                   {/* Header Subtitle Field with Presets and Font Size Slider */}
-                  <div className="space-y-1.5 pt-2 border-t border-neutral-200/60">
+                  <div className="space-y-1.5 pt-2 border-t border-[#999ca3]/25">
                     <div className="flex items-center justify-between">
-                      <label className="font-semibold text-neutral-800 flex items-center gap-1">
+                      <label className="font-semibold text-[#000000] flex items-center gap-1">
                         <span>หัวเรื่องย่อย (Header Subtitle)</span>
-                        <span className="text-neutral-400 font-normal text-[10px]">(รองรับอีโมจิ & ข้อความอิสระ)</span>
+                        <span className="text-[#999ca3] font-normal text-[10px]">(รองรับอีโมจิ & ข้อความอิสระ)</span>
                       </label>
                       <div className="flex items-center gap-1 text-[11px]">
-                        <span className="text-neutral-500">ขนาด:</span>
+                        <span className="text-[#999ca3]">ขนาด:</span>
                         <button
                           type="button"
                           onClick={() => updateLayout({ headerSubtitleFontSize: Math.max(9, (layoutSettings.headerSubtitleFontSize || 11) - 1) })}
-                          className="px-1 text-[9px] bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 rounded font-mono"
+                          className="px-1 text-[9px] bg-[#f8f9fa] hover:bg-[#ffffff] border border-[#999ca3]/40 rounded font-mono cursor-pointer"
                           title="ลดขนาด 1px"
                         >
                           -1
                         </button>
-                        <span className="font-mono font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1 py-0.2 rounded text-[10px]">
+                        <span className="font-mono font-bold text-[#e16236] bg-[#e16236]/10 border border-[#e16236]/30 px-1 py-0.2 rounded text-[10px]">
                           {layoutSettings.headerSubtitleFontSize || 11}px
                         </span>
                         <button
                           type="button"
                           onClick={() => updateLayout({ headerSubtitleFontSize: Math.min(24, (layoutSettings.headerSubtitleFontSize || 11) + 1) })}
-                          className="px-1 text-[9px] bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 rounded font-mono"
+                          className="px-1 text-[9px] bg-[#f8f9fa] hover:bg-[#ffffff] border border-[#999ca3]/40 rounded font-mono cursor-pointer"
                           title="เพิ่มขนาด 1px"
                         >
                           +1
@@ -4650,7 +4650,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         type="text"
                         value={headerSubtitle}
                         onChange={(e) => setHeaderSubtitle(e.target.value)}
-                        className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-1 focus:ring-neutral-800 font-mono text-xs shadow-2xs"
+                        className="w-full px-3 py-2 border border-[#999ca3]/55 rounded-md bg-[#ffffff] text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] font-mono text-xs shadow-2xs"
                         placeholder="QUOTATION"
                       />
                     </div>
@@ -4658,16 +4658,16 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     {/* Subtitle Quick Presets & Font Size Slider */}
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                       <div className="flex flex-wrap items-center gap-1">
-                        <span className="text-[10px] text-neutral-400 mr-0.5">พรีเซ็ต:</span>
+                        <span className="text-[10px] text-[#999ca3] mr-0.5">พรีเซ็ต:</span>
                         {['QUOTATION', 'ESTIMATE', 'OFFICIAL QUOTE', 'PROPOSAL'].map((preset) => (
                           <button
                             key={preset}
                             type="button"
                             onClick={() => setHeaderSubtitle(preset)}
-                            className={`text-[10px] px-2 py-0.5 rounded border font-mono transition-colors ${
+                            className={`text-[10px] px-2 py-0.5 rounded border font-mono transition-colors cursor-pointer ${
                               headerSubtitle === preset
-                                ? 'bg-neutral-800 text-white border-neutral-800 font-semibold'
-                                : 'bg-white text-neutral-600 border-neutral-200 hover:bg-neutral-100'
+                                ? 'bg-[#31393b] text-[#ffffff] border-[#31393b] font-semibold'
+                                : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/35 hover:bg-[#f8f9fa]'
                             }`}
                           >
                             {preset}
@@ -4676,16 +4676,16 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       </div>
 
                       <div className="flex items-center gap-1 ml-auto">
-                        <span className="text-[10px] text-neutral-500">สเกล:</span>
+                        <span className="text-[10px] text-[#999ca3]">สเกล:</span>
                         {[9, 10, 11, 12, 14, 16].map((size) => (
                           <button
                             key={size}
                             type="button"
                             onClick={() => updateLayout({ headerSubtitleFontSize: size })}
-                            className={`px-1.5 py-0.5 text-[10px] rounded border font-mono transition-colors ${
+                            className={`px-1.5 py-0.5 text-[10px] rounded border font-mono transition-colors cursor-pointer ${
                               (layoutSettings.headerSubtitleFontSize || 11) === size
-                                ? 'bg-blue-600 text-white border-blue-600 font-bold'
-                                : 'bg-white text-neutral-600 border-neutral-200 hover:bg-neutral-100'
+                                ? 'bg-[#e16236] text-[#ffffff] border-[#e16236] font-bold'
+                                : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/35 hover:bg-[#f8f9fa]'
                             }`}
                           >
                             {size}px
@@ -4700,37 +4700,37 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       max="24"
                       value={layoutSettings.headerSubtitleFontSize || 11}
                       onChange={(e) => updateLayout({ headerSubtitleFontSize: Number(e.target.value) })}
-                      className="w-full accent-blue-600 cursor-pointer h-1.5"
+                      className="w-full accent-[#e16236] cursor-pointer h-1.5"
                     />
                   </div>
 
                   {/* Company Info Customization Section */}
-                  <div className="space-y-3.5 pt-3 border-t border-neutral-200/80 bg-neutral-50/70 p-3.5 rounded-xl border border-neutral-200">
+                  <div className="space-y-3.5 pt-3 bg-[#f8f9fa] p-3.5 rounded-xl border border-[#999ca3]/35">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
-                        <Building className="w-4 h-4 text-neutral-800" />
-                        <span className="font-bold text-neutral-900 text-xs">
+                        <Building className="w-4 h-4 text-[#e16236]" />
+                        <span className="font-bold text-[#000000] text-xs">
                           ข้อมูลบริษัท & รายละเอียดผู้ให้บริการ (Company Info & Tax)
                         </span>
                       </div>
-                      <span className="text-[10px] text-neutral-500 font-medium">
+                      <span className="text-[10px] text-[#999ca3] font-medium">
                         🏢 ปรับแต่งฟอนต์, การจัดวาง และตำแหน่งข้อมูลบริษัท
                       </span>
                     </div>
 
                     {/* 1. Font Family & Size Controls for Company Info */}
-                    <div className="p-2.5 bg-white rounded-lg border border-neutral-200 space-y-2.5">
+                    <div className="p-2.5 bg-[#ffffff] rounded-lg border border-[#999ca3]/35 space-y-2.5">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {/* Font Family Dropdown */}
                         <div>
-                          <label className="block text-[11px] font-semibold text-neutral-700 mb-1 flex items-center gap-1">
-                            <Type className="w-3.5 h-3.5 text-neutral-500" />
+                          <label className="block text-[11px] font-semibold text-[#31393b] mb-1 flex items-center gap-1">
+                            <Type className="w-3.5 h-3.5 text-[#999ca3]" />
                             <span>ฟอนต์ข้อมูลบริษัท (Company Font Family):</span>
                           </label>
                           <select
                             value={layoutSettings.companyFontFamily || layoutSettings.headerFontFamily || 'Trirong'}
                             onChange={(e) => updateLayout({ companyFontFamily: e.target.value })}
-                            className="w-full px-2.5 py-1.5 bg-white border border-neutral-300 rounded-md text-xs text-neutral-800 focus:ring-1 focus:ring-neutral-800 font-medium cursor-pointer"
+                            className="w-full px-2.5 py-1.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-md text-xs text-[#000000] focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none font-medium cursor-pointer"
                           >
                             <option value="Trirong">Trirong (ทางการ / มาตรฐาน)</option>
                             <option value="Sarabun">Sarabun (สารบรรณ สะอาดตา)</option>
@@ -4747,11 +4747,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                         {/* Alignment */}
                         <div>
-                          <label className="block text-[11px] font-semibold text-neutral-700 mb-1 flex items-center gap-1">
-                            <AlignLeft className="w-3.5 h-3.5 text-neutral-500" />
+                          <label className="block text-[11px] font-semibold text-[#31393b] mb-1 flex items-center gap-1">
+                            <AlignLeft className="w-3.5 h-3.5 text-[#999ca3]" />
                             <span>การจัดวางข้อความบริษัท (Company Alignment):</span>
                           </label>
-                          <div className="grid grid-cols-4 gap-1 p-0.5 bg-neutral-100 rounded-md border border-neutral-200">
+                          <div className="grid grid-cols-4 gap-1 p-0.5 bg-[#f8f9fa] rounded-md border border-[#999ca3]/35">
                             {[
                               { id: 'auto', label: 'Auto (ตามโลโก้)' },
                               { id: 'left', label: 'ชิดซ้าย' },
@@ -4762,10 +4762,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                 key={alignOpt.id}
                                 type="button"
                                 onClick={() => updateLayout({ companyAlign: alignOpt.id as any })}
-                                className={`py-1 text-[10.5px] rounded font-medium transition-all ${
+                                className={`py-1 text-[10.5px] rounded font-medium transition-all cursor-pointer ${
                                   (layoutSettings.companyAlign || 'auto') === alignOpt.id
-                                    ? 'bg-neutral-900 text-white shadow-2xs font-bold'
-                                    : 'text-neutral-600 hover:text-neutral-900'
+                                    ? 'bg-[#31393b] text-[#ffffff] shadow-2xs font-bold'
+                                    : 'text-[#31393b] hover:text-[#000000]'
                                 }`}
                               >
                                 {alignOpt.label}
@@ -4776,16 +4776,16 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       </div>
 
                       {/* Font Size Slider & Increment */}
-                      <div className="pt-2 border-t border-neutral-100 space-y-1.5">
+                      <div className="pt-2 border-t border-[#999ca3]/25 space-y-1.5">
                         <div className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
-                          <span className="font-semibold text-neutral-700">
-                            ขนาดฟอนต์ข้อมูลบริษัท: <span className="font-mono font-bold text-neutral-900">{layoutSettings.headerCompanyFontSize || 11}px</span>
+                          <span className="font-semibold text-[#31393b]">
+                            ขนาดฟอนต์ข้อมูลบริษัท: <span className="font-mono font-bold text-[#000000]">{layoutSettings.headerCompanyFontSize || 11}px</span>
                           </span>
                           <div className="flex items-center gap-1">
                             <button
                               type="button"
                               onClick={() => updateLayout({ headerCompanyFontSize: Math.max(8, (layoutSettings.headerCompanyFontSize || 11) - 1) })}
-                              className="px-1.5 py-0.5 text-[10px] bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 rounded font-mono font-bold"
+                              className="px-1.5 py-0.5 text-[10px] bg-[#f8f9fa] hover:bg-[#ffffff] border border-[#999ca3]/40 rounded font-mono font-bold cursor-pointer"
                               title="ลดขนาด 1px"
                             >
                               -1
@@ -4795,10 +4795,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                 key={size}
                                 type="button"
                                 onClick={() => updateLayout({ headerCompanyFontSize: size })}
-                                className={`px-1.5 py-0.5 text-[10px] rounded border font-mono transition-colors ${
+                                className={`px-1.5 py-0.5 text-[10px] rounded border font-mono transition-colors cursor-pointer ${
                                   (layoutSettings.headerCompanyFontSize || 11) === size
-                                    ? 'bg-neutral-900 text-white border-neutral-900 font-bold'
-                                    : 'bg-white text-neutral-600 border-neutral-200 hover:bg-neutral-100'
+                                    ? 'bg-[#31393b] text-[#ffffff] border-[#31393b] font-bold'
+                                    : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/35 hover:bg-[#f8f9fa]'
                                 }`}
                               >
                                 {size}
@@ -4807,7 +4807,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             <button
                               type="button"
                               onClick={() => updateLayout({ headerCompanyFontSize: Math.min(20, (layoutSettings.headerCompanyFontSize || 11) + 1) })}
-                              className="px-1.5 py-0.5 text-[10px] bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 rounded font-mono font-bold"
+                              className="px-1.5 py-0.5 text-[10px] bg-[#f8f9fa] hover:bg-[#ffffff] border border-[#999ca3]/40 rounded font-mono font-bold cursor-pointer"
                               title="เพิ่มขนาด 1px"
                             >
                               +1
@@ -4820,23 +4820,23 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           max="20"
                           value={layoutSettings.headerCompanyFontSize || 11}
                           onChange={(e) => updateLayout({ headerCompanyFontSize: Number(e.target.value) })}
-                          className="w-full accent-neutral-900 cursor-pointer h-1.5"
+                          className="w-full accent-[#e16236] cursor-pointer h-1.5"
                         />
                       </div>
                     </div>
 
                     {/* 2. Spacing & Offsets for Company Info */}
-                    <div className="p-2.5 bg-white rounded-lg border border-neutral-200 space-y-2.5">
+                    <div className="p-2.5 bg-[#ffffff] rounded-lg border border-[#999ca3]/35 space-y-2.5">
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         {/* Line Height */}
                         <div>
-                          <div className="flex justify-between items-center text-[10.5px] font-semibold text-neutral-700 mb-1">
+                          <div className="flex justify-between items-center text-[10.5px] font-semibold text-[#31393b] mb-1">
                             <span>ระยะห่างบรรทัด (Line Height):</span>
-                            <span className="font-mono text-neutral-900 font-bold">
+                            <span className="font-mono text-[#000000] font-bold">
                               {layoutSettings.companyLineHeight ? `${layoutSettings.companyLineHeight}` : '1.25 (ปกติ)'}
                             </span>
                           </div>
-                          <div className="grid grid-cols-4 gap-1 p-0.5 bg-neutral-100 rounded-md border border-neutral-200">
+                          <div className="grid grid-cols-4 gap-1 p-0.5 bg-[#f8f9fa] rounded-md border border-[#999ca3]/35">
                             {[
                               { val: 1.15, label: '1.15' },
                               { val: 1.25, label: '1.25' },
@@ -4847,10 +4847,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                 key={lh.val}
                                 type="button"
                                 onClick={() => updateLayout({ companyLineHeight: lh.val })}
-                                className={`py-1 text-[10px] rounded font-medium ${
+                                className={`py-1 text-[10px] rounded font-medium cursor-pointer ${
                                   (layoutSettings.companyLineHeight || 1.25) === lh.val
-                                    ? 'bg-neutral-900 text-white font-bold'
-                                    : 'text-neutral-600 hover:text-neutral-900'
+                                    ? 'bg-[#31393b] text-[#ffffff] font-bold'
+                                    : 'text-[#31393b] hover:text-[#000000]'
                                 }`}
                               >
                                 {lh.label}
@@ -4861,9 +4861,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                         {/* Top Padding */}
                         <div>
-                          <div className="flex justify-between items-center text-[10.5px] font-semibold text-neutral-700 mb-1">
+                          <div className="flex justify-between items-center text-[10.5px] font-semibold text-[#31393b] mb-1">
                             <span>ระยะเว้นบน (Top Pad):</span>
-                            <span className="font-mono text-neutral-900 font-bold">{layoutSettings.companyPaddingTop || 0}px</span>
+                            <span className="font-mono text-[#000000] font-bold">{layoutSettings.companyPaddingTop || 0}px</span>
                           </div>
                           <input
                             type="range"
@@ -4871,15 +4871,15 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             max="30"
                             value={layoutSettings.companyPaddingTop || 0}
                             onChange={(e) => updateLayout({ companyPaddingTop: Number(e.target.value) })}
-                            className="w-full accent-neutral-900 cursor-pointer h-1.5 mt-2"
+                            className="w-full accent-[#e16236] cursor-pointer h-1.5 mt-2"
                           />
                         </div>
 
                         {/* Bottom Padding */}
                         <div>
-                          <div className="flex justify-between items-center text-[10.5px] font-semibold text-neutral-700 mb-1">
+                          <div className="flex justify-between items-center text-[10.5px] font-semibold text-[#31393b] mb-1">
                             <span>ระยะเว้นล่าง (Bottom Pad):</span>
-                            <span className="font-mono text-neutral-900 font-bold">{layoutSettings.companyPaddingBottom || 0}px</span>
+                            <span className="font-mono text-[#000000] font-bold">{layoutSettings.companyPaddingBottom || 0}px</span>
                           </div>
                           <input
                             type="range"
@@ -4887,17 +4887,17 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             max="30"
                             value={layoutSettings.companyPaddingBottom || 0}
                             onChange={(e) => updateLayout({ companyPaddingBottom: Number(e.target.value) })}
-                            className="w-full accent-neutral-900 cursor-pointer h-1.5 mt-2"
+                            className="w-full accent-[#e16236] cursor-pointer h-1.5 mt-2"
                           />
                         </div>
                       </div>
 
                       {/* Position Offsets (X / Y) */}
-                      <div className="pt-2 border-t border-neutral-100 flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-1 text-[11px] font-semibold text-neutral-700">
-                          <Move className="w-3.5 h-3.5 text-neutral-500" />
+                      <div className="pt-2 border-t border-[#999ca3]/25 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1 text-[11px] font-semibold text-[#31393b]">
+                          <Move className="w-3.5 h-3.5 text-[#999ca3]" />
                           <span>ขยับตำแหน่งแนวตั้ง/แนวนอน:</span>
-                          <span className="font-mono text-[10px] text-neutral-500 ml-1">
+                          <span className="font-mono text-[10px] text-[#999ca3] ml-1">
                             (X: {layoutSettings.companyOffsetX || 0}px, Y: {layoutSettings.companyOffsetY || 0}px)
                           </span>
                         </div>
@@ -4905,7 +4905,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           <button
                             type="button"
                             onClick={() => updateLayout({ companyOffsetX: (layoutSettings.companyOffsetX || 0) - 2 })}
-                            className="px-2 py-0.5 bg-neutral-100 hover:bg-neutral-200 rounded text-[10.5px] font-medium border border-neutral-200"
+                            className="px-2 py-0.5 bg-[#f8f9fa] hover:bg-[#ffffff] rounded text-[10.5px] font-medium border border-[#999ca3]/35 cursor-pointer"
                             title="เลื่อนซ้าย 2px"
                           >
                             ⬅️ -2px
@@ -4913,7 +4913,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           <button
                             type="button"
                             onClick={() => updateLayout({ companyOffsetX: (layoutSettings.companyOffsetX || 0) + 2 })}
-                            className="px-2 py-0.5 bg-neutral-100 hover:bg-neutral-200 rounded text-[10.5px] font-medium border border-neutral-200"
+                            className="px-2 py-0.5 bg-[#f8f9fa] hover:bg-[#ffffff] rounded text-[10.5px] font-medium border border-[#999ca3]/35 cursor-pointer"
                             title="เลื่อนขวา 2px"
                           >
                             ➡️ +2px
@@ -4921,7 +4921,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           <button
                             type="button"
                             onClick={() => updateLayout({ companyOffsetY: (layoutSettings.companyOffsetY || 0) - 2 })}
-                            className="px-2 py-0.5 bg-neutral-100 hover:bg-neutral-200 rounded text-[10.5px] font-medium border border-neutral-200"
+                            className="px-2 py-0.5 bg-[#f8f9fa] hover:bg-[#ffffff] rounded text-[10.5px] font-medium border border-[#999ca3]/35 cursor-pointer"
                             title="เลื่อนขึ้น 2px"
                           >
                             ⬆️ -2px
@@ -4929,7 +4929,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           <button
                             type="button"
                             onClick={() => updateLayout({ companyOffsetY: (layoutSettings.companyOffsetY || 0) + 2 })}
-                            className="px-2 py-0.5 bg-neutral-100 hover:bg-neutral-200 rounded text-[10.5px] font-medium border border-neutral-200"
+                            className="px-2 py-0.5 bg-[#f8f9fa] hover:bg-[#ffffff] rounded text-[10.5px] font-medium border border-[#999ca3]/35 cursor-pointer"
                             title="เลื่อนลง 2px"
                           >
                             ⬇️ +2px
@@ -4938,7 +4938,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             <button
                               type="button"
                               onClick={() => updateLayout({ companyOffsetX: 0, companyOffsetY: 0 })}
-                              className="px-2 py-0.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 rounded text-[10.5px] font-medium"
+                              className="px-2 py-0.5 bg-[#e16236]/10 hover:bg-[#e16236]/20 text-[#e16236] border border-[#e16236]/30 rounded text-[10.5px] font-medium cursor-pointer"
                               title="รีเซ็ตตำแหน่งเป็น 0"
                             >
                               <RotateCcw className="w-3 h-3 inline mr-0.5" /> รีเซ็ต
@@ -4951,27 +4951,27 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     {/* 3. Text Inputs for Company Details */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                        <label className="block text-[11px] font-semibold text-[#31393b] mb-1">
                           ชื่อบริษัท / องค์กร (Company Name)
                         </label>
                         <input
                           type="text"
                           value={companyName}
                           onChange={(e) => setCompanyName(e.target.value)}
-                          className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-md bg-white text-xs focus:ring-1 focus:ring-neutral-800"
+                          className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-md bg-[#ffffff] text-[#000000] text-xs focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none"
                           placeholder="Knowledge Xchange"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                        <label className="block text-[11px] font-semibold text-[#31393b] mb-1">
                           เลขประจำตัวผู้เสียภาษี (Tax ID)
                         </label>
                         <input
                           type="text"
                           value={companyTaxId}
                           onChange={(e) => setCompanyTaxId(e.target.value)}
-                          className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-md bg-white text-xs font-mono focus:ring-1 focus:ring-neutral-800"
+                          className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-md bg-[#ffffff] text-[#000000] text-xs font-mono focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none"
                           placeholder="099-4-000-16009-7"
                         />
                       </div>
@@ -4979,44 +4979,44 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[11px] font-semibold text-neutral-700 mb-1 flex items-center gap-1">
-                          <Globe className="w-3 h-3 text-neutral-500" />
+                        <label className="block text-[11px] font-semibold text-[#31393b] mb-1 flex items-center gap-1">
+                          <Globe className="w-3 h-3 text-[#999ca3]" />
                           <span>เว็บไซต์ (Website)</span>
                         </label>
                         <input
                           type="text"
                           value={companyWebsite}
                           onChange={(e) => setCompanyWebsite(e.target.value)}
-                          className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-md bg-white text-xs font-mono focus:ring-1 focus:ring-neutral-800"
+                          className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-md bg-[#ffffff] text-[#000000] text-xs font-mono focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none"
                           placeholder="www.kxinnovation.com"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-semibold text-neutral-700 mb-1 flex items-center gap-1">
-                          <Phone className="w-3 h-3 text-neutral-500" />
+                        <label className="block text-[11px] font-semibold text-[#31393b] mb-1 flex items-center gap-1">
+                          <Phone className="w-3 h-3 text-[#999ca3]" />
                           <span>เบอร์โทรศัพท์ (Phone)</span>
                         </label>
                         <input
                           type="text"
                           value={companyPhone}
                           onChange={(e) => setCompanyPhone(e.target.value)}
-                          className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-md bg-white text-xs font-mono focus:ring-1 focus:ring-neutral-800"
+                          className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-md bg-[#ffffff] text-[#000000] text-xs font-mono focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none"
                           placeholder="02-470-7906, 02-470-7907"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-semibold text-neutral-700 mb-1 flex items-center gap-1">
-                        <MapPin className="w-3 h-3 text-neutral-500" />
+                      <label className="block text-[11px] font-semibold text-[#31393b] mb-1 flex items-center gap-1">
+                        <MapPin className="w-3 h-3 text-[#999ca3]" />
                         <span>ที่อยู่บริษัท (Address - รองรับการขึ้นบรรทัดใหม่)</span>
                       </label>
                       <textarea
                         rows={3}
                         value={companyAddress}
                         onChange={(e) => setCompanyAddress(e.target.value)}
-                        className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-md bg-white text-xs focus:ring-1 focus:ring-neutral-800 font-sans"
+                        className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-md bg-[#ffffff] text-[#000000] text-xs focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none font-sans"
                         placeholder="110/1 อาคารเคเอกซ์ ถนนกรุงธนบุรี..."
                       />
                     </div>
@@ -5028,18 +5028,18 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
         </div>
 
             {/* 2. ตัวควบคุมการจัดหน้ากระดาษ & ระยะห่าง (Custom Layout & Spacing Controller) */}
-            <div className="bg-white rounded-xl border border-neutral-200 shadow-2xs overflow-hidden">
+            <div className="bg-[#ffffff] rounded-xl border border-[#999ca3]/35 shadow-2xs overflow-hidden">
               <div
                 onClick={() => toggleSection('layoutPrint')}
-                className="w-full px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 bg-white hover:bg-neutral-50/80 transition-colors cursor-pointer border-b border-neutral-100 select-none"
+                className="w-full px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 bg-[#ffffff] hover:bg-[#f8f9fa] transition-colors cursor-pointer border-b border-[#999ca3]/25 select-none"
               >
                 <div className="flex items-center gap-2">
-                  <SlidersHorizontal className="w-4 h-4 text-neutral-800" />
-                  <h3 className="text-sm font-bold text-neutral-800">
+                  <SlidersHorizontal className="w-4 h-4 text-[#e16236]" />
+                  <h3 className="text-sm font-bold text-[#000000]">
                     2. ปรับแต่งจัดหน้ากระดาษ & ระยะห่าง (Layout & Print Settings)
                   </h3>
                   {collapsedSections.layoutPrint && (
-                    <span className="text-[10px] text-neutral-500 bg-neutral-100 px-1.5 py-0.5 rounded">
+                    <span className="text-[10px] text-[#31393b] bg-[#f8f9fa] border border-[#999ca3]/30 px-1.5 py-0.5 rounded">
                       ย่ออยู่
                     </span>
                   )}
@@ -5048,33 +5048,33 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   <button
                     type="button"
                     onClick={() => applyLayoutPreset('fit')}
-                    className="text-[11px] font-medium bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 px-2.5 py-1 rounded transition-colors flex items-center gap-1 shadow-2xs"
+                    className="text-[11px] font-semibold bg-[#e16236]/10 hover:bg-[#e16236]/20 text-[#e16236] border border-[#e16236]/30 px-2.5 py-1 rounded transition-colors flex items-center gap-1 shadow-2xs cursor-pointer"
                     title="ปรับย่อระยะและฟอนต์ให้พอดี 1 หน้ากระดาษ A4"
                   >
-                    <Maximize2 className="w-3 h-3 text-amber-700" />
+                    <Maximize2 className="w-3 h-3 text-[#e16236]" />
                     พอดี 1 หน้า (Fit A4)
                   </button>
                   <button
                     type="button"
                     onClick={() => applyLayoutPreset('default')}
-                    className="text-[11px] text-neutral-500 hover:text-neutral-800 font-medium underline px-1"
+                    className="text-[11px] text-[#31393b] hover:text-[#e16236] font-medium underline px-1 cursor-pointer"
                   >
                     คืนค่าเริ่มต้น
                   </button>
                   <button
                     type="button"
                     onClick={() => toggleSection('layoutPrint')}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-800 border border-neutral-200 transition-colors"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-[#f8f9fa] hover:bg-[#ffffff] text-[#31393b] border border-[#999ca3]/40 transition-colors cursor-pointer"
                     title={collapsedSections.layoutPrint ? 'คลิกเพื่อกางออก' : 'คลิกเพื่อพับเก็บ'}
                   >
                     {collapsedSections.layoutPrint ? (
                       <>
-                        <ChevronsDown className="w-3.5 h-3.5 text-neutral-600" />
+                        <ChevronsDown className="w-3.5 h-3.5 text-[#31393b]" />
                         <span>กางออก</span>
                       </>
                     ) : (
                       <>
-                        <ChevronsUp className="w-3.5 h-3.5 text-neutral-600" />
+                        <ChevronsUp className="w-3.5 h-3.5 text-[#31393b]" />
                         <span>พับย่อ</span>
                       </>
                     )}
@@ -5086,17 +5086,17 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
               {collapsedSections.layoutPrint && (
                 <div
                   onClick={() => toggleSection('layoutPrint')}
-                  className="px-5 py-2.5 bg-neutral-50/70 hover:bg-neutral-100/80 cursor-pointer flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-600 border-t border-neutral-100 transition-colors select-none"
+                  className="px-5 py-2.5 bg-[#f8f9fa] hover:bg-[#ffffff] cursor-pointer flex flex-wrap items-center justify-between gap-2 text-xs text-[#31393b] border-t border-[#999ca3]/25 transition-colors select-none"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-neutral-800">📄 ระยะขอบ A4:</span>
+                    <span className="font-semibold text-[#000000]">📄 ระยะขอบ A4:</span>
                     <span>บน {layoutSettings.paddingTop}px, ล่าง {layoutSettings.paddingBottom}px, ซ้าย {layoutSettings.paddingLeft}px, ขวา {layoutSettings.paddingRight}px</span>
-                    <span className="text-neutral-400">•</span>
+                    <span className="text-[#999ca3]">•</span>
                     <span>ขนาดฟอนต์: {layoutSettings.fontSize === 'compact' ? 'เล็ก' : layoutSettings.fontSize === 'large' ? 'ใหญ่' : 'ปกติ'}</span>
-                    <span className="text-neutral-400">•</span>
+                    <span className="text-[#999ca3]">•</span>
                     <span>ระยะห่าง: {layoutSettings.sectionSpacing === 'compact' ? 'ชิด' : layoutSettings.sectionSpacing === 'relaxed' ? 'โปร่ง' : 'ปกติ'}</span>
                   </div>
-                  <span className="text-[11px] text-blue-600 font-semibold hover:underline flex items-center gap-1">
+                  <span className="text-[11px] text-[#e16236] font-semibold hover:underline flex items-center gap-1">
                     <ChevronsDown className="w-3 h-3" /> คลิกเพื่อขยายแก้ไข
                   </span>
                 </div>
@@ -5105,35 +5105,35 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
               {!collapsedSections.layoutPrint && (
                 <div className="p-5 pt-4 space-y-4 text-xs">
                   {/* Presets Quick Toolbar */}
-                  <div className="flex flex-wrap items-center gap-1.5 p-2 bg-neutral-50 rounded-lg border border-neutral-200/80">
-                    <span className="text-[11px] font-semibold text-neutral-600 mr-1 flex items-center gap-1">
-                      <LayoutTemplate className="w-3.5 h-3.5" /> พรีเซ็ตการจัดหน้า:
+                  <div className="flex flex-wrap items-center gap-1.5 p-2 bg-[#f8f9fa] rounded-lg border border-[#999ca3]/35">
+                    <span className="text-[11px] font-semibold text-[#31393b] mr-1 flex items-center gap-1">
+                      <LayoutTemplate className="w-3.5 h-3.5 text-[#e16236]" /> พรีเซ็ตการจัดหน้า:
                     </span>
                     <button
                       type="button"
                       onClick={() => applyLayoutPreset('fit')}
-                      className="px-2.5 py-1 bg-white hover:bg-neutral-100 border border-neutral-300 rounded text-[11px] font-medium text-neutral-800 transition-colors"
+                      className="px-2.5 py-1 bg-[#ffffff] hover:bg-[#f8f9fa] border border-[#999ca3]/40 rounded text-[11px] font-medium text-[#000000] transition-colors cursor-pointer"
                     >
                       🎯 พอดี 1 หน้า (Fit 1 Page)
                     </button>
                     <button
                       type="button"
                       onClick={() => applyLayoutPreset('compact')}
-                      className="px-2.5 py-1 bg-white hover:bg-neutral-100 border border-neutral-300 rounded text-[11px] font-medium text-neutral-800 transition-colors"
+                      className="px-2.5 py-1 bg-[#ffffff] hover:bg-[#f8f9fa] border border-[#999ca3]/40 rounded text-[11px] font-medium text-[#000000] transition-colors cursor-pointer"
                     >
                       🗜️ ขอบกระชับ (Compact)
                     </button>
                     <button
                       type="button"
                       onClick={() => applyLayoutPreset('default')}
-                      className="px-2.5 py-1 bg-white hover:bg-neutral-100 border border-neutral-300 rounded text-[11px] font-medium text-neutral-800 transition-colors"
+                      className="px-2.5 py-1 bg-[#ffffff] hover:bg-[#f8f9fa] border border-[#999ca3]/40 rounded text-[11px] font-medium text-[#000000] transition-colors cursor-pointer"
                     >
                       📄 มาตรฐาน (Default A4)
                     </button>
                     <button
                       type="button"
                       onClick={() => applyLayoutPreset('spacious')}
-                      className="px-2.5 py-1 bg-white hover:bg-neutral-100 border border-neutral-300 rounded text-[11px] font-medium text-neutral-800 transition-colors"
+                      className="px-2.5 py-1 bg-[#ffffff] hover:bg-[#f8f9fa] border border-[#999ca3]/40 rounded text-[11px] font-medium text-[#000000] transition-colors cursor-pointer"
                     >
                       📐 ขยายระยะห่าง (Spacious)
                     </button>
@@ -5141,14 +5141,14 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                   {/* 4-Direction Page Margins (Padding) */}
                   <div>
-                    <label className="block font-semibold text-neutral-700 mb-2">
+                    <label className="block font-semibold text-[#31393b] mb-2">
                       ระยะขอบกระดาษ A4 (Margins / Padding: px)
                     </label>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-neutral-50/50 p-3 rounded-lg border border-neutral-200">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-[#f8f9fa] p-3 rounded-lg border border-[#999ca3]/35">
                       <div>
-                        <div className="flex justify-between items-center text-[11px] text-neutral-600 mb-1">
+                        <div className="flex justify-between items-center text-[11px] text-[#31393b] mb-1">
                           <span>บน (Top)</span>
-                          <span className="font-mono font-bold text-neutral-900">{layoutSettings.paddingTop}px</span>
+                          <span className="font-mono font-bold text-[#000000]">{layoutSettings.paddingTop}px</span>
                         </div>
                         <input
                           type="range"
@@ -5156,13 +5156,13 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           max="70"
                           value={layoutSettings.paddingTop}
                           onChange={(e) => updateLayout({ paddingTop: Number(e.target.value) })}
-                          className="w-full accent-neutral-900 cursor-pointer"
+                          className="w-full accent-[#e16236] cursor-pointer"
                         />
                       </div>
                       <div>
-                        <div className="flex justify-between items-center text-[11px] text-neutral-600 mb-1">
+                        <div className="flex justify-between items-center text-[11px] text-[#31393b] mb-1">
                           <span>ล่าง (Bottom)</span>
-                          <span className="font-mono font-bold text-neutral-900">{layoutSettings.paddingBottom}px</span>
+                          <span className="font-mono font-bold text-[#000000]">{layoutSettings.paddingBottom}px</span>
                         </div>
                         <input
                           type="range"
@@ -5170,13 +5170,13 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           max="70"
                           value={layoutSettings.paddingBottom}
                           onChange={(e) => updateLayout({ paddingBottom: Number(e.target.value) })}
-                          className="w-full accent-neutral-900 cursor-pointer"
+                          className="w-full accent-[#e16236] cursor-pointer"
                         />
                       </div>
                       <div>
-                        <div className="flex justify-between items-center text-[11px] text-neutral-600 mb-1">
+                        <div className="flex justify-between items-center text-[11px] text-[#31393b] mb-1">
                           <span>ซ้าย (Left)</span>
-                          <span className="font-mono font-bold text-neutral-900">{layoutSettings.paddingLeft}px</span>
+                          <span className="font-mono font-bold text-[#000000]">{layoutSettings.paddingLeft}px</span>
                         </div>
                         <input
                           type="range"
@@ -5184,13 +5184,13 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           max="70"
                           value={layoutSettings.paddingLeft}
                           onChange={(e) => updateLayout({ paddingLeft: Number(e.target.value) })}
-                          className="w-full accent-neutral-900 cursor-pointer"
+                          className="w-full accent-[#e16236] cursor-pointer"
                         />
                       </div>
                       <div>
-                        <div className="flex justify-between items-center text-[11px] text-neutral-600 mb-1">
+                        <div className="flex justify-between items-center text-[11px] text-[#31393b] mb-1">
                           <span>ขวา (Right)</span>
-                          <span className="font-mono font-bold text-neutral-900">{layoutSettings.paddingRight}px</span>
+                          <span className="font-mono font-bold text-[#000000]">{layoutSettings.paddingRight}px</span>
                         </div>
                         <input
                           type="range"
@@ -5198,7 +5198,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           max="70"
                           value={layoutSettings.paddingRight}
                           onChange={(e) => updateLayout({ paddingRight: Number(e.target.value) })}
-                          className="w-full accent-neutral-900 cursor-pointer"
+                          className="w-full accent-[#e16236] cursor-pointer"
                         />
                       </div>
                     </div>
@@ -5208,19 +5208,19 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {/* Font Size */}
                     <div className="space-y-1.5">
-                      <label className="block font-semibold text-neutral-700">
+                      <label className="block font-semibold text-[#31393b]">
                         ขนาดตัวอักษรภาพรวม (Document Font Size)
                       </label>
-                      <div className="grid grid-cols-3 gap-1.5 p-1 bg-neutral-100 rounded-lg">
+                      <div className="grid grid-cols-3 gap-1.5 p-1 bg-[#f8f9fa] border border-[#999ca3]/35 rounded-lg">
                         {(['compact', 'normal', 'large'] as const).map((size) => (
                           <button
                             key={size}
                             type="button"
                             onClick={() => updateLayout({ fontSize: size })}
-                            className={`py-1.5 text-center rounded-md font-medium text-xs transition-all ${
+                            className={`py-1.5 text-center rounded-md font-medium text-xs transition-all cursor-pointer ${
                               layoutSettings.fontSize === size
-                                ? 'bg-white shadow-xs text-neutral-900 font-bold border border-neutral-200'
-                                : 'text-neutral-600 hover:text-neutral-900'
+                                ? 'bg-[#ffffff] shadow-xs text-[#000000] font-bold border border-[#999ca3]/40'
+                                : 'text-[#31393b] hover:text-[#000000]'
                             }`}
                           >
                             {size === 'compact' && 'เล็ก (11px)'}
@@ -5233,19 +5233,19 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                     {/* Section Spacing */}
                     <div className="space-y-1.5">
-                      <label className="block font-semibold text-neutral-700">
+                      <label className="block font-semibold text-[#31393b]">
                         ระยะห่างระหว่างเซกชัน (Section Spacing)
                       </label>
-                      <div className="grid grid-cols-3 gap-1.5 p-1 bg-neutral-100 rounded-lg">
+                      <div className="grid grid-cols-3 gap-1.5 p-1 bg-[#f8f9fa] border border-[#999ca3]/35 rounded-lg">
                         {(['compact', 'normal', 'relaxed'] as const).map((spacing) => (
                           <button
                             key={spacing}
                             type="button"
                             onClick={() => updateLayout({ sectionSpacing: spacing })}
-                            className={`py-1.5 text-center rounded-md font-medium text-xs transition-all ${
+                            className={`py-1.5 text-center rounded-md font-medium text-xs transition-all cursor-pointer ${
                               layoutSettings.sectionSpacing === spacing
-                                ? 'bg-white shadow-xs text-neutral-900 font-bold border border-neutral-200'
-                                : 'text-neutral-600 hover:text-neutral-900'
+                                ? 'bg-[#ffffff] shadow-xs text-[#000000] font-bold border border-[#999ca3]/40'
+                                : 'text-[#31393b] hover:text-[#000000]'
                             }`}
                           >
                             {spacing === 'compact' && 'กระชับ (ชิด)'}
@@ -5257,16 +5257,16 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     </div>
 
                     {/* Minimum Empty Reserve Rows in Table */}
-                    <div className="space-y-1.5 md:col-span-2 p-2.5 bg-amber-50/70 border border-amber-200 rounded-lg">
+                    <div className="space-y-1.5 md:col-span-2 p-2.5 bg-[#e16236]/5 border border-[#e16236]/30 rounded-lg">
                       <div className="flex items-center justify-between">
-                        <label className="font-semibold text-neutral-800 text-xs flex items-center gap-1.5">
-                          <LayoutGrid className="w-3.5 h-3.5 text-amber-700" />
+                        <label className="font-semibold text-[#000000] text-xs flex items-center gap-1.5">
+                          <LayoutGrid className="w-3.5 h-3.5 text-[#e16236]" />
                           <span>จำนวนบรรทัดว่างสำรองในตาราง (Empty Reserve Rows):</span>
-                          <span className="font-mono font-bold text-amber-900 bg-amber-200/80 px-1.5 py-0.2 rounded text-[11px]">
+                          <span className="font-mono font-bold text-[#e16236] bg-[#ffffff] border border-[#e16236]/30 px-1.5 py-0.2 rounded text-[11px]">
                             {layoutSettings.minEmptyRows !== undefined ? layoutSettings.minEmptyRows : 10} บรรทัด
                           </span>
                         </label>
-                        <span className="text-[10.5px] text-amber-900 font-medium">
+                        <span className="text-[10.5px] text-[#31393b] font-medium">
                           ⭐ ค่ามาตรฐาน: 10 บรรทัด (แสดงสำรองสม่ำเสมอทุกครั้ง)
                         </span>
                       </div>
@@ -5278,22 +5278,22 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             onClick={() => updateLayout({ minEmptyRows: rows })}
                             className={`px-2.5 py-1 text-xs rounded-md font-semibold transition-all cursor-pointer ${
                               (layoutSettings.minEmptyRows !== undefined ? layoutSettings.minEmptyRows : 10) === rows
-                                ? 'bg-neutral-900 text-white shadow-2xs'
-                                : 'bg-white text-neutral-700 hover:bg-neutral-100 border border-neutral-300'
+                                ? 'bg-[#31393b] text-[#ffffff] shadow-2xs'
+                                : 'bg-[#ffffff] text-[#31393b] hover:bg-[#f8f9fa] border border-[#999ca3]/40'
                             }`}
                           >
                             {rows} บรรทัด {rows === 10 ? '(มาตรฐาน)' : ''}
                           </button>
                         ))}
                         <div className="flex items-center gap-1.5 ml-auto">
-                          <span className="text-[10px] text-neutral-500">ปรับเอง:</span>
+                          <span className="text-[10px] text-[#999ca3]">ปรับเอง:</span>
                           <input
                             type="range"
                             min="2"
                             max="20"
                             value={layoutSettings.minEmptyRows !== undefined ? layoutSettings.minEmptyRows : 10}
                             onChange={(e) => updateLayout({ minEmptyRows: Number(e.target.value) })}
-                            className="w-24 accent-neutral-900 cursor-pointer"
+                            className="w-24 accent-[#e16236] cursor-pointer"
                           />
                         </div>
                       </div>
@@ -5301,10 +5301,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   </div>
 
                   {/* Header Positioning, Offsets & Spacing (ขยับตำแหน่งและระยะห่างหัวกระดาษอย่างอิสระ) */}
-                  <div className="bg-neutral-50/80 p-3.5 rounded-lg border border-neutral-200 space-y-3">
-                    <div className="flex items-center justify-between border-b border-neutral-200/80 pb-2">
-                      <div className="flex items-center gap-1.5 font-semibold text-neutral-800 text-[11.5px]">
-                        <Move className="w-3.5 h-3.5 text-neutral-700" />
+                  <div className="bg-[#f8f9fa] p-3.5 rounded-lg border border-[#999ca3]/35 space-y-3">
+                    <div className="flex items-center justify-between border-b border-[#999ca3]/25 pb-2">
+                      <div className="flex items-center gap-1.5 font-semibold text-[#000000] text-[11.5px]">
+                        <Move className="w-3.5 h-3.5 text-[#e16236]" />
                         <span>ปรับตำแหน่ง & ระยะห่างหัวกระดาษอิสระ (Header Position & Spacing)</span>
                       </div>
                       <button
@@ -5318,7 +5318,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             headerMarginBottom: 12,
                           })
                         }
-                        className="text-[10.5px] text-neutral-500 hover:text-neutral-900 underline font-medium"
+                        className="text-[10.5px] text-[#31393b] hover:text-[#e16236] underline font-medium cursor-pointer"
                       >
                         รีเซ็ตตำแหน่งหัวกระดาษ (Reset Offset)
                       </button>
@@ -5327,9 +5327,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     {/* X and Y Offset Sliders */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                       <div>
-                        <div className="flex justify-between items-center text-[11px] text-neutral-700 font-medium mb-1">
+                        <div className="flex justify-between items-center text-[11px] text-[#31393b] font-medium mb-1">
                           <span>ขยับ ขึ้น - ลง (Vertical Y-Offset)</span>
-                          <span className="font-mono font-bold text-neutral-900">
+                          <span className="font-mono font-bold text-[#000000]">
                             {layoutSettings.headerOffsetY || 0}px
                           </span>
                         </div>
@@ -5340,27 +5340,27 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             max="60"
                             value={layoutSettings.headerOffsetY || 0}
                             onChange={(e) => updateLayout({ headerOffsetY: Number(e.target.value) })}
-                            className="w-full accent-neutral-900 cursor-pointer"
+                            className="w-full accent-[#e16236] cursor-pointer"
                           />
                           <button
                             type="button"
                             onClick={() => updateLayout({ headerOffsetY: 0 })}
-                            className="text-[10px] px-1.5 py-0.5 bg-neutral-200 hover:bg-neutral-300 text-neutral-700 rounded font-mono"
+                            className="text-[10px] px-1.5 py-0.5 bg-[#ffffff] hover:bg-[#f8f9fa] border border-[#999ca3]/40 text-[#31393b] rounded font-mono cursor-pointer"
                             title="ตั้งเป็น 0px"
                           >
                             0
                           </button>
                         </div>
-                        <div className="flex justify-between text-[9.5px] text-neutral-400 mt-0.5">
+                        <div className="flex justify-between text-[9.5px] text-[#999ca3] mt-0.5">
                           <span>⬆️ เลื่อนขึ้น (-40)</span>
                           <span>เลื่อนลง (+60) ⬇️</span>
                         </div>
                       </div>
 
                       <div>
-                        <div className="flex justify-between items-center text-[11px] text-neutral-700 font-medium mb-1">
+                        <div className="flex justify-between items-center text-[11px] text-[#31393b] font-medium mb-1">
                           <span>ขยับ ซ้าย - ขวา (Horizontal X-Offset)</span>
-                          <span className="font-mono font-bold text-neutral-900">
+                          <span className="font-mono font-bold text-[#000000]">
                             {layoutSettings.headerOffsetX || 0}px
                           </span>
                         </div>
@@ -5371,18 +5371,18 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             max="60"
                             value={layoutSettings.headerOffsetX || 0}
                             onChange={(e) => updateLayout({ headerOffsetX: Number(e.target.value) })}
-                            className="w-full accent-neutral-900 cursor-pointer"
+                            className="w-full accent-[#e16236] cursor-pointer"
                           />
                           <button
                             type="button"
                             onClick={() => updateLayout({ headerOffsetX: 0 })}
-                            className="text-[10px] px-1.5 py-0.5 bg-neutral-200 hover:bg-neutral-300 text-neutral-700 rounded font-mono"
+                            className="text-[10px] px-1.5 py-0.5 bg-[#ffffff] hover:bg-[#f8f9fa] border border-[#999ca3]/40 text-[#31393b] rounded font-mono cursor-pointer"
                             title="ตั้งเป็น 0px"
                           >
                             0
                           </button>
                         </div>
-                        <div className="flex justify-between text-[9.5px] text-neutral-400 mt-0.5">
+                        <div className="flex justify-between text-[9.5px] text-[#999ca3] mt-0.5">
                           <span>⬅️ เลื่อนซ้าย (-60)</span>
                           <span>เลื่อนขวา (+60) ➡️</span>
                         </div>
@@ -5390,11 +5390,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     </div>
 
                     {/* Header Padding Top, Bottom & Margin Bottom */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 border-t border-neutral-200/60">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 border-t border-[#999ca3]/25">
                       <div>
-                        <div className="flex justify-between items-center text-[11px] text-neutral-700 font-medium mb-1">
+                        <div className="flex justify-between items-center text-[11px] text-[#31393b] font-medium mb-1">
                           <span>ระยะห่างด้านบน (Top Pad)</span>
-                          <span className="font-mono font-bold text-neutral-900">
+                          <span className="font-mono font-bold text-[#000000]">
                             {layoutSettings.headerPaddingTop || 0}px
                           </span>
                         </div>
@@ -5404,14 +5404,14 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           max="40"
                           value={layoutSettings.headerPaddingTop || 0}
                           onChange={(e) => updateLayout({ headerPaddingTop: Number(e.target.value) })}
-                          className="w-full accent-neutral-900 cursor-pointer"
+                          className="w-full accent-[#e16236] cursor-pointer"
                         />
                       </div>
 
                       <div>
-                        <div className="flex justify-between items-center text-[11px] text-neutral-700 font-medium mb-1">
+                        <div className="flex justify-between items-center text-[11px] text-[#31393b] font-medium mb-1">
                           <span>ระยะห่างในหัวกระดาษ (Bottom Pad)</span>
-                          <span className="font-mono font-bold text-neutral-900">
+                          <span className="font-mono font-bold text-[#000000]">
                             {layoutSettings.headerPaddingBottom || 0}px
                           </span>
                         </div>
@@ -5421,14 +5421,14 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           max="40"
                           value={layoutSettings.headerPaddingBottom || 0}
                           onChange={(e) => updateLayout({ headerPaddingBottom: Number(e.target.value) })}
-                          className="w-full accent-neutral-900 cursor-pointer"
+                          className="w-full accent-[#e16236] cursor-pointer"
                         />
                       </div>
 
                       <div>
-                        <div className="flex justify-between items-center text-[11px] text-neutral-700 font-medium mb-1">
+                        <div className="flex justify-between items-center text-[11px] text-[#31393b] font-medium mb-1">
                           <span>ช่องว่างใต้เส้นคั่น (Bottom Margin)</span>
-                          <span className="font-mono font-bold text-neutral-900">
+                          <span className="font-mono font-bold text-[#000000]">
                             {layoutSettings.headerMarginBottom !== undefined ? layoutSettings.headerMarginBottom : 12}px
                           </span>
                         </div>
@@ -5438,23 +5438,23 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           max="50"
                           value={layoutSettings.headerMarginBottom !== undefined ? layoutSettings.headerMarginBottom : 12}
                           onChange={(e) => updateLayout({ headerMarginBottom: Number(e.target.value) })}
-                          className="w-full accent-neutral-900 cursor-pointer"
+                          className="w-full accent-[#e16236] cursor-pointer"
                         />
                       </div>
                     </div>
 
                     {/* Header Font & Font Sizes in Drawer */}
-                    <div className="pt-2 border-t border-neutral-200/60 space-y-2">
+                    <div className="pt-2 border-t border-[#999ca3]/25 space-y-2">
                       <div className="flex items-center justify-between">
-                        <label className="font-semibold text-neutral-700 flex items-center gap-1 text-[11px]">
-                          <Type className="w-3 h-3 text-neutral-500" />
+                        <label className="font-semibold text-[#31393b] flex items-center gap-1 text-[11px]">
+                          <Type className="w-3 h-3 text-[#999ca3]" />
                           <span>ฟอนต์หัวกระดาษ (Header Font)</span>
                         </label>
-                        <span className="font-mono text-[10px] text-neutral-500">
+                        <span className="font-mono text-[10px] text-[#999ca3]">
                           {layoutSettings.headerFontFamily || 'Trirong'}
                         </span>
                       </div>
-                      <div className="grid grid-cols-4 gap-1 p-0.5 bg-neutral-200/60 rounded-md">
+                      <div className="grid grid-cols-4 gap-1 p-0.5 bg-[#ffffff] border border-[#999ca3]/35 rounded-md">
                         {[
                           { id: 'Trirong', label: 'Trirong' },
                           { id: 'Sarabun', label: 'Sarabun' },
@@ -5465,10 +5465,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             key={f.id}
                             type="button"
                             onClick={() => updateLayout({ headerFontFamily: f.id })}
-                            className={`py-1 text-center rounded text-[10.5px] transition-all ${
+                            className={`py-1 text-center rounded text-[10.5px] transition-all cursor-pointer ${
                               (layoutSettings.headerFontFamily || 'Trirong') === f.id
-                                ? 'bg-white text-neutral-900 shadow-2xs font-bold'
-                                : 'text-neutral-600 hover:text-neutral-900'
+                                ? 'bg-[#31393b] text-[#ffffff] shadow-2xs font-bold'
+                                : 'text-[#31393b] hover:text-[#000000] hover:bg-[#f8f9fa]'
                             }`}
                           >
                             {f.label}
@@ -5478,9 +5478,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                         <div>
-                          <div className="flex justify-between items-center text-[10.5px] text-neutral-600 mb-1">
+                          <div className="flex justify-between items-center text-[10.5px] text-[#31393b] mb-1">
                             <span>ขนาดหัวเรื่อง (Title)</span>
-                            <span className="font-mono font-bold text-neutral-900">
+                            <span className="font-mono font-bold text-[#000000]">
                               {layoutSettings.headerTitleFontSize || 16}px
                             </span>
                           </div>
@@ -5490,13 +5490,13 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             max="32"
                             value={layoutSettings.headerTitleFontSize || 16}
                             onChange={(e) => updateLayout({ headerTitleFontSize: Number(e.target.value) })}
-                            className="w-full accent-neutral-900 cursor-pointer h-1.5"
+                            className="w-full accent-[#e16236] cursor-pointer h-1.5"
                           />
                         </div>
                         <div>
-                          <div className="flex justify-between items-center text-[10.5px] text-neutral-600 mb-1">
+                          <div className="flex justify-between items-center text-[10.5px] text-[#31393b] mb-1">
                             <span>ขนาดย่อย (Subtitle)</span>
-                            <span className="font-mono font-bold text-neutral-900">
+                            <span className="font-mono font-bold text-[#000000]">
                               {layoutSettings.headerSubtitleFontSize || 11}px
                             </span>
                           </div>
@@ -5506,18 +5506,18 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             max="22"
                             value={layoutSettings.headerSubtitleFontSize || 11}
                             onChange={(e) => updateLayout({ headerSubtitleFontSize: Number(e.target.value) })}
-                            className="w-full accent-neutral-900 cursor-pointer h-1.5"
+                            className="w-full accent-[#e16236] cursor-pointer h-1.5"
                           />
                         </div>
                       </div>
                     </div>
 
                     {/* Logo Height & Alignment */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-neutral-200/60">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#999ca3]/25">
                       <div>
-                        <div className="flex justify-between items-center text-[11px] text-neutral-700 font-semibold mb-1">
+                        <div className="flex justify-between items-center text-[11px] text-[#31393b] font-semibold mb-1">
                           <span>ความสูง/ขนาดโลโก้ (Logo Height)</span>
-                          <span className="font-mono font-bold text-neutral-900">{layoutSettings.logoHeight || 56}px</span>
+                          <span className="font-mono font-bold text-[#000000]">{layoutSettings.logoHeight || 56}px</span>
                         </div>
                         <input
                           type="range"
@@ -5525,22 +5525,22 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           max="140"
                           value={layoutSettings.logoHeight || 56}
                           onChange={(e) => updateLayout({ logoHeight: Number(e.target.value) })}
-                          className="w-full accent-neutral-900 cursor-pointer"
+                          className="w-full accent-[#e16236] cursor-pointer"
                         />
                       </div>
 
                       <div>
-                        <label className="block font-semibold text-neutral-700 mb-1">
+                        <label className="block font-semibold text-[#31393b] mb-1">
                           การจัดวางทิศทางหัวกระดาษ (Header Alignment)
                         </label>
-                        <div className="grid grid-cols-3 gap-1 p-1 bg-neutral-200/60 rounded-md">
+                        <div className="grid grid-cols-3 gap-1 p-1 bg-[#ffffff] border border-[#999ca3]/35 rounded-md">
                           <button
                             type="button"
                             onClick={() => updateLayout({ logoAlign: 'left' })}
-                            className={`py-1 text-center rounded flex items-center justify-center gap-1 font-medium transition-all ${
+                            className={`py-1 text-center rounded flex items-center justify-center gap-1 font-medium transition-all cursor-pointer ${
                               layoutSettings.logoAlign === 'left'
-                                ? 'bg-white text-neutral-900 shadow-2xs font-bold'
-                                : 'text-neutral-600 hover:text-neutral-900'
+                                ? 'bg-[#31393b] text-[#ffffff] shadow-2xs font-bold'
+                                : 'text-[#31393b] hover:text-[#000000]'
                             }`}
                           >
                             <AlignLeft className="w-3.5 h-3.5" /> ซ้าย
@@ -5548,10 +5548,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           <button
                             type="button"
                             onClick={() => updateLayout({ logoAlign: 'center' })}
-                            className={`py-1 text-center rounded flex items-center justify-center gap-1 font-medium transition-all ${
+                            className={`py-1 text-center rounded flex items-center justify-center gap-1 font-medium transition-all cursor-pointer ${
                               layoutSettings.logoAlign === 'center'
-                                ? 'bg-white text-neutral-900 shadow-2xs font-bold'
-                                : 'text-neutral-600 hover:text-neutral-900'
+                                ? 'bg-[#31393b] text-[#ffffff] shadow-2xs font-bold'
+                                : 'text-[#31393b] hover:text-[#000000]'
                             }`}
                           >
                             <AlignCenter className="w-3.5 h-3.5" /> กลาง
@@ -5559,10 +5559,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           <button
                             type="button"
                             onClick={() => updateLayout({ logoAlign: 'right' })}
-                            className={`py-1 text-center rounded flex items-center justify-center gap-1 font-medium transition-all ${
+                            className={`py-1 text-center rounded flex items-center justify-center gap-1 font-medium transition-all cursor-pointer ${
                               layoutSettings.logoAlign === 'right'
-                                ? 'bg-white text-neutral-900 shadow-2xs font-bold'
-                                : 'text-neutral-600 hover:text-neutral-900'
+                                ? 'bg-[#31393b] text-[#ffffff] shadow-2xs font-bold'
+                                : 'text-[#31393b] hover:text-[#000000]'
                             }`}
                           >
                             <AlignRight className="w-3.5 h-3.5" /> ขวา
@@ -5572,13 +5572,13 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     </div>
 
                     {/* Signature Image Height in Layout Settings */}
-                    <div className="pt-2 border-t border-neutral-200/60">
-                      <div className="flex justify-between items-center text-[11px] text-neutral-700 font-semibold mb-1">
+                    <div className="pt-2 border-t border-[#999ca3]/25">
+                      <div className="flex justify-between items-center text-[11px] text-[#31393b] font-semibold mb-1">
                         <span className="flex items-center gap-1">
-                          <PenTool className="w-3 h-3 text-neutral-600" />
+                          <PenTool className="w-3 h-3 text-[#e16236]" />
                           <span>ขนาด/ความสูงรูปภาพลายเซ็น (Signature Image Height)</span>
                         </span>
-                        <span className="font-mono font-bold text-neutral-900">
+                        <span className="font-mono font-bold text-[#000000]">
                           {layoutSettings.signatureHeight || 32}px
                         </span>
                       </div>
@@ -5589,7 +5589,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           max="64"
                           value={layoutSettings.signatureHeight || 32}
                           onChange={(e) => updateLayout({ signatureHeight: Number(e.target.value) })}
-                          className="w-full accent-neutral-900 cursor-pointer"
+                          className="w-full accent-[#e16236] cursor-pointer"
                         />
                         <div className="flex items-center gap-1 shrink-0">
                           {[24, 32, 40, 48].map((size) => (
@@ -5597,10 +5597,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                               key={size}
                               type="button"
                               onClick={() => updateLayout({ signatureHeight: size })}
-                              className={`px-1.5 py-0.5 text-[10px] rounded border font-mono transition-colors ${
+                              className={`px-1.5 py-0.5 text-[10px] rounded border font-mono transition-colors cursor-pointer ${
                                 (layoutSettings.signatureHeight || 32) === size
-                                  ? 'bg-neutral-900 text-white border-neutral-900 font-bold'
-                                  : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-100'
+                                  ? 'bg-[#31393b] text-[#ffffff] border-[#31393b] font-bold'
+                                  : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/40 hover:bg-[#f8f9fa]'
                               }`}
                             >
                               {size}px
@@ -5611,13 +5611,13 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     </div>
 
                     {/* Payment Terms Typography & Alignment in Layout Settings */}
-                    <div className="pt-2 border-t border-neutral-200/60 space-y-2">
-                      <div className="flex justify-between items-center text-[11px] text-neutral-700 font-semibold">
+                    <div className="pt-2 border-t border-[#999ca3]/25 space-y-2">
+                      <div className="flex justify-between items-center text-[11px] text-[#31393b] font-semibold">
                         <span className="flex items-center gap-1">
-                          <FileText className="w-3 h-3 text-neutral-600" />
+                          <FileText className="w-3 h-3 text-[#e16236]" />
                           <span>ฟอนต์เงื่อนไขการชำระเงิน (Payment Terms Font Size)</span>
                         </span>
-                        <span className="font-mono font-bold text-neutral-900">
+                        <span className="font-mono font-bold text-[#000000]">
                           {layoutSettings.paymentTermsFontSize || 11}px
                         </span>
                       </div>
@@ -5628,7 +5628,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           max="18"
                           value={layoutSettings.paymentTermsFontSize || 11}
                           onChange={(e) => updateLayout({ paymentTermsFontSize: Number(e.target.value) })}
-                          className="w-full accent-neutral-900 cursor-pointer"
+                          className="w-full accent-[#e16236] cursor-pointer"
                         />
                         <div className="flex items-center gap-1 shrink-0">
                           {[10, 11, 12, 14, 16].map((size) => (
@@ -5636,10 +5636,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                               key={size}
                               type="button"
                               onClick={() => updateLayout({ paymentTermsFontSize: size })}
-                              className={`px-1.5 py-0.5 text-[10px] rounded border font-mono transition-colors ${
+                              className={`px-1.5 py-0.5 text-[10px] rounded border font-mono transition-colors cursor-pointer ${
                                 (layoutSettings.paymentTermsFontSize || 11) === size
-                                  ? 'bg-neutral-900 text-white border-neutral-900 font-bold'
-                                  : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-100'
+                                  ? 'bg-[#31393b] text-[#ffffff] border-[#31393b] font-bold'
+                                  : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/40 hover:bg-[#f8f9fa]'
                               }`}
                             >
                               {size}px
@@ -5650,17 +5650,17 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                       <div className="grid grid-cols-2 gap-2 pt-1 text-[11px]">
                         <div>
-                          <label className="block text-neutral-600 font-medium mb-1">การจัดวางข้อความ</label>
-                          <div className="grid grid-cols-3 gap-1 p-0.5 bg-neutral-200/60 rounded">
+                          <label className="block text-[#31393b] font-medium mb-1">การจัดวางข้อความ</label>
+                          <div className="grid grid-cols-3 gap-1 p-0.5 bg-[#ffffff] border border-[#999ca3]/35 rounded">
                             {(['left', 'center', 'right'] as const).map((align) => (
                               <button
                                 key={align}
                                 type="button"
                                 onClick={() => updateLayout({ paymentTermsAlign: align })}
-                                className={`py-0.5 text-center rounded flex items-center justify-center font-medium ${
+                                className={`py-0.5 text-center rounded flex items-center justify-center font-medium cursor-pointer ${
                                   (layoutSettings.paymentTermsAlign || 'left') === align
-                                    ? 'bg-white text-neutral-900 shadow-2xs font-bold'
-                                    : 'text-neutral-600 hover:text-neutral-900'
+                                    ? 'bg-[#31393b] text-[#ffffff] shadow-2xs font-bold'
+                                    : 'text-[#31393b] hover:text-[#000000]'
                                 }`}
                               >
                                 {align === 'left' ? <AlignLeft className="w-3 h-3" /> : align === 'center' ? <AlignCenter className="w-3 h-3" /> : <AlignRight className="w-3 h-3" />}
@@ -5670,17 +5670,17 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         </div>
 
                         <div>
-                          <label className="block text-neutral-600 font-medium mb-1">ระยะห่างบรรทัด</label>
-                          <div className="grid grid-cols-3 gap-1 p-0.5 bg-neutral-200/60 rounded">
+                          <label className="block text-[#31393b] font-medium mb-1">ระยะห่างบรรทัด</label>
+                          <div className="grid grid-cols-3 gap-1 p-0.5 bg-[#ffffff] border border-[#999ca3]/35 rounded">
                             {(['tight', 'normal', 'relaxed'] as const).map((lh) => (
                               <button
                                 key={lh}
                                 type="button"
                                 onClick={() => updateLayout({ paymentTermsLineHeight: lh })}
-                                className={`py-0.5 text-[10px] text-center rounded font-medium ${
+                                className={`py-0.5 text-[10px] text-center rounded font-medium cursor-pointer ${
                                   (layoutSettings.paymentTermsLineHeight || 'normal') === lh
-                                    ? 'bg-white text-neutral-900 shadow-2xs font-bold'
-                                    : 'text-neutral-600 hover:text-neutral-900'
+                                    ? 'bg-[#31393b] text-[#ffffff] shadow-2xs font-bold'
+                                    : 'text-[#31393b] hover:text-[#000000]'
                                 }`}
                               >
                                 {lh === 'tight' ? 'กระชับ' : lh === 'normal' ? 'ปกติ' : 'โปร่ง'}
@@ -5694,101 +5694,101 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                   {/* Section Visibility Toggles */}
                   <div>
-                    <label className="block font-semibold text-neutral-700 mb-2">
+                    <label className="block font-semibold text-[#31393b] mb-2">
                       ซ่อน/แสดงบล็อกในเอกสาร (Toggle Document Blocks Visibility)
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-                      <label className="flex items-center gap-2 p-2 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 cursor-pointer transition-colors">
+                      <label className="flex items-center gap-2 p-2 rounded-lg border border-[#999ca3]/35 bg-[#ffffff] hover:bg-[#f8f9fa] cursor-pointer transition-colors">
                         <input
                           type="checkbox"
                           checked={layoutSettings.showLogo}
                           onChange={(e) => updateLayout({ showLogo: e.target.checked })}
-                          className="rounded text-neutral-900 focus:ring-neutral-800 w-4 h-4"
+                          className="rounded accent-[#e16236] focus:ring-[#e16236] w-4 h-4"
                         />
-                        <span className="font-medium text-neutral-800 text-[11.5px]">
+                        <span className="font-medium text-[#000000] text-[11.5px]">
                           🖼️ โลโก้ & ส่วนหัวแบรนด์
                         </span>
                       </label>
 
-                      <label className="flex items-center gap-2 p-2 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 cursor-pointer transition-colors">
+                      <label className="flex items-center gap-2 p-2 rounded-lg border border-[#999ca3]/35 bg-[#ffffff] hover:bg-[#f8f9fa] cursor-pointer transition-colors">
                         <input
                           type="checkbox"
                           checked={layoutSettings.showPaymentTerms}
                           onChange={(e) => updateLayout({ showPaymentTerms: e.target.checked })}
-                          className="rounded text-neutral-900 focus:ring-neutral-800 w-4 h-4"
+                          className="rounded accent-[#e16236] focus:ring-[#e16236] w-4 h-4"
                         />
-                        <span className="font-medium text-neutral-800 text-[11.5px]">
+                        <span className="font-medium text-[#000000] text-[11.5px]">
                           📜 เงื่อนไขการชำระเงิน
                         </span>
                       </label>
 
-                      <label className="flex items-center gap-2 p-2 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 cursor-pointer transition-colors">
+                      <label className="flex items-center gap-2 p-2 rounded-lg border border-[#999ca3]/35 bg-[#ffffff] hover:bg-[#f8f9fa] cursor-pointer transition-colors">
                         <input
                           type="checkbox"
                           checked={layoutSettings.showOvertimeNote}
                           onChange={(e) => updateLayout({ showOvertimeNote: e.target.checked })}
-                          className="rounded text-neutral-900 focus:ring-neutral-800 w-4 h-4"
+                          className="rounded accent-[#e16236] focus:ring-[#e16236] w-4 h-4"
                         />
-                        <span className="font-medium text-neutral-800 text-[11.5px]">
+                        <span className="font-medium text-[#000000] text-[11.5px]">
                           ⏱️ หมายเหตุค่าบริการล่วงเวลา
                         </span>
                       </label>
 
-                      <label className="flex items-center gap-2 p-2 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 cursor-pointer transition-colors">
+                      <label className="flex items-center gap-2 p-2 rounded-lg border border-[#999ca3]/35 bg-[#ffffff] hover:bg-[#f8f9fa] cursor-pointer transition-colors">
                         <input
                           type="checkbox"
                           checked={layoutSettings.showBankInfo}
                           onChange={(e) => updateLayout({ showBankInfo: e.target.checked })}
-                          className="rounded text-neutral-900 focus:ring-neutral-800 w-4 h-4"
+                          className="rounded accent-[#e16236] focus:ring-[#e16236] w-4 h-4"
                         />
-                        <span className="font-medium text-neutral-800 text-[11.5px]">
+                        <span className="font-medium text-[#000000] text-[11.5px]">
                           🏦 บัญชีธนาคาร & QR Code
                         </span>
                       </label>
 
-                      <label className="flex items-center gap-2 p-2 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 cursor-pointer transition-colors">
+                      <label className="flex items-center gap-2 p-2 rounded-lg border border-[#999ca3]/35 bg-[#ffffff] hover:bg-[#f8f9fa] cursor-pointer transition-colors">
                         <input
                           type="checkbox"
                           checked={layoutSettings.showSignatures}
                           onChange={(e) => updateLayout({ showSignatures: e.target.checked })}
-                          className="rounded text-neutral-900 focus:ring-neutral-800 w-4 h-4"
+                          className="rounded accent-[#e16236] focus:ring-[#e16236] w-4 h-4"
                         />
-                        <span className="font-medium text-neutral-800 text-[11.5px]">
+                        <span className="font-medium text-[#000000] text-[11.5px]">
                           ✍️ บล็อกผู้ลงนาม 4 ช่อง
                         </span>
                       </label>
 
-                      <label className="flex items-center gap-2 p-2 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 cursor-pointer transition-colors">
+                      <label className="flex items-center gap-2 p-2 rounded-lg border border-[#999ca3]/35 bg-[#ffffff] hover:bg-[#f8f9fa] cursor-pointer transition-colors">
                         <input
                           type="checkbox"
                           checked={layoutSettings.showCustomerInfo !== false}
                           onChange={(e) => updateLayout({ showCustomerInfo: e.target.checked })}
-                          className="rounded text-neutral-900 focus:ring-neutral-800 w-4 h-4"
+                          className="rounded accent-[#e16236] focus:ring-[#e16236] w-4 h-4"
                         />
-                        <span className="font-medium text-neutral-800 text-[11.5px]">
+                        <span className="font-medium text-[#000000] text-[11.5px]">
                           👤 แสดงข้อมูล/ชื่อลูกค้า
                         </span>
                       </label>
                     </div>
 
                     {/* Payment Box Height Controller (2 cm default) */}
-                    <div className="mt-3 pt-3 border-t border-neutral-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-                      <span className="text-[11.5px] font-semibold text-neutral-700">ความสูงกล่องชำระเงิน (กำหนด 2 ซม. / QR พอดี):</span>
+                    <div className="mt-3 pt-3 border-t border-[#999ca3]/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+                      <span className="text-[11.5px] font-semibold text-[#31393b]">ความสูงกล่องชำระเงิน (กำหนด 2 ซม. / QR พอดี):</span>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => updateLayout({ paymentBoxHeight: Math.max(50, (layoutSettings.paymentBoxHeight || 75.6) - 5) })}
-                          className="px-2 py-1 text-xs bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 rounded font-mono cursor-pointer"
+                          className="px-2 py-1 text-xs bg-[#f8f9fa] hover:bg-[#ffffff] border border-[#999ca3]/40 text-[#31393b] rounded font-mono cursor-pointer"
                         >
                           -5px
                         </button>
-                        <span className="font-mono font-bold text-neutral-900 bg-neutral-50 border border-neutral-200 px-2.5 py-0.5 rounded text-xs">
+                        <span className="font-mono font-bold text-[#000000] bg-[#f8f9fa] border border-[#999ca3]/35 px-2.5 py-0.5 rounded text-xs">
                           {Math.round(layoutSettings.paymentBoxHeight || 75.6)}px (~{((layoutSettings.paymentBoxHeight || 75.6) / 37.795).toFixed(1)} ซม.)
                         </span>
                         <button
                           type="button"
                           onClick={() => updateLayout({ paymentBoxHeight: Math.min(180, (layoutSettings.paymentBoxHeight || 75.6) + 5) })}
-                          className="px-2 py-1 text-xs bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 rounded font-mono cursor-pointer"
+                          className="px-2 py-1 text-xs bg-[#f8f9fa] hover:bg-[#ffffff] border border-[#999ca3]/40 text-[#31393b] rounded font-mono cursor-pointer"
                         >
                           +5px
                         </button>
@@ -5798,8 +5798,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             onClick={() => updateLayout({ paymentBoxHeight: 75.6, qrSize: 56, autoFitQr: true })}
                             className={`text-[10px] px-2 py-0.5 rounded border transition-colors cursor-pointer ${
                               Math.abs((layoutSettings.paymentBoxHeight || 75.6) - 75.6) < 1
-                                ? 'bg-neutral-900 text-white border-neutral-900 font-bold'
-                                : 'bg-white text-neutral-600 border-neutral-200 hover:bg-neutral-100'
+                                ? 'bg-[#31393b] text-[#ffffff] border-[#31393b] font-bold'
+                                : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/35 hover:bg-[#f8f9fa]'
                             }`}
                           >
                             2 ซม. (มาตรฐาน)
@@ -5809,8 +5809,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             onClick={() => updateLayout({ paymentBoxHeight: 94.5, qrSize: 72, autoFitQr: true })}
                             className={`text-[10px] px-2 py-0.5 rounded border transition-colors cursor-pointer ${
                               Math.abs((layoutSettings.paymentBoxHeight || 75.6) - 94.5) < 1
-                                ? 'bg-neutral-900 text-white border-neutral-900 font-bold'
-                                : 'bg-white text-neutral-600 border-neutral-200 hover:bg-neutral-100'
+                                ? 'bg-[#31393b] text-[#ffffff] border-[#31393b] font-bold'
+                                : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/35 hover:bg-[#f8f9fa]'
                             }`}
                           >
                             2.5 ซม.
@@ -5820,8 +5820,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             onClick={() => updateLayout({ paymentBoxHeight: 113.4, qrSize: 90, autoFitQr: true })}
                             className={`text-[10px] px-2 py-0.5 rounded border transition-colors cursor-pointer ${
                               Math.abs((layoutSettings.paymentBoxHeight || 75.6) - 113.4) < 1
-                                ? 'bg-neutral-900 text-white border-neutral-900 font-bold'
-                                : 'bg-white text-neutral-600 border-neutral-200 hover:bg-neutral-100'
+                                ? 'bg-[#31393b] text-[#ffffff] border-[#31393b] font-bold'
+                                : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/35 hover:bg-[#f8f9fa]'
                             }`}
                           >
                             3 ซม.
@@ -5831,13 +5831,13 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     </div>
 
                     {/* Bank Font & QR Size Controls in Layout Settings */}
-                    <div className="mt-2.5 pt-2.5 border-t border-neutral-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-                      <span className="text-[11.5px] font-semibold text-neutral-700">ฟอนต์และขนาดตัว QR Code ในช่องชำระเงิน:</span>
+                    <div className="mt-2.5 pt-2.5 border-t border-[#999ca3]/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+                      <span className="text-[11.5px] font-semibold text-[#31393b]">ฟอนต์และขนาดตัว QR Code ในช่องชำระเงิน:</span>
                       <div className="flex flex-wrap items-center gap-2">
                         <select
                           value={layoutSettings.bankFontFamily || 'Sarabun'}
                           onChange={(e) => updateLayout({ bankFontFamily: e.target.value })}
-                          className="px-2 py-1 text-xs border border-neutral-300 rounded bg-white text-neutral-800"
+                          className="px-2 py-1 text-xs border border-[#999ca3]/55 rounded bg-[#ffffff] text-[#000000] focus:border-[#e16236] focus:outline-none"
                         >
                           <option value="Sarabun">Sarabun (สารบรรณ)</option>
                           <option value="Trirong">Trirong (มีหัว)</option>
@@ -5847,34 +5847,34 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           <option value="Noto Sans Thai">Noto Sans</option>
                         </select>
                         <div className="flex items-center gap-1 text-xs">
-                          <span className="text-neutral-500 text-[11px]">ฟอนต์:</span>
+                          <span className="text-[#999ca3] text-[11px]">ฟอนต์:</span>
                           <button
                             type="button"
                             onClick={() => updateLayout({ bankFontSize: Math.max(8, (layoutSettings.bankFontSize || 10) - 0.5) })}
-                            className="px-1.5 py-0.5 bg-neutral-100 border border-neutral-300 rounded font-mono text-[10px] cursor-pointer"
+                            className="px-1.5 py-0.5 bg-[#f8f9fa] border border-[#999ca3]/40 rounded font-mono text-[10px] cursor-pointer"
                           >
                             -
                           </button>
-                          <span className="font-mono font-bold text-neutral-900 bg-neutral-50 px-1 border border-neutral-200 rounded text-[11px]">
+                          <span className="font-mono font-bold text-[#000000] bg-[#f8f9fa] px-1 border border-[#999ca3]/35 rounded text-[11px]">
                             {layoutSettings.bankFontSize || 10}px
                           </span>
                           <button
                             type="button"
                             onClick={() => updateLayout({ bankFontSize: Math.min(16, (layoutSettings.bankFontSize || 10) + 0.5) })}
-                            className="px-1.5 py-0.5 bg-neutral-100 border border-neutral-300 rounded font-mono text-[10px] cursor-pointer"
+                            className="px-1.5 py-0.5 bg-[#f8f9fa] border border-[#999ca3]/40 rounded font-mono text-[10px] cursor-pointer"
                           >
                             +
                           </button>
                         </div>
-                        <div className="flex items-center gap-1 text-xs pl-1 border-l border-neutral-200">
-                          <span className="text-neutral-500 text-[11px]">QR:</span>
+                        <div className="flex items-center gap-1 text-xs pl-1 border-l border-[#999ca3]/30">
+                          <span className="text-[#999ca3] text-[11px]">QR:</span>
                           <button
                             type="button"
                             onClick={() => updateLayout({ autoFitQr: !(layoutSettings.autoFitQr !== false) })}
                             className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border cursor-pointer ${
                               layoutSettings.autoFitQr !== false
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
-                                : 'bg-neutral-100 text-neutral-600 border-neutral-300'
+                                ? 'bg-[#e16236]/10 text-[#e16236] border-[#e16236]/35'
+                                : 'bg-[#f8f9fa] text-[#31393b] border-[#999ca3]/40'
                             }`}
                             title="สลับระหว่างพอดีกล่องอัตโนมัติ กับกำหนดขนาดเอง"
                           >
@@ -5883,17 +5883,17 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           <button
                             type="button"
                             onClick={() => updateLayout({ qrSize: Math.max(36, (layoutSettings.qrSize || 56) - 4), autoFitQr: false })}
-                            className="px-1.5 py-0.5 bg-neutral-100 border border-neutral-300 rounded font-mono text-[10px] cursor-pointer"
+                            className="px-1.5 py-0.5 bg-[#f8f9fa] border border-[#999ca3]/40 rounded font-mono text-[10px] cursor-pointer"
                           >
                             -
                           </button>
-                          <span className="font-mono font-bold text-neutral-900 bg-neutral-50 px-1 border border-neutral-200 rounded text-[11px]">
+                          <span className="font-mono font-bold text-[#000000] bg-[#f8f9fa] px-1 border border-[#999ca3]/35 rounded text-[11px]">
                             {layoutSettings.autoFitQr !== false ? 'พอดีกล่อง' : `${layoutSettings.qrSize || 56}px`}
                           </span>
                           <button
                             type="button"
                             onClick={() => updateLayout({ qrSize: Math.min(110, (layoutSettings.qrSize || 56) + 4), autoFitQr: false })}
-                            className="px-1.5 py-0.5 bg-neutral-100 border border-neutral-300 rounded font-mono text-[10px] cursor-pointer"
+                            className="px-1.5 py-0.5 bg-[#f8f9fa] border border-[#999ca3]/40 rounded font-mono text-[10px] cursor-pointer"
                           >
                             +
                           </button>
@@ -5906,23 +5906,23 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
             </div>
 
             {/* 3. ข้อมูลเอกสาร (Document Info) */}
-            <div className="bg-white rounded-xl border border-neutral-200 shadow-2xs overflow-hidden">
+            <div className="bg-[#ffffff] rounded-xl border border-[#999ca3]/35 shadow-2xs overflow-hidden">
               <div
                 onClick={() => toggleSection('metaInfo')}
-                className="w-full px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 bg-white hover:bg-neutral-50/80 transition-colors cursor-pointer border-b border-neutral-100 select-none"
+                className="w-full px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 bg-[#ffffff] hover:bg-[#f8f9fa] transition-colors cursor-pointer border-b border-[#999ca3]/25 select-none"
               >
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-neutral-900"></span>
-                  <h3 className="text-sm font-bold text-neutral-800">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#e16236]"></span>
+                  <h3 className="text-sm font-bold text-[#000000]">
                     3. ข้อมูลเอกสาร (Document Info)
                   </h3>
                   {quoteNumber && (
-                    <span className="text-[10px] text-neutral-700 bg-neutral-100 border border-neutral-200 px-2 py-0.5 rounded font-mono font-semibold">
+                    <span className="text-[10px] text-[#31393b] bg-[#f8f9fa] border border-[#999ca3]/35 px-2 py-0.5 rounded font-mono font-semibold">
                       {quoteNumber}
                     </span>
                   )}
                   {collapsedSections.metaInfo && (
-                    <span className="text-[10px] text-neutral-500 bg-neutral-100 px-1.5 py-0.5 rounded">
+                    <span className="text-[10px] text-[#31393b] bg-[#f8f9fa] border border-[#999ca3]/30 px-1.5 py-0.5 rounded">
                       ย่ออยู่
                     </span>
                   )}
@@ -5935,17 +5935,17 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       e.stopPropagation();
                       toggleSection('metaInfo');
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-800 border border-neutral-200 transition-colors"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-[#f8f9fa] hover:bg-[#ffffff] text-[#31393b] border border-[#999ca3]/40 transition-colors cursor-pointer"
                     title={collapsedSections.metaInfo ? 'คลิกเพื่อกางออก' : 'คลิกเพื่อพับเก็บ'}
                   >
                     {collapsedSections.metaInfo ? (
                       <>
-                        <ChevronsDown className="w-3.5 h-3.5 text-neutral-600" />
+                        <ChevronsDown className="w-3.5 h-3.5 text-[#31393b]" />
                         <span>กางออก</span>
                       </>
                     ) : (
                       <>
-                        <ChevronsUp className="w-3.5 h-3.5 text-neutral-600" />
+                        <ChevronsUp className="w-3.5 h-3.5 text-[#31393b]" />
                         <span>พับย่อ</span>
                       </>
                     )}
@@ -5957,16 +5957,16 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
               {collapsedSections.metaInfo && (
                 <div
                   onClick={() => toggleSection('metaInfo')}
-                  className="px-5 py-2.5 bg-neutral-50/70 hover:bg-neutral-100/80 cursor-pointer flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-600 border-t border-neutral-100 transition-colors select-none"
+                  className="px-5 py-2.5 bg-[#f8f9fa] hover:bg-[#ffffff] cursor-pointer flex flex-wrap items-center justify-between gap-2 text-xs text-[#31393b] border-t border-[#999ca3]/25 transition-colors select-none"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-neutral-800">📄 {quoteNumber || 'ไม่ได้ระบุเลข'}</span>
-                    <span className="text-neutral-400">•</span>
+                    <span className="font-semibold text-[#000000]">📄 {quoteNumber || 'ไม่ได้ระบุเลข'}</span>
+                    <span className="text-[#999ca3]">•</span>
                     <span>ออกเอกสาร: {issueDate || '-'}</span>
-                    <span className="text-neutral-400">•</span>
-                    <span className="text-blue-700 font-medium">ผู้จัดทำ: {preparedBy || '-'}</span>
+                    <span className="text-[#999ca3]">•</span>
+                    <span className="text-[#31393b] font-medium">ผู้จัดทำ: {preparedBy || '-'}</span>
                   </div>
-                  <span className="text-[11px] text-blue-600 font-semibold hover:underline flex items-center gap-1">
+                  <span className="text-[11px] text-[#e16236] font-semibold hover:underline flex items-center gap-1">
                     <ChevronsDown className="w-3 h-3" /> คลิกเพื่อขยายแก้ไข
                   </span>
                 </div>
@@ -5977,23 +5977,23 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block font-semibold text-neutral-700">
-                      เลขที่ใบเสนอราคา <span className="text-rose-500">*</span>
+                    <label className="block font-semibold text-[#31393b]">
+                      เลขที่ใบเสนอราคา <span className="text-[#e16236]">*</span>
                     </label>
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => handleAutoGenerateNumber()}
-                        className="text-[11px] text-amber-800 hover:text-amber-950 font-semibold flex items-center gap-1 bg-amber-50 hover:bg-amber-100 px-1.5 py-0.5 rounded border border-amber-200 transition-colors"
+                        className="text-[11px] text-[#e16236] hover:text-[#c95128] font-semibold flex items-center gap-1 bg-[#e16236]/10 hover:bg-[#e16236]/20 px-1.5 py-0.5 rounded border border-[#e16236]/30 transition-colors cursor-pointer"
                         title="คำนวณและรันเลขที่ถัดไปอัตโนมัติ"
                       >
-                        <Sparkles className="w-3 h-3 text-amber-600" />
+                        <Sparkles className="w-3 h-3 text-[#e16236]" />
                         รันเลขอัตโนมัติ
                       </button>
                       <button
                         type="button"
                         onClick={() => setIsNumberSettingsOpen(true)}
-                        className="text-[11px] text-neutral-500 hover:text-neutral-800 p-0.5 rounded hover:bg-neutral-100 transition-colors"
+                        className="text-[11px] text-[#31393b] hover:text-[#000000] p-0.5 rounded hover:bg-[#f8f9fa] transition-colors cursor-pointer"
                         title="ตั้งค่ารูปแบบและเงื่อนไขการรันเลข"
                       >
                         <Settings className="w-3.5 h-3.5" />
@@ -6013,8 +6013,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       }}
                       className={`w-full px-3 py-2 border rounded-md font-mono font-bold focus:outline-none focus:ring-1 ${
                         availability.isDuplicate
-                          ? 'border-rose-400 bg-rose-50 text-rose-900 focus:ring-rose-500'
-                          : 'border-neutral-300 focus:ring-neutral-800'
+                          ? 'border-[#e16236] bg-[#e16236]/5 text-[#000000] focus:ring-[#e16236]'
+                          : 'border-[#999ca3]/55 bg-[#ffffff] text-[#000000] focus:border-[#e16236] focus:ring-[#e16236]'
                       }`}
                       placeholder="KX/003/09/69"
                       required
@@ -6022,9 +6022,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     {quoteNumber && (
                       <div className="absolute right-2 top-2.5">
                         {availability.isDuplicate ? (
-                          <AlertTriangle className="w-4 h-4 text-rose-500" title="เลขนี้ซ้ำกับเอกสารอื่น" />
+                          <AlertTriangle className="w-4 h-4 text-[#e16236]" title="เลขนี้ซ้ำกับเอกสารอื่น" />
                         ) : (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-500" title="เลขที่พร้อมใช้งาน" />
+                          <CheckCircle2 className="w-4 h-4 text-[#31393b]" title="เลขที่พร้อมใช้งาน" />
                         )}
                       </div>
                     )}
@@ -6032,9 +6032,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                   {/* Duplicate warning & Quick action */}
                   {availability.isDuplicate ? (
-                    <div className="mt-1.5 text-[11px] text-rose-600 bg-rose-50 p-2 rounded border border-rose-200 flex flex-col gap-1">
+                    <div className="mt-1.5 text-[11px] text-[#000000] bg-[#e16236]/10 p-2 rounded border border-[#e16236]/40 flex flex-col gap-1">
                       <div className="flex items-start gap-1">
-                        <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                        <AlertTriangle className="w-3.5 h-3.5 text-[#e16236] shrink-0 mt-0.5" />
                         <span>
                           ซ้ำกับใบเสนอราคา <strong>{availability.duplicateWith?.quoteNumber}</strong> ({availability.duplicateWith?.customer.name})
                         </span>
@@ -6042,36 +6042,36 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       <button
                         type="button"
                         onClick={() => handleAutoGenerateNumber()}
-                        className="text-left text-xs font-bold text-rose-800 underline hover:text-rose-950 flex items-center gap-1"
+                        className="text-left text-xs font-bold text-[#e16236] underline hover:text-[#c95128] flex items-center gap-1 cursor-pointer"
                       >
                         <RefreshCw className="w-3 h-3" /> คลิกตรงนี้เพื่อรันเลขใหม่ถัดไปทันที
                       </button>
                     </div>
                   ) : (
-                    <div className="mt-1 text-[10px] text-neutral-400 flex items-center justify-between">
+                    <div className="mt-1 text-[10px] text-[#999ca3] flex items-center justify-between">
                       <span>✓ เลขที่พร้อมใช้งาน</span>
-                      <span className="font-mono text-neutral-500">Auto-running</span>
+                      <span className="font-mono text-[#999ca3]">Auto-running</span>
                     </div>
                   )}
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">
-                    วันที่ออกเอกสาร <span className="text-rose-500">*</span>
+                  <label className="block font-semibold text-[#31393b] mb-1">
+                    วันที่ออกเอกสาร <span className="text-[#e16236]">*</span>
                   </label>
                   <input
                     type="date"
                     value={issueDate}
                     onChange={(e) => handleIssueDateChange(e.target.value)}
-                    className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-1 focus:ring-neutral-800"
+                    className="w-full px-3 py-2 border border-[#999ca3]/55 rounded-md bg-[#ffffff] text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                     required
                   />
-                  <label className="mt-1 flex items-center gap-1.5 text-[10px] text-neutral-500 cursor-pointer select-none">
+                  <label className="mt-1 flex items-center gap-1.5 text-[10px] text-[#999ca3] cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={autoRunOnDateChange}
                       onChange={(e) => setAutoRunOnDateChange(e.target.checked)}
-                      className="rounded text-neutral-900 focus:ring-neutral-900"
+                      className="rounded accent-[#e16236] focus:ring-[#e16236]"
                     />
                     <span>อัพเดทเลขรันอัตโนมัติเมื่อเปลี่ยนเดือน/ปี</span>
                   </label>
@@ -6080,16 +6080,16 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                 {/* Column 3: ผู้จัดทำเอกสาร (Prepared By / Sales Officer) */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block font-semibold text-neutral-700">
-                      ผู้จัดทำ (Prepared By) <span className="text-rose-500">*</span>
+                    <label className="block font-semibold text-[#31393b]">
+                      ผู้จัดทำ (Prepared By) <span className="text-[#e16236]">*</span>
                     </label>
                     <button
                       type="button"
                       onClick={() => setIsManagePreparedByModalOpen(true)}
-                      className="text-[10.5px] text-blue-700 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 px-2 py-0.5 rounded font-semibold border border-blue-200 flex items-center gap-1 transition-colors cursor-pointer"
+                      className="text-[10.5px] text-[#31393b] hover:text-[#000000] bg-[#f8f9fa] hover:bg-[#ffffff] px-2 py-0.5 rounded font-semibold border border-[#999ca3]/40 flex items-center gap-1 transition-colors cursor-pointer"
                       title="แก้ไขชื่อ, ลายเซ็น, ลบชื่อที่ไม่ต้องการ, หรือเพิ่มคนใหม่"
                     >
-                      <Settings className="w-3 h-3 text-blue-600" />
+                      <Settings className="w-3 h-3 text-[#e16236]" />
                       <span>จัดการรายชื่อ & ลายเซ็น</span>
                     </button>
                   </div>
@@ -6104,7 +6104,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                               : findPreparedPreset(preparedBy, preparedByPresets)?.name || 'custom'
                           }
                           onChange={(e) => handleSelectPreparedByPreset(e.target.value)}
-                          className="w-full px-2.5 py-2 bg-white border border-neutral-300 rounded-md text-xs font-semibold text-neutral-800 focus:outline-none focus:ring-1 focus:ring-neutral-800 cursor-pointer shadow-2xs"
+                          className="w-full px-2.5 py-2 bg-[#ffffff] border border-[#999ca3]/55 rounded-md text-xs font-semibold text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] cursor-pointer shadow-2xs"
                           title="เลือกผู้จัดทำเพื่อเปลี่ยนลายเซ็นอัตโนมัติ"
                         >
                           {preparedByPresets.map((preset) => (
@@ -6118,7 +6118,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                       {preparedBySignatureUrl && (
                         <div
-                          className="h-[38px] px-2 bg-white border border-neutral-200 rounded-md flex items-center justify-center shrink-0 shadow-2xs bg-neutral-50/50 cursor-pointer hover:border-blue-400 group relative"
+                          className="h-[38px] px-2 bg-[#f8f9fa] border border-[#999ca3]/40 rounded-md flex items-center justify-center shrink-0 shadow-2xs cursor-pointer hover:border-[#e16236] group relative"
                           title={`ตัวอย่างลายเซ็นหมึกน้ำเงินของ ${preparedBy} (คลิกเพื่อแก้ไข/จัดการ)`}
                           onClick={() => setIsManagePreparedByModalOpen(true)}
                         >
@@ -6137,16 +6137,16 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         value={preparedBy}
                         onChange={(e) => setPreparedBy(e.target.value)}
                         placeholder="พิมพ์ชื่อ-นามสกุล ผู้จัดทำ..."
-                        className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-md bg-white text-xs focus:ring-1 focus:ring-neutral-800"
+                        className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-md bg-[#ffffff] text-[#000000] text-xs focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none"
                       />
                     )}
                   </div>
-                  <div className="mt-1 text-[10px] text-neutral-500 flex items-center justify-between">
+                  <div className="mt-1 text-[10px] text-[#999ca3] flex items-center justify-between">
                     <span>เปลี่ยนคน ลายเซ็นจะสลับตามทันที</span>
                     <button
                       type="button"
                       onClick={() => setIsManagePreparedByModalOpen(true)}
-                      className="text-blue-600 hover:text-blue-800 hover:underline font-medium flex items-center gap-0.5"
+                      className="text-[#e16236] hover:text-[#c95128] hover:underline font-medium flex items-center gap-0.5 cursor-pointer"
                     >
                       <span>แก้ไข/ลบรายชื่อ</span>
                     </button>
@@ -6155,35 +6155,35 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
               </div>
 
               {/* Job Title / Event Subject, Event Time & Attendees */}
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 text-xs pt-3 border-t border-neutral-100">
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 text-xs pt-3 border-t border-[#999ca3]/25">
                 <div className="sm:col-span-6">
-                  <label className="block font-semibold text-neutral-700 mb-1">
+                  <label className="block font-semibold text-[#31393b] mb-1">
                     ชื่องาน / หัวข้อโครงการ / รายละเอียดงาน (Job Title)
                   </label>
                   <input
                     type="text"
                     value={jobTitle}
                     onChange={(e) => handleMainJobTitleChange(e.target.value)}
-                    className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-1 focus:ring-neutral-800 font-medium text-neutral-900 bg-white"
+                    className="w-full px-3 py-2 border border-[#999ca3]/55 rounded-md focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] font-medium text-[#000000] bg-[#ffffff]"
                     placeholder="เช่น สัมมนาประจำปี 2569, ประชุมเชิงปฏิบัติการ..."
                   />
                 </div>
 
                 <div className="sm:col-span-3">
-                  <label className="block font-semibold text-neutral-700 mb-1">
+                  <label className="block font-semibold text-[#31393b] mb-1">
                     เวลาใช้งานหลัก (Event Time)
                   </label>
                   <input
                     type="text"
                     value={eventTime}
                     onChange={(e) => setEventTime(e.target.value)}
-                    className="w-full px-3 py-2 border border-neutral-300 rounded-md font-mono focus:outline-none focus:ring-1 focus:ring-neutral-800 text-neutral-900 bg-white"
+                    className="w-full px-3 py-2 border border-[#999ca3]/55 rounded-md font-mono focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] text-[#000000] bg-[#ffffff]"
                     placeholder="08:30 - 17:00"
                   />
                 </div>
 
                 <div className="sm:col-span-3">
-                  <label className="block font-semibold text-neutral-700 mb-1">
+                  <label className="block font-semibold text-[#31393b] mb-1">
                     จำนวนผู้เข้าร่วม (ท่าน)
                   </label>
                   <input
@@ -6191,7 +6191,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     min="0"
                     value={formData.pax}
                     onChange={(e) => setFormData((prev) => ({ ...prev, pax: e.target.value }))}
-                    className="w-full px-3 py-2 border border-neutral-300 rounded-md font-mono focus:outline-none focus:ring-1 focus:ring-neutral-800 text-neutral-900 bg-white"
+                    className="w-full px-3 py-2 border border-[#999ca3]/55 rounded-md font-mono focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] text-[#000000] bg-[#ffffff]"
                     placeholder="เช่น 50"
                   />
                 </div>
@@ -6200,25 +6200,25 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
               {(initialQuotation?.bookingId ||
                 initialQuotation?.bookingCode ||
                 initialQuotation?.confirmationNumber) && (
-                <div className="flex flex-wrap items-center gap-2 text-[11px] bg-blue-50/80 border border-blue-200 text-blue-900 px-3 py-2 rounded-lg">
-                  <span className="font-bold">🔗 เชื่อมต่อจากระบบจอง:</span>
+                <div className="flex flex-wrap items-center gap-2 text-[11px] bg-[#f8f9fa] border border-[#999ca3]/35 text-[#000000] px-3 py-2 rounded-lg">
+                  <span className="font-bold text-[#e16236]">🔗 เชื่อมต่อจากระบบจอง:</span>
                   {initialQuotation?.confirmationNumber && (
-                    <span className="font-mono bg-white px-2 py-0.5 rounded border border-blue-200">
+                    <span className="font-mono bg-[#ffffff] px-2 py-0.5 rounded border border-[#999ca3]/35 text-[#31393b]">
                       Confirm No: {initialQuotation.confirmationNumber}
                     </span>
                   )}
                   {initialQuotation?.bookingCode && (
-                    <span className="font-mono bg-white px-2 py-0.5 rounded border border-blue-200">
+                    <span className="font-mono bg-[#ffffff] px-2 py-0.5 rounded border border-[#999ca3]/35 text-[#31393b]">
                       Booking Code: {initialQuotation.bookingCode}
                     </span>
                   )}
                   {initialQuotation?.bookingId && (
-                    <span className="font-mono bg-white px-2 py-0.5 rounded border border-blue-200">
+                    <span className="font-mono bg-[#ffffff] px-2 py-0.5 rounded border border-[#999ca3]/35 text-[#31393b]">
                       Booking ID: {initialQuotation.bookingId}
                     </span>
                   )}
                   {initialQuotation?.bookingRoomName && (
-                    <span className="bg-white px-2 py-0.5 rounded border border-blue-200 font-medium">
+                    <span className="bg-[#ffffff] px-2 py-0.5 rounded border border-[#999ca3]/35 font-medium text-[#000000]">
                       ห้องที่จอง: {initialQuotation.bookingRoomName}
                       {initialQuotation?.bookingFloor ? ` (${initialQuotation.bookingFloor})` : ''}
                     </span>
@@ -6230,29 +6230,29 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
         </div>
 
             {/* 4. ข้อมูลลูกค้าและผู้ติดต่อ (Customer & Contact Info) */}
-            <div className="bg-white rounded-xl border border-neutral-200 shadow-2xs overflow-hidden">
+            <div className="bg-[#ffffff] rounded-xl border border-[#999ca3]/35 shadow-2xs overflow-hidden">
               <div
                 onClick={() => toggleSection('customerInfo')}
-                className="w-full px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 bg-white hover:bg-neutral-50/80 transition-colors cursor-pointer border-b border-neutral-100 select-none"
+                className="w-full px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 bg-[#ffffff] hover:bg-[#f8f9fa] transition-colors cursor-pointer border-b border-[#999ca3]/25 select-none"
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-neutral-900"></span>
-                  <h3 className="text-sm font-bold text-neutral-800">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#e16236]"></span>
+                  <h3 className="text-sm font-bold text-[#000000]">
                     4. ข้อมูลลูกค้าและผู้ติดต่อ (Customer & Contact Info)
                   </h3>
                   {matchedCustomer && (
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                        <Check className="w-3 h-3 text-emerald-600" />
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#ffffff] bg-[#31393b] px-2 py-0.5 rounded-md">
+                        <Check className="w-3 h-3 text-[#e16236]" />
                         {matchedCustomer.customerCode}
                       </span>
                       {matchedCustomer.department && (
-                        <span className="text-[11px] font-medium text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
+                        <span className="text-[11px] font-medium text-[#31393b] bg-[#f8f9fa] px-2 py-0.5 rounded-md border border-[#999ca3]/35">
                           {matchedCustomer.department}
                         </span>
                       )}
                       {customerDiscountRate > 0 && (
-                        <span className="text-[11px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-300 flex items-center gap-1">
+                        <span className="text-[11px] font-bold text-[#e16236] bg-[#e16236]/10 px-2 py-0.5 rounded-md border border-[#e16236]/30 flex items-center gap-1">
                           <Tag className="w-3 h-3" />
                           ส่วนลด {customerDiscountRate}%
                         </span>
@@ -6260,7 +6260,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     </div>
                   )}
                   {collapsedSections.customerInfo && (
-                    <span className="text-[10px] text-neutral-500 bg-neutral-100 px-1.5 py-0.5 rounded">
+                    <span className="text-[10px] text-[#31393b] bg-[#f8f9fa] border border-[#999ca3]/30 px-1.5 py-0.5 rounded">
                       ย่ออยู่
                     </span>
                   )}
@@ -6271,17 +6271,21 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     type="button"
                     onClick={handleQuickSyncFromLink}
                     disabled={isQuickSyncing}
-                    className="px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                    className="px-2.5 py-1.5 bg-[#e16236]/10 hover:bg-[#e16236]/15 text-[#e16236] border border-[#e16236]/30 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50"
                     title="ซิงค์ข้อมูลลูกค้าล่าสุดจากลิงก์ Google Sheets"
                   >
-                    <RefreshCw className={`w-3.5 h-3.5 text-amber-600 ${isQuickSyncing ? 'animate-spin' : ''}`} />
+                    <RefreshCw className={`w-3.5 h-3.5 text-[#e16236] ${isQuickSyncing ? 'animate-spin' : ''}`} />
                     <span>{isQuickSyncing ? 'กำลังซิงค์...' : 'ซิงค์จากลิงก์'}</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setShowSmartPaste(!showSmartPaste)}
-                    className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors border ${
+                      showSmartPaste
+                        ? 'bg-[#31393b] text-[#ffffff] border-[#31393b]'
+                        : 'bg-[#f8f9fa] hover:bg-[#ffffff] text-[#31393b] border-[#999ca3]/40'
+                    }`}
                     title="วางข้อความข้อมูลลูกค้าจากไลน์หรืออีเมลเพื่อแยกฟิลด์และกรอกอัตโนมัติ"
                   >
                     <span>📋 วางข้อความแยกฟิลด์</span>
@@ -6290,27 +6294,27 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsCustomerSyncOpen(true)}
-                    className="px-2.5 py-1.5 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 border border-neutral-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                    className="px-2.5 py-1.5 bg-[#f8f9fa] hover:bg-[#ffffff] text-[#31393b] border border-[#999ca3]/40 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors"
                     title="จัดการลิงก์ Google Sheets, อัพโหลดไฟล์ หรือดูฐานข้อมูลลูกค้า"
                   >
-                    <Database className="w-3.5 h-3.5 text-neutral-600" />
+                    <Database className="w-3.5 h-3.5 text-[#31393b]" />
                     <span>ฐานข้อมูลลูกค้า ({customers.length})</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => toggleSection('customerInfo')}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-800 border border-neutral-200 transition-colors"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-[#f8f9fa] hover:bg-[#ffffff] text-[#31393b] border border-[#999ca3]/40 transition-colors"
                     title={collapsedSections.customerInfo ? 'คลิกเพื่อกางออก' : 'คลิกเพื่อพับเก็บ'}
                   >
                     {collapsedSections.customerInfo ? (
                       <>
-                        <ChevronsDown className="w-3.5 h-3.5 text-neutral-600" />
+                        <ChevronsDown className="w-3.5 h-3.5 text-[#31393b]" />
                         <span>กางออก</span>
                       </>
                     ) : (
                       <>
-                        <ChevronsUp className="w-3.5 h-3.5 text-neutral-600" />
+                        <ChevronsUp className="w-3.5 h-3.5 text-[#31393b]" />
                         <span>พับย่อ</span>
                       </>
                     )}
@@ -6322,21 +6326,21 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
               {collapsedSections.customerInfo && (
                 <div
                   onClick={() => toggleSection('customerInfo')}
-                  className="px-5 py-2.5 bg-neutral-50/70 hover:bg-neutral-100/80 cursor-pointer flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-600 border-t border-neutral-100 transition-colors select-none"
+                  className="px-5 py-2.5 bg-[#f8f9fa] hover:bg-[#ffffff] cursor-pointer flex flex-wrap items-center justify-between gap-2 text-xs text-[#31393b] border-t border-[#999ca3]/25 transition-colors select-none"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-neutral-800">👤 {customerName || 'ยังไม่ระบุชื่อลูกค้า'}</span>
-                    {customerCode && <span className="text-neutral-500 font-mono">({customerCode})</span>}
-                    <span className="text-neutral-400">•</span>
+                    <span className="font-semibold text-[#000000]">👤 {customerName || 'ยังไม่ระบุชื่อลูกค้า'}</span>
+                    {customerCode && <span className="text-[#999ca3] font-mono">({customerCode})</span>}
+                    <span className="text-[#999ca3]">•</span>
                     <span>ผู้ติดต่อ: {contactPerson || '-'}</span>
-                    <span className="text-neutral-400">•</span>
+                    <span className="text-[#999ca3]">•</span>
                     <span>โทร: {mobile || phone || '-'}</span>
-                    <span className="text-neutral-400">•</span>
-                    <span className="font-bold text-amber-700 bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200">
+                    <span className="text-[#999ca3]">•</span>
+                    <span className="font-bold text-[#e16236] bg-[#e16236]/10 px-1.5 py-0.2 rounded border border-[#e16236]/30">
                       ส่วนลด {customerDiscountRate}%
                     </span>
                   </div>
-                  <span className="text-[11px] text-blue-600 font-semibold hover:underline flex items-center gap-1">
+                  <span className="text-[11px] text-[#e16236] font-semibold hover:underline flex items-center gap-1">
                     <ChevronsDown className="w-3 h-3" /> คลิกเพื่อขยายแก้ไข
                   </span>
                 </div>
@@ -6350,14 +6354,14 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                 <div
                   className={`p-2.5 rounded-lg text-xs flex items-center gap-2 border ${
                     syncStatusMsg.type === 'success'
-                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                      : 'bg-rose-50 text-rose-800 border-rose-200'
+                      ? 'bg-[#f8f9fa] text-[#000000] border-[#31393b]/30 border-l-4 border-l-[#31393b]'
+                      : 'bg-[#e16236]/10 text-[#000000] border-[#e16236]/40 border-l-4 border-l-[#e16236]'
                   }`}
                 >
                   {syncStatusMsg.type === 'success' ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-[#31393b] shrink-0" />
                   ) : (
-                    <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                    <AlertTriangle className="w-4 h-4 text-[#e16236] shrink-0" />
                   )}
                   <span className="font-medium">{syncStatusMsg.text}</span>
                 </div>
@@ -6365,20 +6369,20 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
               {/* Smart Paste Collapsible Box */}
               {showSmartPaste && (
-                <div className="p-4 bg-blue-50/60 border border-blue-200 rounded-xl space-y-2.5 animate-in fade-in duration-150">
+                <div className="p-4 bg-[#f8f9fa] border border-[#999ca3]/40 rounded-xl space-y-2.5 animate-in fade-in duration-150">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-blue-950 text-xs flex items-center gap-1.5">
+                    <span className="font-bold text-[#000000] text-xs flex items-center gap-1.5">
                       <span>📋 วางข้อความข้อมูลลูกค้า (Smart Auto-Parser)</span>
                     </span>
                     <button
                       type="button"
                       onClick={() => setShowSmartPaste(false)}
-                      className="text-xs text-neutral-500 hover:text-neutral-800 font-bold"
+                      className="text-xs text-[#999ca3] hover:text-[#000000] font-bold"
                     >
                       ✕ ปิด
                     </button>
                   </div>
-                  <p className="text-[11px] text-blue-800">
+                  <p className="text-[11px] text-[#31393b]">
                     สามารถก๊อปปี้ข้อความจาก LINE, อีเมล หรือชีตมาวางได้เลย ระบบจะแยก <b>รหัสลูกค้า, ชื่อบริษัท, Tax ID, ที่อยู่, ผู้ติดต่อ, เบอร์โทร, อีเมล, ส่วนลด</b> และกรอกลงฟอร์มให้อัตโนมัติทันที
                   </p>
                   <textarea
@@ -6386,16 +6390,16 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     value={smartPasteText}
                     onChange={(e) => setSmartPasteText(e.target.value)}
                     placeholder="วางข้อความข้อมูลลูกค้าที่นี่ เช่น:&#10;รหัสลูกค้า: KX001966&#10;ชื่อบริษัท: บริษัท ทรู คอร์ปอเรชั่น จำกัด (มหาชน)&#10;ผู้ติดต่อ: คุณจิราภรณ์ พัฒนศิลป์ โทร: 089-196-6196"
-                    className="w-full p-2.5 bg-white border border-blue-300 rounded-lg text-xs font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full p-2.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-xs font-mono text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                   />
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] text-neutral-500">
+                    <span className="text-[10px] text-[#999ca3]">
                       รองรับทั้งรูปแบบบรรทัดเดี่ยวและข้อความหลายบรรทัด
                     </span>
                     <button
                       type="button"
                       onClick={handleApplySmartPaste}
-                      className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-xs flex items-center gap-1 transition-colors"
+                      className="px-4 py-1.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-lg text-xs font-bold shadow-xs flex items-center gap-1 transition-colors"
                     >
                       <span>⚡ แยกฟิลด์และกรอกลงฟอร์มทันที</span>
                     </button>
@@ -6404,19 +6408,19 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
               )}
 
               {/* Google Sheets Direct Link & Sync Bar */}
-              <div className="p-3.5 bg-linear-to-r from-amber-50/70 via-amber-50/40 to-neutral-50 rounded-xl border border-amber-200/80 space-y-2">
+              <div className="p-3.5 bg-[#f8f9fa] rounded-xl border border-[#999ca3]/35 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <div className="w-6 h-6 rounded-md bg-amber-500/20 text-amber-900 flex items-center justify-center font-bold text-xs">
+                    <div className="w-6 h-6 rounded-md bg-[#e16236]/15 text-[#e16236] flex items-center justify-center font-bold text-xs">
                       🔗
                     </div>
-                    <label className="font-bold text-neutral-900 text-xs flex items-center gap-1.5">
+                    <label className="font-bold text-[#000000] text-xs flex items-center gap-1.5">
                       <span>ลิงก์ Google Sheets สำหรับซิงค์ข้อมูลลูกค้า (Real-time Sync)</span>
                     </label>
                   </div>
                   {syncConfig.lastSyncedAt && (
-                    <span className="text-[10.5px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full font-medium flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    <span className="text-[10.5px] text-[#31393b] bg-[#ffffff] border border-[#999ca3]/35 px-2 py-0.5 rounded-md font-medium flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#e16236]" />
                       ซิงค์ล่าสุด: {new Date(syncConfig.lastSyncedAt).toLocaleTimeString('th-TH')} ({customers.length} ราย)
                     </span>
                   )}
@@ -6450,7 +6454,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         }
                       }}
                       placeholder={`วางลิงก์ Google Sheets เช่น ${DEFAULT_CUSTOMER_SHEET_URL}`}
-                      className="w-full px-3 py-2 pr-7 bg-white border border-neutral-300 focus:border-amber-500 rounded-lg text-xs font-mono focus:outline-none focus:ring-2 focus:ring-amber-200 shadow-2xs"
+                      className="w-full px-3 py-2 pr-7 bg-[#ffffff] border border-[#999ca3]/55 focus:border-[#e16236] rounded-lg text-xs font-mono text-[#000000] focus:outline-none focus:ring-1 focus:ring-[#e16236] shadow-2xs"
                     />
                     {sheetUrlInput && (
                       <button
@@ -6459,7 +6463,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           hasUserEditedSheetUrlRef.current = true;
                           setSheetUrlInput('');
                         }}
-                        className="absolute right-2.5 top-2 text-neutral-400 hover:text-neutral-700 text-xs font-bold"
+                        className="absolute right-2.5 top-2 text-[#999ca3] hover:text-[#000000] text-xs font-bold"
                         title="ล้างลิงก์"
                       >
                         ✕
@@ -6470,7 +6474,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     type="button"
                     onClick={() => handleDirectSheetSync()}
                     disabled={isQuickSyncing}
-                    className="px-4 py-2 bg-amber-500 hover:bg-amber-600 active:scale-95 text-white rounded-lg text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 shadow-xs transition-all disabled:opacity-50 cursor-pointer"
+                    className="px-4 py-2 bg-[#e16236] hover:bg-[#c95128] active:scale-95 text-[#ffffff] rounded-lg text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 shadow-xs transition-all disabled:opacity-50 cursor-pointer"
                     title="กดเพื่อดึงข้อมูลลูกค้าและส่วนลดคอลัมน์ J จาก Google Sheets ทันที"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isQuickSyncing ? 'animate-spin' : ''}`} />
@@ -6478,7 +6482,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   </button>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-neutral-500 pt-0.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[#31393b] pt-0.5">
                   <span>
                     💡 <b>คำแนะนำ:</b> ตั้งค่าสิทธิ์ใน Google Sheets เป็น <i>"ทุกคนที่มีลิงก์มีสิทธิ์ดู" (Anyone with the link can view)</i> เพื่อให้อ่านข้อมูลได้ตลอดเวลา
                   </span>
@@ -6497,13 +6501,13 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           saveSyncConfig(nextCfg);
                           setSyncConfig(nextCfg);
                         }}
-                        className="text-amber-800 hover:underline font-semibold cursor-pointer"
+                        className="text-[#e16236] hover:underline font-semibold cursor-pointer"
                       >
                         คืนค่าลิงก์เริ่มต้น
                       </button>
                     )}
                     {sheetUrlInput && (
-                      <span className="text-emerald-700 font-semibold">
+                      <span className="text-[#31393b] font-semibold">
                         ✓ มีการตั้งค่าลิงก์ชีตแล้ว (ระบบจะ Auto-sync อัตโนมัติ)
                       </span>
                     )}
@@ -6516,11 +6520,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                 {/* Customer Code (col 5) */}
                 <div className="relative sm:col-span-5">
                   <div className="flex items-center justify-between mb-1">
-                    <label className="font-semibold text-neutral-700 flex items-center gap-1">
-                      <Hash className="w-3 h-3 text-neutral-400" />
+                    <label className="font-semibold text-[#31393b] flex items-center gap-1">
+                      <Hash className="w-3 h-3 text-[#999ca3]" />
                       รหัสลูกค้า (Customer Code)
                     </label>
-                    <span className="text-[10px] text-amber-800 font-medium bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200">
+                    <span className="text-[10px] text-[#e16236] font-medium bg-[#e16236]/10 px-1.5 py-0.2 rounded border border-[#e16236]/25">
                       พิมพ์เพื่อดึงข้อมูลอัตโนมัติ
                     </span>
                   </div>
@@ -6550,7 +6554,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             }
                           }, 250);
                         }}
-                        className="w-full px-3 py-2 border border-neutral-300 rounded-md font-mono font-bold text-neutral-900 focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white"
+                        className="w-full px-3 py-2 border border-[#999ca3]/55 rounded-md font-mono font-bold text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] bg-[#ffffff]"
                         placeholder="เช่น KX002258 หรือ KX001966"
                       />
                       {formData.customerCode && (
@@ -6584,7 +6588,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                               );
                             }
                           }}
-                          className="absolute right-2 top-2.5 text-neutral-400 hover:text-neutral-700"
+                          className="absolute right-2 top-2.5 text-[#999ca3] hover:text-[#000000]"
                           title="ล้างค่า"
                         >
                           ✕
@@ -6595,7 +6599,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       type="button"
                       onClick={() => handleManualLookup()}
                       disabled={isQuickSyncing}
-                      className="px-3 py-2 bg-neutral-900 hover:bg-neutral-800 active:scale-95 text-white rounded-md text-xs font-semibold shrink-0 flex items-center gap-1.5 transition-all shadow-xs disabled:opacity-50 cursor-pointer"
+                      className="px-3 py-2 bg-[#31393b] hover:bg-[#000000] active:scale-95 text-[#ffffff] rounded-md text-xs font-semibold shrink-0 flex items-center gap-1.5 transition-all shadow-xs disabled:opacity-50 cursor-pointer"
                       title="กดเพื่อดึงข้อมูลลูกค้าสดใหม่จาก Google Sheets (ไม่ติดแคช) หรือกด Enter"
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${isQuickSyncing ? 'animate-spin' : ''}`} />
@@ -6605,10 +6609,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                   {/* Suggestions dropdown */}
                   {showCustomerDropdown && (
-                    <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-neutral-300 rounded-xl shadow-2xl z-40 max-h-72 overflow-y-auto divide-y divide-neutral-100">
-                      <div className="p-2.5 bg-neutral-100 text-[11px] font-semibold text-neutral-600 flex items-center justify-between sticky top-0 z-10 border-b border-neutral-200">
+                    <div className="absolute left-0 right-0 top-full mt-1 bg-[#ffffff] border border-[#999ca3]/55 rounded-xl shadow-2xl z-40 max-h-72 overflow-y-auto divide-y divide-[#999ca3]/20">
+                      <div className="p-2.5 bg-[#f8f9fa] text-[11px] font-semibold text-[#31393b] flex items-center justify-between sticky top-0 z-10 border-b border-[#999ca3]/30">
                         <span className="flex items-center gap-1.5">
-                          <Users className="w-3.5 h-3.5 text-neutral-600" />
+                          <Users className="w-3.5 h-3.5 text-[#e16236]" />
                           <span>เลือกจากฐานข้อมูลลูกค้า ({customers.length} รายการ)</span>
                         </span>
                         <button
@@ -6617,7 +6621,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             e.preventDefault();
                             setShowCustomerDropdown(false);
                           }}
-                          className="text-neutral-500 hover:text-neutral-800 font-bold px-1.5 py-0.5 rounded hover:bg-neutral-200"
+                          className="text-[#999ca3] hover:text-[#000000] font-bold px-1.5 py-0.5 rounded hover:bg-[#ffffff]"
                         >
                           ✕ ปิด
                         </button>
@@ -6629,41 +6633,41 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             e.preventDefault();
                             applyCustomer(cust, true, true);
                           }}
-                          className="p-3 hover:bg-amber-50/80 cursor-pointer transition-colors text-left group"
+                          className="p-3 hover:bg-[#f8f9fa] cursor-pointer transition-colors text-left group"
                         >
                           <div className="flex items-center gap-2 mb-1">
-                            <span className="font-mono font-bold px-2 py-0.5 bg-neutral-900 text-white rounded text-[11px]">
+                            <span className="font-mono font-bold px-2 py-0.5 bg-[#31393b] text-[#ffffff] rounded text-[11px]">
                               {cust.customerCode}
                             </span>
-                            <span className="font-bold text-neutral-900 truncate group-hover:text-amber-900">
+                            <span className="font-bold text-[#000000] truncate group-hover:text-[#e16236]">
                               {cust.name}
                             </span>
                             {cust.discountRate !== undefined && cust.discountRate > 0 ? (
-                              <span className="ml-auto text-[10.5px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-300 shrink-0">
+                              <span className="ml-auto text-[10.5px] font-bold text-[#e16236] bg-[#e16236]/10 px-2 py-0.5 rounded border border-[#e16236]/30 shrink-0">
                                 คอลัมน์ J: ลด {cust.discountRate}%
                               </span>
                             ) : (
-                              <span className="ml-auto text-[10px] text-neutral-500 bg-neutral-100 px-1.5 py-0.5 rounded shrink-0">
+                              <span className="ml-auto text-[10px] text-[#999ca3] bg-[#f8f9fa] border border-[#999ca3]/25 px-1.5 py-0.5 rounded shrink-0">
                                 คอลัมน์ J: 0%
                               </span>
                             )}
                           </div>
-                          <div className="text-[11px] text-neutral-600 flex flex-wrap items-center gap-x-3 gap-y-1">
-                            {cust.department && <span className="text-blue-700 font-medium">สังกัด: {cust.department}</span>}
+                          <div className="text-[11px] text-[#31393b] flex flex-wrap items-center gap-x-3 gap-y-1">
+                            {cust.department && <span className="text-[#31393b] font-medium">สังกัด: {cust.department}</span>}
                             {cust.contactPerson && <span>ผู้ติดต่อ: {cust.contactPerson}</span>}
                             {cust.mobile && <span>โทร: {cust.mobile}</span>}
-                            {cust.taxId && <span className="font-mono text-[10.5px] text-neutral-500">Tax: {cust.taxId}</span>}
+                            {cust.taxId && <span className="font-mono text-[10.5px] text-[#999ca3]">Tax: {cust.taxId}</span>}
                           </div>
                           <div className="mt-1.5 flex justify-end">
-                            <span className="text-[10px] font-semibold text-amber-700 bg-white border border-amber-300 px-2 py-0.5 rounded shadow-2xs group-hover:bg-amber-500 group-hover:text-white transition-colors">
+                            <span className="text-[10px] font-semibold text-[#e16236] bg-[#ffffff] border border-[#e16236]/40 px-2 py-0.5 rounded shadow-2xs group-hover:bg-[#e16236] group-hover:text-[#ffffff] transition-colors">
                               👉 คลิกเพื่อนำข้อมูลลูกค้านี้มาใส่ในฟอร์ม
                             </span>
                           </div>
                         </div>
                       ))}
                       {searchCustomers(formData.customerCode, customers).length === 0 && (
-                        <div className="p-4 text-center text-neutral-500 text-xs">
-                          <p className="font-medium">ไม่พบรหัสลูกค้าที่ตรงกับ "{formData.customerCode}"</p>
+                        <div className="p-4 text-center text-[#999ca3] text-xs">
+                          <p className="font-medium text-[#31393b]">ไม่พบรหัสลูกค้าที่ตรงกับ "{formData.customerCode}"</p>
                           <div className="mt-2 flex items-center justify-center gap-2">
                             <button
                               type="button"
@@ -6672,7 +6676,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                 setShowCustomerDropdown(false);
                                 setIsCustomerSyncOpen(true);
                               }}
-                              className="px-3 py-1 bg-amber-500 text-white rounded text-xs font-semibold hover:bg-amber-600 shadow-xs"
+                              className="px-3 py-1 bg-[#e16236] text-[#ffffff] rounded text-xs font-semibold hover:bg-[#c95128] shadow-xs"
                             >
                               + นำเข้า/ซิงค์ Google Sheets
                             </button>
@@ -6683,26 +6687,26 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   )}
 
                   {matchedCustomer ? (
-                    <div className="mt-1.5 p-2 bg-emerald-50 border border-emerald-300 rounded-lg text-xs text-emerald-950 flex items-center justify-between shadow-xs">
+                    <div className="mt-1.5 p-2 bg-[#f8f9fa] border border-[#999ca3]/40 border-l-4 border-l-[#e16236] rounded-lg text-xs text-[#000000] flex items-center justify-between shadow-xs">
                       <div className="flex items-center gap-1.5 truncate">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#e16236] shrink-0" />
                         <span className="font-semibold truncate">
                           เชื่อมต่อ: {matchedCustomer.name}
                         </span>
                       </div>
-                      <span className="shrink-0 font-bold bg-emerald-200 text-emerald-900 px-1.5 py-0.5 rounded text-[10px]">
+                      <span className="shrink-0 font-bold bg-[#31393b] text-[#ffffff] px-1.5 py-0.5 rounded text-[10px]">
                         คอลัมน์ J: {matchedCustomer.discountRate ?? 0}%
                       </span>
                     </div>
                   ) : (
                     <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[10.5px]">
-                      <span className="text-neutral-500 font-medium">ลูกค้ายอดนิยม:</span>
+                      <span className="text-[#999ca3] font-medium">ลูกค้ายอดนิยม:</span>
                       {customers.slice(0, 5).map((quickCust) => (
                         <button
                           key={quickCust.customerCode || quickCust.id}
                           type="button"
                           onClick={() => applyCustomer(quickCust, true, true)}
-                          className="px-1.5 py-0.5 bg-neutral-100 hover:bg-amber-100 text-neutral-800 hover:text-amber-900 border border-neutral-200 rounded font-medium transition-colors"
+                          className="px-1.5 py-0.5 bg-[#f8f9fa] hover:bg-[#e16236]/10 text-[#31393b] hover:text-[#e16236] border border-[#999ca3]/35 hover:border-[#e16236]/40 rounded font-medium transition-colors"
                           title={`คลิกเพื่อเลือก ${quickCust.name} (${quickCust.customerCode})`}
                         >
                           ⚡ {quickCust.customerCode} ({quickCust.name.replace(/^(บริษัท|บจก\.)\s*/, '').slice(0, 8)}..)
@@ -6714,19 +6718,19 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                 {/* Customer Name (col 4) */}
                 <div className="sm:col-span-4">
-                  <label className="block font-semibold text-neutral-700 mb-1">
-                    ชื่อลูกค้า / นิติบุคคล <span className="text-rose-500">*</span>
+                  <label className="block font-semibold text-[#31393b] mb-1">
+                    ชื่อลูกค้า / นิติบุคคล <span className="text-[#e16236]">*</span>
                   </label>
                   <input
                     type="text"
                     value={formData.customerName || ''}
                     onChange={(e) => setFormData({ ...formData, customerName: e.target.value })}
-                    className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-1 focus:ring-neutral-800 font-medium text-neutral-900 bg-white"
+                    className="w-full px-3 py-2 border border-[#999ca3]/55 rounded-md focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] font-medium text-[#000000] bg-[#ffffff]"
                     placeholder="ระบุชื่อลูกค้าหรือชื่อบริษัท"
                     required
                   />
                   {matchedCustomer?.department && (
-                    <p className="text-[10px] text-blue-600 mt-1 truncate">
+                    <p className="text-[10px] text-[#31393b] mt-1 truncate">
                       สังกัด: {matchedCustomer.department}
                     </p>
                   )}
@@ -6735,20 +6739,20 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                 {/* Discount (%) Field: Auto-pull from Col J, Editable Manual Override, Real-time Recalc (col 3) */}
                 <div className="sm:col-span-3">
                   <div className="flex items-center justify-between mb-1">
-                    <label className="font-bold text-neutral-800 flex items-center gap-1">
-                      <Percent className="w-3.5 h-3.5 text-amber-600" />
+                    <label className="font-bold text-[#000000] flex items-center gap-1">
+                      <Percent className="w-3.5 h-3.5 text-[#e16236]" />
                       ส่วนลด (%)
                     </label>
                     {isDiscountOverridden ? (
-                      <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                      <span className="text-[10px] font-semibold text-[#e16236] bg-[#e16236]/10 px-1.5 py-0.5 rounded border border-[#e16236]/30">
                         แก้ไขเอง
                       </span>
                     ) : matchedCustomer?.discountRate !== undefined ? (
-                      <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                      <span className="text-[10px] font-semibold text-[#31393b] bg-[#f8f9fa] px-1.5 py-0.5 rounded border border-[#999ca3]/35">
                         ดึงจาก คอลัมน์ J ({matchedCustomer.discountRate}%)
                       </span>
                     ) : (
-                      <span className="text-[10px] text-neutral-500">
+                      <span className="text-[10px] text-[#999ca3]">
                         เริ่มต้น 0%
                       </span>
                     )}
@@ -6763,22 +6767,22 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       value={discountRateInput}
                       onChange={(e) => handleDiscountChange(e.target.value, true)}
                       onFocus={(e) => e.target.select()}
-                      className="w-full pl-3 pr-8 py-2 border-2 border-amber-300 focus:border-amber-500 rounded-md font-mono font-bold text-neutral-900 bg-amber-50/30 focus:outline-none focus:ring-2 focus:ring-amber-200 text-right cursor-text"
+                      className="w-full pl-3 pr-8 py-2 border-2 border-[#e16236]/60 focus:border-[#e16236] rounded-md font-mono font-bold text-[#000000] bg-[#ffffff] focus:outline-none focus:ring-1 focus:ring-[#e16236] text-right cursor-text tabular-nums"
                       placeholder="0"
                       title="คลิกเพื่อพิมพ์แก้ไขเปอร์เซ็นต์ส่วนลดได้อย่างอิสระ"
                     />
-                    <span className="absolute right-3 top-2 text-neutral-400 font-bold font-mono pointer-events-none">
+                    <span className="absolute right-3 top-2 text-[#999ca3] font-bold font-mono pointer-events-none">
                       %
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between mt-1 text-[10px]">
-                    <span className="text-neutral-500">คำนวณราคาสุทธิ Real-time</span>
+                    <span className="text-[#999ca3]">คำนวณราคาสุทธิ Real-time</span>
                     {matchedCustomer && matchedCustomer.discountRate !== undefined && matchedCustomer.discountRate !== customerDiscountRate && (
                       <button
                         type="button"
                         onClick={() => handleDiscountChange(String(matchedCustomer.discountRate || 0), false)}
-                        className="text-amber-800 hover:text-amber-950 font-semibold underline"
+                        className="text-[#e16236] hover:text-[#c95128] font-semibold underline"
                         title="คืนค่าเป็นค่าตามคอลัมน์ J"
                       >
                         ↺ รีเซ็ต ({matchedCustomer.discountRate}%)
@@ -6791,40 +6795,40 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
               {/* Tax ID, Contact Person, Mobile */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                 <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">
+                  <label className="block font-semibold text-[#31393b] mb-1">
                     เลขประจำตัวผู้เสียภาษี
                   </label>
                   <input
                     type="text"
                     value={formData.taxId || ''}
                     onChange={(e) => setFormData({ ...formData, taxId: e.target.value })}
-                    className="w-full px-3 py-2 border border-neutral-300 rounded-md font-mono focus:outline-none focus:ring-1 focus:ring-neutral-800 text-neutral-900 bg-white"
+                    className="w-full px-3 py-2 border border-[#999ca3]/55 rounded-md font-mono focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] text-[#000000] bg-[#ffffff]"
                     placeholder="ระบุเลขประจำตัวผู้เสียภาษี 13 หลัก"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">
+                  <label className="block font-semibold text-[#31393b] mb-1">
                     ชื่อผู้ติดต่อ
                   </label>
                   <input
                     type="text"
                     value={formData.contactPerson || ''}
                     onChange={(e) => setFormData({ ...formData, contactPerson: e.target.value })}
-                    className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-1 focus:ring-neutral-800 text-neutral-900 bg-white"
+                    className="w-full px-3 py-2 border border-[#999ca3]/55 rounded-md focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] text-[#000000] bg-[#ffffff]"
                     placeholder="ระบุชื่อผู้ติดต่อ"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">
+                  <label className="block font-semibold text-[#31393b] mb-1">
                     เบอร์มือถือ
                   </label>
                   <input
                     type="text"
                     value={formData.mobile || ''}
                     onChange={(e) => setFormData({ ...formData, mobile: e.target.value })}
-                    className="w-full px-3 py-2 border border-neutral-300 rounded-md font-mono focus:outline-none focus:ring-1 focus:ring-neutral-800 text-neutral-900 bg-white"
+                    className="w-full px-3 py-2 border border-[#999ca3]/55 rounded-md font-mono focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] text-[#000000] bg-[#ffffff]"
                     placeholder="ระบุเบอร์มือถือ"
                   />
                 </div>
@@ -6833,27 +6837,27 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
               {/* Phone, Email */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">
+                  <label className="block font-semibold text-[#31393b] mb-1">
                     เบอร์โทรศัพท์สำนักงาน
                   </label>
                   <input
                     type="text"
                     value={formData.phone || ''}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    className="w-full px-3 py-2 border border-neutral-300 rounded-md font-mono focus:outline-none focus:ring-1 focus:ring-neutral-800 text-neutral-900 bg-white"
+                    className="w-full px-3 py-2 border border-[#999ca3]/55 rounded-md font-mono focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] text-[#000000] bg-[#ffffff]"
                     placeholder="ระบุเบอร์โทรสำนักงาน"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">
+                  <label className="block font-semibold text-[#31393b] mb-1">
                     อีเมล (Email)
                   </label>
                   <input
                     type="email"
                     value={formData.email || ''}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="w-full px-3 py-2 border border-neutral-300 rounded-md font-mono focus:outline-none focus:ring-1 focus:ring-neutral-800 text-neutral-900 bg-white"
+                    className="w-full px-3 py-2 border border-[#999ca3]/55 rounded-md font-mono focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] text-[#000000] bg-[#ffffff]"
                     placeholder="ระบุอีเมล"
                   />
                 </div>
@@ -6861,23 +6865,23 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
               {/* Address */}
               <div className="text-xs">
-                <label className="block font-semibold text-neutral-700 mb-1">
+                <label className="block font-semibold text-[#31393b] mb-1">
                   ที่อยู่ลูกค้า
                 </label>
                 <textarea
                   rows={2}
                   value={formData.address || ''}
                   onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-1 focus:ring-neutral-800 text-xs text-neutral-900 bg-white"
+                  className="w-full px-3 py-2 border border-[#999ca3]/55 rounded-md focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] text-xs text-[#000000] bg-[#ffffff]"
                   placeholder="ระบุที่อยู่ออกใบกำกับภาษี / ใบเสนอราคา"
                 />
               </div>
 
               {/* Quick Customer Actions Bar */}
-              <div className="pt-2 border-t border-neutral-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="pt-2 border-t border-[#999ca3]/25 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-md font-medium">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                  <span className="inline-flex items-center gap-1.5 text-[11px] text-[#31393b] bg-[#f8f9fa] border border-[#999ca3]/35 px-2.5 py-1 rounded-md font-medium">
+                    <span className="w-2 h-2 rounded-full bg-[#e16236]"></span>
                     ระบบซิงค์ข้อมูลลูกค้า Real-time ทำงานอัตโนมัติ
                   </span>
                 </div>
@@ -6886,7 +6890,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   <button
                     type="button"
                     onClick={handleSaveCurrentCustomerToDb}
-                    className="px-3 py-1.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg font-semibold text-xs flex items-center gap-1.5 transition-colors shadow-xs"
+                    className="px-3 py-1.5 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] rounded-lg font-semibold text-xs flex items-center gap-1.5 transition-colors shadow-xs"
                     title="บันทึกหรืออัพเดทข้อมูลลูกค้าที่กรอกในฟอร์มนี้ไปยังฐานข้อมูลลูกค้า"
                   >
                     <Save className="w-3.5 h-3.5" />
@@ -6899,21 +6903,21 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
         </div>
 
         {/* 5. คำนวณค่าห้องอัตโนมัติทันที (Instant Auto-Calculator) */}
-        <div className="bg-white rounded-xl border border-neutral-200 shadow-2xs overflow-hidden">
+        <div className="bg-[#ffffff] rounded-xl border border-[#999ca3]/35 shadow-2xs overflow-hidden">
           <div
             onClick={() => toggleSection('roomCalculator')}
-            className="w-full px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 bg-white hover:bg-neutral-50/80 transition-colors cursor-pointer border-b border-neutral-100 select-none"
+            className="w-full px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 bg-[#ffffff] hover:bg-[#f8f9fa] transition-colors cursor-pointer border-b border-[#999ca3]/25 select-none"
           >
             <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-              <h3 className="text-sm font-bold text-neutral-800">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#e16236]"></span>
+              <h3 className="text-sm font-bold text-[#000000]">
                 5. คำนวณค่าห้องอัตโนมัติทันที (Instant Auto-Calculator)
               </h3>
-              <span className="text-[10px] text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded font-medium">
+              <span className="text-[10px] text-[#e16236] bg-[#e16236]/10 border border-[#e16236]/30 px-2 py-0.5 rounded font-medium">
                 ⚡ อัจฉริยะ 1-Click
               </span>
               {collapsedSections.roomCalculator && (
-                <span className="text-[10px] text-neutral-500 bg-neutral-100 px-1.5 py-0.5 rounded">
+                <span className="text-[10px] text-[#31393b] bg-[#f8f9fa] border border-[#999ca3]/30 px-1.5 py-0.5 rounded">
                   ย่ออยู่
                 </span>
               )}
@@ -6923,27 +6927,27 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
               <button
                 type="button"
                 onClick={() => setIsRoomCatalogModalOpen(true)}
-                className="px-2.5 py-1 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 border border-neutral-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                className="px-2.5 py-1 bg-[#f8f9fa] hover:bg-[#ffffff] text-[#31393b] border border-[#999ca3]/40 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors"
                 title="จัดการห้องประชุม แคตตาล็อกราคา และเพิ่มห้องใหม่"
               >
-                <Layers className="w-3.5 h-3.5 text-neutral-600" />
+                <Layers className="w-3.5 h-3.5 text-[#31393b]" />
                 <span>จัดการห้อง/ราคา ({roomCatalog.length})</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => toggleSection('roomCalculator')}
-                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-800 border border-neutral-200 transition-colors"
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-[#f8f9fa] hover:bg-[#ffffff] text-[#31393b] border border-[#999ca3]/40 transition-colors"
                 title={collapsedSections.roomCalculator ? 'คลิกเพื่อกางออก' : 'คลิกเพื่อพับเก็บ'}
               >
                 {collapsedSections.roomCalculator ? (
                   <>
-                    <ChevronsDown className="w-3.5 h-3.5 text-neutral-600" />
+                    <ChevronsDown className="w-3.5 h-3.5 text-[#31393b]" />
                     <span>กางออก</span>
                   </>
                 ) : (
                   <>
-                    <ChevronsUp className="w-3.5 h-3.5 text-neutral-600" />
+                    <ChevronsUp className="w-3.5 h-3.5 text-[#31393b]" />
                     <span>พับย่อ</span>
                   </>
                 )}
@@ -6955,17 +6959,17 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
           {collapsedSections.roomCalculator && (
             <div
               onClick={() => toggleSection('roomCalculator')}
-              className="px-5 py-2.5 bg-neutral-50/70 hover:bg-neutral-100/80 cursor-pointer flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-600 border-t border-neutral-100 transition-colors select-none"
+              className="px-5 py-2.5 bg-[#f8f9fa] hover:bg-[#ffffff] cursor-pointer flex flex-wrap items-center justify-between gap-2 text-xs text-[#31393b] border-t border-[#999ca3]/25 transition-colors select-none"
             >
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold text-neutral-800">⚡ คำนวณค่าห้อง:</span>
+                <span className="font-semibold text-[#000000]">⚡ คำนวณค่าห้อง:</span>
                 <span>{eventDate ? `📅 ${eventDate}` : 'ยังไม่ระบุวันจัดงาน'}</span>
-                <span className="text-neutral-400">•</span>
+                <span className="text-[#999ca3]">•</span>
                 <span>ส่วนลดปัจจุบัน {customerDiscountRate}%</span>
-                <span className="text-neutral-400">•</span>
+                <span className="text-[#999ca3]">•</span>
                 <span>แคตตาล็อก {roomCatalog.length} ห้อง</span>
               </div>
-              <span className="text-[11px] text-blue-600 font-semibold hover:underline flex items-center gap-1">
+              <span className="text-[11px] text-[#e16236] font-semibold hover:underline flex items-center gap-1">
                 <ChevronsDown className="w-3 h-3" /> คลิกเพื่อขยายคำนวณ
               </span>
             </div>
@@ -7019,24 +7023,24 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
         </div>
 
         {/* 6. ตารางรายการใบเสนอราคา (Quotation Items Table) */}
-        <div className="bg-white rounded-xl border border-neutral-200 shadow-2xs overflow-hidden">
+        <div className="bg-[#ffffff] rounded-xl border border-[#999ca3]/35 shadow-2xs overflow-hidden">
           <div
             onClick={() => toggleSection('itemsTable')}
-            className="w-full px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 bg-white hover:bg-neutral-50/80 transition-colors cursor-pointer border-b border-neutral-100 select-none"
+            className="w-full px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 bg-[#ffffff] hover:bg-[#f8f9fa] transition-colors cursor-pointer border-b border-[#999ca3]/25 select-none"
           >
             <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-neutral-900"></span>
-              <h3 className="text-sm font-bold text-neutral-800">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#e16236]"></span>
+              <h3 className="text-sm font-bold text-[#000000]">
                 6. ตารางรายการใบเสนอราคา (Items Table)
               </h3>
-              <span className="text-[10px] text-neutral-700 bg-neutral-100 border border-neutral-200 px-2 py-0.5 rounded font-mono font-semibold">
+              <span className="text-[10px] text-[#31393b] bg-[#f8f9fa] border border-[#999ca3]/35 px-2 py-0.5 rounded font-mono font-semibold">
                 {items.length} รายการ
               </span>
-              <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+              <span className="text-[10px] font-mono font-bold text-[#ffffff] bg-[#31393b] px-2 py-0.5 rounded tabular-nums">
                 ฿{formatCurrency(totalAmount)}
               </span>
               {collapsedSections.itemsTable && (
-                <span className="text-[10px] text-neutral-500 bg-neutral-100 px-1.5 py-0.5 rounded">
+                <span className="text-[10px] text-[#31393b] bg-[#f8f9fa] border border-[#999ca3]/30 px-1.5 py-0.5 rounded">
                   ย่ออยู่
                 </span>
               )}
@@ -7046,7 +7050,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
               <button
                 type="button"
                 onClick={addItem}
-                className="px-3 py-1 bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors shadow-2xs"
+                className="px-3 py-1 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors shadow-2xs"
               >
                 <Plus className="w-3.5 h-3.5" />
                 เพิ่มแถวรายการ
@@ -7055,17 +7059,17 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
               <button
                 type="button"
                 onClick={() => toggleSection('itemsTable')}
-                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-800 border border-neutral-200 transition-colors"
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-[#f8f9fa] hover:bg-[#ffffff] text-[#31393b] border border-[#999ca3]/40 transition-colors"
                 title={collapsedSections.itemsTable ? 'คลิกเพื่อกางออก' : 'คลิกเพื่อพับเก็บ'}
               >
                 {collapsedSections.itemsTable ? (
                   <>
-                    <ChevronsDown className="w-3.5 h-3.5 text-neutral-600" />
+                    <ChevronsDown className="w-3.5 h-3.5 text-[#31393b]" />
                     <span>กางออก</span>
                   </>
                 ) : (
                   <>
-                    <ChevronsUp className="w-3.5 h-3.5 text-neutral-600" />
+                    <ChevronsUp className="w-3.5 h-3.5 text-[#31393b]" />
                     <span>พับย่อ</span>
                   </>
                 )}
@@ -7077,19 +7081,19 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
           {collapsedSections.itemsTable && (
             <div
               onClick={() => toggleSection('itemsTable')}
-              className="px-5 py-2.5 bg-neutral-50/70 hover:bg-neutral-100/80 cursor-pointer flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-600 border-t border-neutral-100 transition-colors select-none"
+              className="px-5 py-2.5 bg-[#f8f9fa] hover:bg-[#ffffff] cursor-pointer flex flex-wrap items-center justify-between gap-2 text-xs text-[#31393b] border-t border-[#999ca3]/25 transition-colors select-none"
             >
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold text-neutral-800">📦 {items.length} รายการ:</span>
+                <span className="font-semibold text-[#000000]">📦 {items.length} รายการ:</span>
                 <span className="truncate max-w-xs">{items.map(i => i.description).slice(0, 2).join(', ')}{items.length > 2 ? '...' : ''}</span>
-                <span className="text-neutral-400">•</span>
+                <span className="text-[#999ca3]">•</span>
                 <span>ส่วนลด {customerDiscountRate}%</span>
-                <span className="text-neutral-400">•</span>
-                <span className="font-mono font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">
+                <span className="text-[#999ca3]">•</span>
+                <span className="font-mono font-bold text-[#e16236] bg-[#e16236]/10 px-1.5 py-0.2 rounded border border-[#e16236]/30 tabular-nums">
                   ราคาสุทธิ ฿{formatCurrency(totalAmount)}
                 </span>
               </div>
-              <span className="text-[11px] text-blue-600 font-semibold hover:underline flex items-center gap-1">
+              <span className="text-[11px] text-[#e16236] font-semibold hover:underline flex items-center gap-1">
                 <ChevronsDown className="w-3 h-3" /> คลิกเพื่อขยายจัดการรายการ
               </span>
             </div>
@@ -7099,26 +7103,26 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
             <div className="p-5 pt-4 space-y-4">
 
               {/* Interactive Real-time Discount Control Bar */}
-              <div className="p-3.5 bg-gradient-to-r from-amber-50/90 via-orange-50/50 to-amber-50/80 border border-amber-300 rounded-xl space-y-2.5">
+              <div className="p-3.5 bg-[#f8f9fa] border border-[#999ca3]/35 border-l-4 border-l-[#e16236] rounded-xl space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <div className="w-6 h-6 rounded-md bg-amber-500 text-white flex items-center justify-center font-bold text-xs">
+                    <div className="w-6 h-6 rounded-md bg-[#e16236] text-[#ffffff] flex items-center justify-center font-bold text-xs">
                       %
                     </div>
                     <div>
-                      <div className="flex items-center gap-1.5 font-bold text-xs text-neutral-800">
+                      <div className="flex items-center gap-1.5 font-bold text-xs text-[#000000]">
                         <span>ระบบควบคุมส่วนลดใบเสนอราคา (Discount Rate %)</span>
                         {isDiscountOverridden ? (
-                          <span className="text-[10px] font-semibold text-amber-800 bg-amber-100 px-2 py-0.2 rounded-full border border-amber-300">
+                          <span className="text-[10px] font-semibold text-[#e16236] bg-[#e16236]/10 px-2 py-0.2 rounded border border-[#e16236]/30">
                             ✎ แก้ไขเอง (Manual Override)
                           </span>
                         ) : matchedCustomer?.discountRate !== undefined ? (
-                          <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-100 px-2 py-0.2 rounded-full border border-emerald-300">
+                          <span className="text-[10px] font-semibold text-[#ffffff] bg-[#31393b] px-2 py-0.2 rounded">
                             ✓ ดึงจาก คอลัมน์ J ({matchedCustomer.discountRate}%)
                           </span>
                         ) : null}
                       </div>
-                      <p className="text-[11px] text-neutral-600">
+                      <p className="text-[11px] text-[#31393b]">
                         ดึงค่าเริ่มต้นอัตโนมัติจากฐานข้อมูลลูกค้า (คอลัมน์ J) และสามารถพิมพ์แก้ไขตัวเลขเพื่อคำนวณราคาสุทธิแบบ Real-time ได้ทันที
                       </p>
                     </div>
@@ -7126,7 +7130,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                   {/* Manual Editable Discount Input */}
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-xs font-semibold text-neutral-700">ระบุส่วนลด:</span>
+                    <span className="text-xs font-semibold text-[#31393b]">ระบุส่วนลด:</span>
                     <div className="relative w-24">
                       <input
                         type="number"
@@ -7135,10 +7139,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         step="any"
                         value={discountRateInput}
                         onChange={(e) => handleDiscountChange(e.target.value, true)}
-                        className="w-full pl-2.5 pr-6 py-1.5 bg-white border-2 border-amber-400 focus:border-amber-600 rounded-lg text-right font-mono font-bold text-sm text-neutral-900 focus:outline-none focus:ring-2 focus:ring-amber-200"
+                        className="w-full pl-2.5 pr-6 py-1.5 bg-[#ffffff] border-2 border-[#e16236]/60 focus:border-[#e16236] rounded-lg text-right font-mono font-bold text-sm text-[#000000] focus:outline-none focus:ring-1 focus:ring-[#e16236] tabular-nums"
                         placeholder="0"
                       />
-                      <span className="absolute right-2 top-2 text-neutral-400 font-bold text-xs pointer-events-none">
+                      <span className="absolute right-2 top-2 text-[#999ca3] font-bold text-xs pointer-events-none">
                         %
                       </span>
                     </div>
@@ -7146,9 +7150,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                 </div>
 
                 {/* Preset quick buttons */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-amber-200/60 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#999ca3]/25 text-xs">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11px] text-neutral-500 font-medium">ปุ่มลัดส่วนลด:</span>
+                    <span className="text-[11px] text-[#999ca3] font-medium">ปุ่มลัดส่วนลด:</span>
                     {[0, 5, 10, 15, 20, 25, 30].map((rate) => (
                       <button
                         type="button"
@@ -7156,8 +7160,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         onClick={() => handleDiscountChange(String(rate), true)}
                         className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-all ${
                           customerDiscountRate === rate
-                            ? 'bg-neutral-900 text-white shadow-xs'
-                            : 'bg-white border border-amber-200 text-neutral-700 hover:bg-amber-100/70'
+                            ? 'bg-[#31393b] text-[#ffffff] shadow-xs'
+                            : 'bg-[#ffffff] border border-[#999ca3]/35 text-[#31393b] hover:border-[#e16236] hover:text-[#e16236]'
                         }`}
                       >
                         {rate === 0 ? 'ไม่มี (0%)' : `${rate}%`}
@@ -7167,14 +7171,14 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       <button
                         type="button"
                         onClick={() => handleDiscountChange(String(matchedCustomer.discountRate || 0), false)}
-                        className="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-600 hover:bg-amber-700 text-white transition-all ml-1 shadow-xs"
+                        className="px-2 py-0.5 rounded text-[11px] font-bold bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] transition-all ml-1 shadow-xs"
                       >
                         ↺ รีเซ็ตตามคอลัมน์ J ({matchedCustomer.discountRate}%)
                       </button>
                     )}
                   </div>
 
-                  <span className="text-[11px] text-amber-900 font-medium">
+                  <span className="text-[11px] text-[#31393b] font-medium">
                     {customerDiscountRate > 0
                       ? `กำลังใช้ส่วนลด ${customerDiscountRate}% กับรายการทั้งหมด`
                       : 'ยังไม่มีการคิดส่วนลด (0%)'}
@@ -7185,32 +7189,32 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
               {/* Quick Presets: Food & Beverage Catering + Room Catalog */}
               <div className="space-y-2.5">
                 {/* 1. Food & Catering Services Builder Section */}
-                <div className="p-3.5 bg-gradient-to-r from-amber-50/90 via-orange-50/60 to-amber-50/90 border-2 border-amber-300/90 rounded-2xl space-y-3 shadow-xs">
+                <div className="p-3.5 bg-[#f8f9fa] border border-[#999ca3]/35 rounded-xl space-y-3 shadow-2xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span className="text-base">🍱</span>
                       <div>
-                        <span className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
+                        <span className="text-xs font-bold text-[#000000] flex items-center gap-1.5">
                           <span>ข้อมูลอาหารและเครื่องดื่ม (F&B / Catering):</span>
                         </span>
-                        <p className="text-[10px] text-amber-800">ค่าอาหารว่าง (เบรค / Snack Box) และอาหารกลาง (กล่อง / บุฟเฟ่ต์ / ค็อกเทล)</p>
+                        <p className="text-[10px] text-[#31393b]">ค่าอาหารว่าง (เบรค / Snack Box) และอาหารกลาง (กล่อง / บุฟเฟ่ต์ / ค็อกเทล)</p>
                       </div>
                     </div>
                     
                     <button
                       type="button"
                       onClick={() => setIsFoodCateringModalOpen(true)}
-                      className="px-3 py-1.5 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm shadow-amber-600/20 active:scale-95 transition-all cursor-pointer"
+                      className="px-3 py-1.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-xs active:scale-95 transition-all cursor-pointer"
                     >
-                      <Sparkles className="w-3.5 h-3.5 text-amber-200" />
+                      <Sparkles className="w-3.5 h-3.5 text-[#ffffff]" />
                       <span>+ จัดการและเลือกเมนูอาหารละเอียด...</span>
                     </button>
                   </div>
 
                   {/* 1.1 Quick Selection for Coffee Break */}
                   <div className="space-y-1.5">
-                    <div className="text-[11px] font-bold text-neutral-700 flex items-center gap-1">
-                      <Coffee className="w-3.5 h-3.5 text-amber-700" />
+                    <div className="text-[11px] font-bold text-[#31393b] flex items-center gap-1">
+                      <Coffee className="w-3.5 h-3.5 text-[#e16236]" />
                       <span>1. ค่าอาหารว่าง (Coffee Break & Snack Box):</span>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -7250,11 +7254,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             });
                             setTimeout(() => setSyncStatusMsg(null), 3000);
                           }}
-                          className="px-2.5 py-1 bg-white hover:bg-amber-100/80 border border-amber-300 text-amber-950 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all shadow-2xs hover:shadow-xs active:scale-95 group"
+                          className="px-2.5 py-1 bg-[#ffffff] hover:bg-[#e16236]/10 border border-[#999ca3]/40 hover:border-[#e16236] text-[#000000] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all shadow-2xs active:scale-95 group"
                           title={`คลิกเพื่อเพิ่ม ${item.desc} (฿${item.price}/${item.unit})`}
                         >
-                          <span className="text-amber-800 font-bold group-hover:text-amber-950">+ {item.label}</span>
-                          <span className="font-mono text-[11px] bg-amber-100 text-amber-900 px-1.5 py-0.2 rounded font-bold">
+                          <span className="text-[#31393b] font-bold group-hover:text-[#e16236]">+ {item.label}</span>
+                          <span className="font-mono text-[11px] bg-[#f8f9fa] text-[#000000] border border-[#999ca3]/25 px-1.5 py-0.2 rounded font-bold tabular-nums">
                             ฿{item.price}/{item.unit}
                           </span>
                         </button>
@@ -7263,9 +7267,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   </div>
 
                   {/* 1.2 Quick Selection for Main Meals */}
-                  <div className="space-y-1.5 pt-1.5 border-t border-amber-200/60">
-                    <div className="text-[11px] font-bold text-neutral-700 flex items-center gap-1">
-                      <Utensils className="w-3.5 h-3.5 text-orange-700" />
+                  <div className="space-y-1.5 pt-1.5 border-t border-[#999ca3]/25">
+                    <div className="text-[11px] font-bold text-[#31393b] flex items-center gap-1">
+                      <Utensils className="w-3.5 h-3.5 text-[#e16236]" />
                       <span>2. อาหารกลาง / อาหารมื้อหลัก (Meal Box / Buffet / Cocktail):</span>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -7304,11 +7308,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             });
                             setTimeout(() => setSyncStatusMsg(null), 3000);
                           }}
-                          className="px-2.5 py-1 bg-white hover:bg-orange-100/80 border border-orange-300 text-orange-950 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all shadow-2xs hover:shadow-xs active:scale-95 group"
+                          className="px-2.5 py-1 bg-[#ffffff] hover:bg-[#e16236]/10 border border-[#999ca3]/40 hover:border-[#e16236] text-[#000000] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all shadow-2xs active:scale-95 group"
                           title={`คลิกเพื่อเพิ่ม ${item.desc} (฿${item.price}/${item.unit})`}
                         >
-                          <span className="text-orange-800 font-bold group-hover:text-orange-950">+ {item.label}</span>
-                          <span className="font-mono text-[11px] bg-orange-100 text-orange-900 px-1.5 py-0.2 rounded font-bold">
+                          <span className="text-[#31393b] font-bold group-hover:text-[#e16236]">+ {item.label}</span>
+                          <span className="font-mono text-[11px] bg-[#f8f9fa] text-[#000000] border border-[#999ca3]/25 px-1.5 py-0.2 rounded font-bold tabular-nums">
                             ฿{item.price}/{item.unit}
                           </span>
                         </button>
@@ -7318,13 +7322,13 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                 </div>
 
                 {/* 2. Food & Beverage Bring-in Fees Section */}
-                <div className="p-3 bg-amber-50/70 border border-amber-200/80 rounded-xl space-y-2">
+                <div className="p-3 bg-[#f8f9fa] border border-[#999ca3]/35 rounded-xl space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-amber-900 flex items-center gap-1.5">
+                    <span className="text-[11px] font-bold text-[#000000] flex items-center gap-1.5">
                       <span>🏷️</span>
                       <span>ค่านำเข้าอาหารและเครื่องดื่ม (Food & Beverage Corkage Fees):</span>
                     </span>
-                    <span className="text-[10px] text-amber-800 bg-amber-100/80 px-2 py-0.5 rounded-full font-medium border border-amber-200">
+                    <span className="text-[10px] text-[#e16236] bg-[#e16236]/10 px-2 py-0.5 rounded font-medium border border-[#e16236]/25">
                       ⚡ คลิกเพื่อเพิ่มในตารางทันที
                     </span>
                   </div>
@@ -7389,11 +7393,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           });
                           setTimeout(() => setSyncStatusMsg(null), 3000);
                         }}
-                        className="px-2.5 py-1.5 bg-white hover:bg-amber-100/70 border border-amber-300 text-amber-950 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all shadow-2xs hover:shadow-xs active:scale-95 group"
+                        className="px-2.5 py-1.5 bg-[#ffffff] hover:bg-[#e16236]/10 border border-[#999ca3]/40 hover:border-[#e16236] text-[#000000] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all shadow-2xs active:scale-95 group"
                         title={`${corkage.name} (฿${formatCurrency(corkage.price)} / ${corkage.unit})`}
                       >
-                        <span className="text-amber-700 font-bold group-hover:text-amber-900">+ {corkage.shortLabel}</span>
-                        <span className="font-mono text-[11px] bg-amber-100 text-amber-900 px-1.5 py-0.2 rounded font-bold">
+                        <span className="text-[#31393b] font-bold group-hover:text-[#e16236]">+ {corkage.shortLabel}</span>
+                        <span className="font-mono text-[11px] bg-[#f8f9fa] text-[#000000] border border-[#999ca3]/25 px-1.5 py-0.2 rounded font-bold tabular-nums">
                           ฿{formatCurrency(corkage.price)}
                         </span>
                       </button>
@@ -7404,14 +7408,14 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                 {/* 2. Room & Service Catalog Quick Presets */}
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <span className="text-[11px] font-semibold text-neutral-600 uppercase tracking-wider flex items-center gap-1">
-                      <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                    <span className="text-[11px] font-semibold text-[#31393b] uppercase tracking-wider flex items-center gap-1">
+                      <Sparkles className="w-3.5 h-3.5 text-[#e16236]" />
                       เลือกด่วนจากแคตตาล็อกห้องและบริการอาคาร KX:
                     </span>
                     <button
                       type="button"
                       onClick={() => setIsRoomCatalogModalOpen(true)}
-                      className="text-[11px] text-neutral-500 hover:text-neutral-900 underline"
+                      className="text-[11px] text-[#e16236] hover:text-[#c95128] underline font-semibold"
                     >
                       + เพิ่ม/แก้ไขห้อง ({roomCatalog.length})
                     </button>
@@ -7422,11 +7426,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         type="button"
                         key={room.id}
                         onClick={() => addPresetItem(room)}
-                        className="px-2.5 py-1 bg-neutral-50 hover:bg-neutral-100 border border-neutral-200 rounded-md text-[11px] text-neutral-700 transition-colors flex items-center gap-1 group"
+                        className="px-2.5 py-1 bg-[#f8f9fa] hover:bg-[#ffffff] border border-[#999ca3]/35 hover:border-[#e16236] rounded-md text-[11px] text-[#31393b] hover:text-[#000000] transition-colors flex items-center gap-1 group"
                         title={`${room.name} (${room.unitPrice} บาท/${room.unit})`}
                       >
                         <span>+ {room.name}</span>
-                        <span className="font-mono text-neutral-400 group-hover:text-neutral-600">
+                        <span className="font-mono text-[#999ca3] group-hover:text-[#e16236] tabular-nums">
                           ({formatCurrency(room.unitPrice)} บ.)
                         </span>
                       </button>
@@ -7436,13 +7440,13 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                 {/* 3. Customer Frequent Memory & History */}
                 {customerPricingPref && customerPricingPref.frequentItems && customerPricingPref.frequentItems.length > 0 && (
-                  <div className="p-3 bg-gradient-to-r from-emerald-50 via-teal-50/50 to-emerald-50 border border-emerald-300 rounded-xl space-y-2">
+                  <div className="p-3 bg-[#f8f9fa] border border-[#999ca3]/35 border-l-4 border-l-[#31393b] rounded-xl space-y-2">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <span className="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
-                        <Sparkles className="w-4 h-4 text-emerald-600" />
+                      <span className="text-xs font-bold text-[#000000] flex items-center gap-1.5">
+                        <Sparkles className="w-4 h-4 text-[#e16236]" />
                         <span>ประวัติรายการและราคาที่ "{customerName || formData.customerName}" เคยใช้บ่อย (ระบบจดจำอัตโนมัติ):</span>
                       </span>
-                      <span className="text-[10.5px] bg-emerald-100 text-emerald-900 border border-emerald-300 px-2 py-0.5 rounded-full font-semibold">
+                      <span className="text-[10.5px] bg-[#31393b] text-[#ffffff] px-2 py-0.5 rounded font-semibold">
                         ความจำ {customerPricingPref.frequentItems.length} รายการ
                       </span>
                     </div>
@@ -7482,11 +7486,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             });
                             setTimeout(() => setSyncStatusMsg(null), 3000);
                           }}
-                          className="px-2.5 py-1 bg-white hover:bg-emerald-100/90 border border-emerald-300 text-emerald-950 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all shadow-2xs hover:shadow-xs active:scale-95 group cursor-pointer"
+                          className="px-2.5 py-1 bg-[#ffffff] hover:bg-[#e16236]/10 border border-[#999ca3]/40 hover:border-[#e16236] text-[#000000] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all shadow-2xs active:scale-95 group cursor-pointer"
                           title={`คลิกเพื่อใส่ ${fi.description} ในราคา ฿${formatCurrency(fi.unitPrice)}`}
                         >
-                          <span className="text-emerald-800 font-bold group-hover:text-emerald-950">+ {fi.description}</span>
-                          <span className="font-mono text-[11px] bg-emerald-100 text-emerald-900 px-1.5 py-0.2 rounded font-bold">
+                          <span className="text-[#31393b] font-bold group-hover:text-[#e16236]">+ {fi.description}</span>
+                          <span className="font-mono text-[11px] bg-[#f8f9fa] text-[#000000] border border-[#999ca3]/25 px-1.5 py-0.2 rounded font-bold tabular-nums">
                             ฿{formatCurrency(fi.unitPrice)}/{fi.unit || 'รายการ'}
                           </span>
                         </button>
@@ -7507,17 +7511,17 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
               {/* Line Items Header with Consolidate Button */}
               <div className="flex items-center justify-between gap-2 pt-1">
-                <span className="text-xs font-bold text-neutral-800">
+                <span className="text-xs font-bold text-[#000000]">
                   รายการในเอกสาร ({items.length} รายการ):
                 </span>
                 {items.length > 1 && (
                   <button
                     type="button"
                     onClick={handleConsolidateMultiDayItems}
-                    className="px-2.5 py-1 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 rounded-md text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+                    className="px-2.5 py-1 bg-[#e16236]/10 hover:bg-[#e16236]/20 text-[#e16236] border border-[#e16236]/30 rounded-md text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
                     title="รวมรายการห้องเดียวกันที่ใช้งานหลายวันให้อยู่ในแถวเดียวกัน (เช่น 1-3 ตุลาคม)"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-amber-700" />
+                    <Sparkles className="w-3.5 h-3.5 text-[#e16236]" />
                     <span>⚡ รวมห้องเดียวกันหลายวัน (เช่น 1-3 ต.ค.)</span>
                   </button>
                 )}
@@ -7540,16 +7544,16 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   return (
                     <div
                       key={item.id}
-                      className="p-3 bg-neutral-50/70 border border-neutral-200 rounded-lg space-y-2 text-xs relative group"
+                      className="p-3 bg-[#f8f9fa] border border-[#999ca3]/35 rounded-lg space-y-2 text-xs relative group"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-neutral-500 w-6">#{index + 1}</span>
+                        <span className="font-bold text-[#999ca3] w-6">#{index + 1}</span>
                         <input
                           type="text"
                           list="kx-pricing-memory-list"
                           value={item.description}
                           onChange={(e) => updateItem(item.id, 'description', e.target.value)}
-                          className="flex-1 px-2.5 py-1.5 border border-neutral-300 rounded bg-white font-medium focus:outline-none focus:ring-1 focus:ring-neutral-800"
+                          className="flex-1 px-2.5 py-1.5 border border-[#999ca3]/55 rounded bg-[#ffffff] font-medium text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                           placeholder="รายละเอียดรายการ เช่น ค่าห้อง X11.2 ชั้น 11"
                           required
                         />
@@ -7557,16 +7561,16 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           <button
                             type="button"
                             onClick={() => duplicateItem(item)}
-                            className="px-2 py-1 bg-white hover:bg-neutral-100 text-neutral-700 border border-neutral-300 rounded text-[11px] font-semibold flex items-center gap-1 transition-colors shadow-2xs cursor-pointer"
+                            className="px-2 py-1 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] border border-[#999ca3]/40 rounded text-[11px] font-semibold flex items-center gap-1 transition-colors shadow-2xs cursor-pointer"
                             title="คัดลอกรายการนี้เป็นแถวใหม่ (สะดวกเมื่อมีงานหลายวันหรือหลายห้อง)"
                           >
-                            <Copy className="w-3.5 h-3.5 text-neutral-500" />
+                            <Copy className="w-3.5 h-3.5 text-[#31393b]" />
                             <span className="hidden sm:inline">คัดลอก</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => removeItem(item.id)}
-                            className="text-neutral-400 hover:text-rose-600 p-1 transition-colors cursor-pointer"
+                            className="text-[#999ca3] hover:text-[#e16236] p-1 transition-colors cursor-pointer"
                             title="ลบรายการนี้"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -7577,14 +7581,14 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       {/* ชื่องานเฉพาะรายการ (Item Job Title) */}
                       {(isRoomItem || Boolean(item.jobTitle)) && (
                         <div className="flex items-center gap-2 pl-8">
-                          <label className="text-[11px] font-semibold text-neutral-600 shrink-0">
+                          <label className="text-[11px] font-semibold text-[#31393b] shrink-0">
                             ชื่องาน:
                           </label>
                           <input
                             type="text"
                             value={item.jobTitle || ''}
                             onChange={(e) => updateItem(item.id, 'jobTitle', e.target.value)}
-                            className="flex-1 px-2.5 py-1 border border-neutral-300 rounded bg-white text-xs text-neutral-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                            className="flex-1 px-2.5 py-1 border border-[#999ca3]/55 rounded bg-[#ffffff] text-xs text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                             placeholder="ระบุชื่องานสำหรับรายการนี้ (เช่น สัมมนาประจำปี 2569)"
                           />
                         </div>
@@ -7592,15 +7596,15 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                       {/* ช่องใส่เมนูคำนวณอัตโนมัติ (ครึ่งวัน / เต็มวัน) - แสดงเฉพาะรายการค่าห้องสัมมนา */}
                       {isRoomItem && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-amber-50/90 via-orange-50/50 to-amber-50/70 border border-amber-300 rounded-lg p-2 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2 bg-[#ffffff] border border-[#e16236]/40 rounded-lg p-2 text-xs">
                           {/* 1. เลือกห้องในระบบ */}
                           <div className="flex items-center gap-1.5 flex-1 min-w-[210px]">
-                            <Building2 className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-                            <span className="text-[11px] font-bold text-neutral-800 shrink-0">ห้องสัมมนา:</span>
+                            <Building2 className="w-3.5 h-3.5 text-[#e16236] shrink-0" />
+                            <span className="text-[11px] font-bold text-[#000000] shrink-0">ห้องสัมมนา:</span>
                             <select
                               value={matchedRoom?.id || item.roomId || ''}
                               onChange={(e) => handleSelectRoomForItem(item.id, e.target.value)}
-                              className="flex-1 bg-white border border-neutral-300 rounded px-2 py-1 text-xs font-medium text-neutral-900 focus:ring-1 focus:ring-amber-500 focus:outline-none cursor-pointer"
+                              className="flex-1 bg-[#ffffff] border border-[#999ca3]/55 rounded px-2 py-1 text-xs font-medium text-[#000000] focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none cursor-pointer"
                             >
                               <option value="">-- เลือกห้องเพื่อดึงราคาและคำนวณอัตโนมัติ --</option>
                               {availableFloors.map((fl) => (
@@ -7618,12 +7622,12 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           {/* 2. เมนูคำนวณเรท ครึ่งวัน หรือ เต็มวัน */}
                           <div className="flex items-center gap-2 shrink-0 flex-wrap">
                             <div className="flex items-center gap-1.5">
-                              <Zap className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                              <span className="text-[11px] font-bold text-neutral-800 shrink-0">เรทคำนวณ:</span>
+                              <Zap className="w-3.5 h-3.5 text-[#e16236] shrink-0" />
+                              <span className="text-[11px] font-bold text-[#000000] shrink-0">เรทคำนวณ:</span>
                               <select
                                 value={currentRateType}
                                 onChange={(e) => handleRateTypeChange(item.id, e.target.value as any)}
-                                className="bg-white border-2 border-amber-500 font-bold rounded-md px-2 py-1 text-xs text-neutral-900 focus:ring-2 focus:ring-amber-500 cursor-pointer shadow-2xs hover:border-amber-600"
+                                className="bg-[#ffffff] border-2 border-[#e16236]/70 font-bold rounded-md px-2 py-1 text-xs text-[#000000] focus:ring-1 focus:ring-[#e16236] cursor-pointer shadow-2xs hover:border-[#e16236]"
                               >
                                 <option value="half_day">🕒 ครึ่งวัน (เช้า 08:00 - 12:00)</option>
                                 <option value="half_day_afternoon">🕒 ครึ่งวัน (บ่าย 13:00 - 17:00)</option>
@@ -7636,8 +7640,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             <span
                               className={`text-[9.5px] font-bold px-1.5 py-0.5 rounded border shrink-0 flex items-center gap-1 ${
                                 itemDayInfo.isWeekend
-                                  ? 'bg-orange-100 text-orange-900 border-orange-300'
-                                  : 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                                  ? 'bg-[#e16236]/10 text-[#e16236] border-[#e16236]/30'
+                                  : 'bg-[#f8f9fa] text-[#31393b] border-[#999ca3]/40'
                               }`}
                               title={itemDayInfo.isWeekend ? 'คำนวณตามเรทวันเสาร์-อาทิตย์' : 'คำนวณตามเรทวันธรรมดา'}
                             >
@@ -7650,7 +7654,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
                       <div>
-                        <label className="block text-[10px] text-neutral-500 font-semibold mb-0.5">
+                        <label className="block text-[10px] text-[#31393b] font-semibold mb-0.5">
                           จำนวน
                         </label>
                         <input
@@ -7659,25 +7663,25 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           step="1"
                           value={item.quantity}
                           onChange={(e) => updateItem(item.id, 'quantity', e.target.value)}
-                          className="w-full px-2 py-1 border border-neutral-300 rounded bg-white text-center font-mono focus:outline-none"
+                          className="w-full px-2 py-1 border border-[#999ca3]/55 rounded bg-[#ffffff] text-[#000000] text-center font-mono focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] tabular-nums"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-[10px] text-neutral-500 font-semibold mb-0.5">
+                        <label className="block text-[10px] text-[#31393b] font-semibold mb-0.5">
                           หน่วย
                         </label>
                         <input
                           type="text"
                           value={item.unit}
                           onChange={(e) => updateItem(item.id, 'unit', e.target.value)}
-                          className="w-full px-2 py-1 border border-neutral-300 rounded bg-white text-center focus:outline-none"
+                          className="w-full px-2 py-1 border border-[#999ca3]/55 rounded bg-[#ffffff] text-[#000000] text-center focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                           placeholder="ห้อง, เครื่อง/วัน"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-[10px] text-neutral-500 font-semibold mb-0.5">
+                        <label className="block text-[10px] text-[#31393b] font-semibold mb-0.5">
                           ราคา/หน่วย (บาท)
                         </label>
                         <input
@@ -7685,16 +7689,16 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           step="1"
                           value={item.unitPrice}
                           onChange={(e) => updateItem(item.id, 'unitPrice', e.target.value)}
-                          className="w-full px-2 py-1 border border-neutral-300 rounded bg-white text-right font-mono focus:outline-none"
+                          className="w-full px-2 py-1 border border-[#999ca3]/55 rounded bg-[#ffffff] text-[#000000] text-right font-mono focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] tabular-nums"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-[10px] text-neutral-500 font-semibold mb-0.5">
+                        <label className="block text-[10px] text-[#31393b] font-semibold mb-0.5">
                           ส่วนลด (%)
                         </label>
                         {isNoDiscountItem(item.description) && !(Number(item.discountPercent) > 0) ? (
-                          <div className="w-full px-2 py-1 border border-neutral-200 rounded bg-neutral-100 text-center font-mono text-neutral-400 text-xs font-semibold select-none" title="รายการนี้ไม่มีส่วนลด">
+                          <div className="w-full px-2 py-1 border border-[#999ca3]/30 rounded bg-[#ffffff] text-center font-mono text-[#999ca3] text-xs font-semibold select-none" title="รายการนี้ไม่มีส่วนลด">
                             - (ไม่มี)
                           </div>
                         ) : (
@@ -7705,19 +7709,19 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             step="any"
                             value={item.discountPercent ?? 0}
                             onChange={(e) => updateItem(item.id, 'discountPercent', e.target.value)}
-                            className="w-full px-2 py-1 border border-neutral-300 rounded bg-white text-center font-mono focus:outline-none focus:ring-1 focus:ring-amber-500 text-amber-900 font-semibold"
+                            className="w-full px-2 py-1 border border-[#999ca3]/55 rounded bg-[#ffffff] text-center font-mono focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] text-[#e16236] font-semibold tabular-nums"
                           />
                         )}
                       </div>
                     </div>
 
                     {/* Usage Date & Time per line item & Amount */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-neutral-200/60 text-[11px]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#999ca3]/25 text-[11px]">
                       <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[300px]">
                         {/* 1. วันที่ใช้งาน */}
                         <div className="flex items-center gap-1">
-                          <label className="font-semibold text-neutral-600 flex items-center gap-1 shrink-0">
-                            <Calendar className="w-3 h-3 text-amber-600" />
+                          <label className="font-semibold text-[#31393b] flex items-center gap-1 shrink-0">
+                            <Calendar className="w-3 h-3 text-[#e16236]" />
                             <span>วันที่ใช้งาน:</span>
                           </label>
                           <input
@@ -7729,7 +7733,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                               updateItem(item.id, 'eventDate', val);
                             }}
                             placeholder="เช่น 2026-10-15 หรือ 15-16 ต.ค. 2569"
-                            className="w-32 sm:w-36 px-2 py-0.5 border border-neutral-300 rounded bg-white text-xs font-medium text-neutral-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                            className="w-32 sm:w-36 px-2 py-0.5 border border-[#999ca3]/55 rounded bg-[#ffffff] text-xs font-medium text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                           />
                           <div className="relative shrink-0">
                             <input
@@ -7742,7 +7746,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                   updateItem(item.id, 'eventDate', val);
                                 }
                               }}
-                              className="w-7 h-6 border border-neutral-300 rounded cursor-pointer bg-neutral-100 text-[10px] p-0.5"
+                              className="w-7 h-6 border border-[#999ca3]/55 rounded cursor-pointer bg-[#ffffff] text-[10px] p-0.5"
                               title="เลือกจากปฏิทิน"
                             />
                           </div>
@@ -7750,8 +7754,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                         {/* 2. เวลาใช้งาน */}
                         <div className="flex items-center gap-1">
-                          <label className="font-semibold text-neutral-600 flex items-center gap-1 shrink-0">
-                            <Clock className="w-3 h-3 text-blue-600" />
+                          <label className="font-semibold text-[#31393b] flex items-center gap-1 shrink-0">
+                            <Clock className="w-3 h-3 text-[#31393b]" />
                             <span>เวลาใช้งาน:</span>
                           </label>
                           <input
@@ -7763,14 +7767,14 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                               updateItem(item.id, 'eventTime', val);
                             }}
                             placeholder="เช่น 08:00 - 12:00"
-                            className="w-28 sm:w-32 px-2 py-0.5 border border-neutral-300 rounded bg-white text-xs font-medium text-neutral-900 focus:outline-none focus:ring-1 focus:ring-blue-500 font-mono"
+                            className="w-28 sm:w-32 px-2 py-0.5 border border-[#999ca3]/55 rounded bg-[#ffffff] text-xs font-medium text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] font-mono"
                           />
                           {/* Quick Preset Buttons for Time */}
                           <div className="flex items-center gap-0.5">
                             <button
                               type="button"
                               onClick={() => handleRateTypeChange(item.id, 'half_day')}
-                              className="px-1.5 py-0.5 rounded bg-neutral-100 hover:bg-amber-100 hover:text-amber-900 text-neutral-700 text-[9.5px] font-medium cursor-pointer transition-colors"
+                              className="px-1.5 py-0.5 rounded bg-[#ffffff] hover:bg-[#e16236]/10 hover:text-[#e16236] text-[#31393b] border border-[#999ca3]/35 text-[9.5px] font-medium cursor-pointer transition-colors"
                               title="คำนวณเรทครึ่งวันเช้า 08:00 - 12:00"
                             >
                               เช้า
@@ -7778,7 +7782,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             <button
                               type="button"
                               onClick={() => handleRateTypeChange(item.id, 'half_day_afternoon')}
-                              className="px-1.5 py-0.5 rounded bg-neutral-100 hover:bg-amber-100 hover:text-amber-900 text-neutral-700 text-[9.5px] font-medium cursor-pointer transition-colors"
+                              className="px-1.5 py-0.5 rounded bg-[#ffffff] hover:bg-[#e16236]/10 hover:text-[#e16236] text-[#31393b] border border-[#999ca3]/35 text-[9.5px] font-medium cursor-pointer transition-colors"
                               title="คำนวณเรทครึ่งวันบ่าย 13:00 - 17:00"
                             >
                               บ่าย
@@ -7786,7 +7790,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             <button
                               type="button"
                               onClick={() => handleRateTypeChange(item.id, 'full_day')}
-                              className="px-1.5 py-0.5 rounded bg-neutral-100 hover:bg-amber-100 hover:text-amber-900 text-neutral-700 text-[9.5px] font-medium cursor-pointer transition-colors"
+                              className="px-1.5 py-0.5 rounded bg-[#ffffff] hover:bg-[#e16236]/10 hover:text-[#e16236] text-[#31393b] border border-[#999ca3]/35 text-[9.5px] font-medium cursor-pointer transition-colors"
                               title="คำนวณเรทเต็มวัน 08:00 - 17:00"
                             >
                               เต็มวัน
@@ -7807,7 +7811,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                   updateItem(item.id, 'eventTime', eventTime);
                                 }
                               }}
-                              className="px-1.5 py-0.5 rounded bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-[10px] font-medium cursor-pointer"
+                              className="px-1.5 py-0.5 rounded bg-[#e16236]/10 hover:bg-[#e16236]/20 border border-[#e16236]/30 text-[#e16236] text-[10px] font-medium cursor-pointer"
                               title="ใช้วันและเวลาเดียวกับเอกสาร"
                             >
                               วันเดียวกับเอกสาร
@@ -7827,7 +7831,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                   updateItem(item.id, 'eventDate', next);
                                 } catch (e) {}
                               }}
-                              className="px-1.5 py-0.5 rounded bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 text-[10px] font-medium cursor-pointer"
+                              className="px-1.5 py-0.5 rounded bg-[#ffffff] hover:bg-[#31393b] hover:text-[#ffffff] border border-[#999ca3]/40 text-[#31393b] text-[10px] font-medium cursor-pointer transition-colors"
                               title="เลื่อนไปวันถัดไป (+1 วัน)"
                             >
                               +1 วัน
@@ -7837,8 +7841,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-neutral-500">จำนวนเงินสุทธิ:</span>
-                        <span className="font-bold text-neutral-900 font-mono text-sm">
+                        <span className="text-[#999ca3]">จำนวนเงินสุทธิ:</span>
+                        <span className="font-bold text-[#000000] font-mono text-sm tabular-nums">
                           {formatCurrency(item.amount)} บาท
                         </span>
                       </div>
@@ -7849,35 +7853,35 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
               </div>
 
               {/* Total Calculation Card with Live Breakdown & Thai Baht Text */}
-              <div className="bg-neutral-900 text-white p-4 sm:p-5 rounded-xl space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-800 pb-3">
+              <div className="bg-[#31393b] text-[#ffffff] p-4 sm:p-5 rounded-xl space-y-3 border border-[#000000]/10">
+                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#ffffff]/15 pb-3">
                   <div className="space-y-1">
-                    <div className="text-xs text-neutral-400">ข้อความตัวอักษรภาษาไทย (คำนวณอัตโนมัติ Real-time):</div>
-                    <div className="text-sm sm:text-base font-bold text-amber-300">
+                    <div className="text-xs text-[#999ca3]">ข้อความตัวอักษรภาษาไทย (คำนวณอัตโนมัติ Real-time):</div>
+                    <div className="text-sm sm:text-base font-bold text-[#ffffff]">
                       {arabicToThaiBahtText(totalAmount)}
                     </div>
                   </div>
 
                   <div className="text-right">
-                    <div className="text-xs text-neutral-400">ยอดรวมทั้งสิ้นสุทธิ (Net Total)</div>
-                    <div className="text-2xl sm:text-3xl font-bold font-mono tracking-tight text-white">
-                      {formatCurrency(totalAmount)} <span className="text-sm font-normal text-neutral-400">บาท</span>
+                    <div className="text-xs text-[#999ca3]">ยอดรวมทั้งสิ้นสุทธิ (Net Total)</div>
+                    <div className="text-2xl sm:text-3xl font-bold font-mono tracking-tight text-[#ffffff] tabular-nums">
+                      {formatCurrency(totalAmount)} <span className="text-sm font-normal text-[#999ca3]">บาท</span>
                     </div>
                   </div>
                 </div>
 
                 {/* Subtotal and Discount Breakdown */}
                 {totalDiscountSavings > 0 && (
-                  <div className="flex flex-wrap items-center justify-between text-xs text-neutral-400 pt-1">
+                  <div className="flex flex-wrap items-center justify-between text-xs text-[#999ca3] pt-1">
                     <div className="flex items-center gap-3">
-                      <span>ยอดก่อนหักส่วนลด: <strong className="text-neutral-200 font-mono">{formatCurrency(grossSubtotal)}</strong> บาท</span>
-                      <span className="text-neutral-600">•</span>
-                      <span className="text-amber-400">
-                        ส่วนลดรวม: <strong className="font-mono">-{formatCurrency(totalDiscountSavings)}</strong> บาท
+                      <span>ยอดก่อนหักส่วนลด: <strong className="text-[#ffffff] font-mono tabular-nums">{formatCurrency(grossSubtotal)}</strong> บาท</span>
+                      <span className="text-[#999ca3]/60">•</span>
+                      <span className="text-[#e16236] font-semibold">
+                        ส่วนลดรวม: <strong className="font-mono tabular-nums">-{formatCurrency(totalDiscountSavings)}</strong> บาท
                         {customerDiscountRate > 0 && ` (${customerDiscountRate}%)`}
                       </span>
                     </div>
-                    <span className="text-[11px] text-emerald-400 font-medium">
+                    <span className="text-[11px] text-[#ffffff] font-medium">
                       ✓ ยอดสุทธิและตัวอักษรภาษาไทยคำนวณตามส่วนลดล่าสุดทันที
                     </span>
                   </div>
@@ -7888,18 +7892,18 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
         </div>
 
         {/* 7. กำหนดเงื่อนไขการชำระเงินและผู้ลงนามในเอกสาร (Payment Terms & Signatures) */}
-        <div className="bg-white rounded-xl border border-neutral-200 shadow-2xs overflow-hidden">
+        <div className="bg-[#ffffff] rounded-xl border border-[#999ca3]/35 shadow-2xs overflow-hidden">
           <div
             onClick={() => toggleSection('paymentSignatures')}
-            className="w-full px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 bg-white hover:bg-neutral-50/80 transition-colors cursor-pointer border-b border-neutral-100 select-none"
+            className="w-full px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 bg-[#ffffff] hover:bg-[#f8f9fa] transition-colors cursor-pointer border-b border-[#999ca3]/25 select-none"
           >
             <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-neutral-900"></span>
-              <h3 className="text-sm font-bold text-neutral-800">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#e16236]"></span>
+              <h3 className="text-sm font-bold text-[#000000]">
                 7. กำหนดเงื่อนไขการชำระเงินและผู้ลงนามในเอกสาร (Payment Terms & Signatures)
               </h3>
               {collapsedSections.paymentSignatures && (
-                <span className="text-[10px] text-neutral-500 bg-neutral-100 px-1.5 py-0.5 rounded">
+                <span className="text-[10px] text-[#31393b] bg-[#f8f9fa] border border-[#999ca3]/30 px-1.5 py-0.5 rounded">
                   ย่ออยู่
                 </span>
               )}
@@ -7909,27 +7913,27 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
               <button
                 type="button"
                 onClick={() => calculateTermsDates(eventDate, paymentTermType, true)}
-                className="px-2.5 py-1 text-xs font-semibold text-neutral-700 bg-neutral-100 hover:bg-neutral-200 rounded-lg flex items-center gap-1.5 transition-colors"
+                className="px-2.5 py-1 text-xs font-semibold text-[#31393b] bg-[#f8f9fa] hover:bg-[#ffffff] border border-[#999ca3]/40 rounded-lg flex items-center gap-1.5 transition-colors"
                 title="คำนวณวันกำหนดชำระและวันแจ้งยกเว้นใหม่อัตโนมัติตามวันจัดงาน"
               >
-                <RefreshCw className="w-3.5 h-3.5 text-neutral-600" />
+                <RefreshCw className="w-3.5 h-3.5 text-[#e16236]" />
                 <span>คำนวณวันอัตโนมัติ</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => toggleSection('paymentSignatures')}
-                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-800 border border-neutral-200 transition-colors"
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-[#f8f9fa] hover:bg-[#ffffff] text-[#31393b] border border-[#999ca3]/40 transition-colors"
                 title={collapsedSections.paymentSignatures ? 'คลิกเพื่อกางออก' : 'คลิกเพื่อพับเก็บ'}
               >
                 {collapsedSections.paymentSignatures ? (
                   <>
-                    <ChevronsDown className="w-3.5 h-3.5 text-neutral-600" />
+                    <ChevronsDown className="w-3.5 h-3.5 text-[#31393b]" />
                     <span>กางออก</span>
                   </>
                 ) : (
                   <>
-                    <ChevronsUp className="w-3.5 h-3.5 text-neutral-600" />
+                    <ChevronsUp className="w-3.5 h-3.5 text-[#31393b]" />
                     <span>พับย่อ</span>
                   </>
                 )}
@@ -7941,21 +7945,21 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
           {collapsedSections.paymentSignatures && (
             <div
               onClick={() => toggleSection('paymentSignatures')}
-              className="px-5 py-2.5 bg-neutral-50/70 hover:bg-neutral-100/80 cursor-pointer flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-600 border-t border-neutral-100 transition-colors select-none"
+              className="px-5 py-2.5 bg-[#f8f9fa] hover:bg-[#ffffff] cursor-pointer flex flex-wrap items-center justify-between gap-2 text-xs text-[#31393b] border-t border-[#999ca3]/25 transition-colors select-none"
             >
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold text-neutral-800">
+                <span className="font-semibold text-[#000000]">
                   💳 {paymentTermType === 'PRIVATE_7_DAYS' ? 'ลูกค้าเอกชน (ก่อนเริ่มงาน 7 วัน)' : 'ลูกค้าราชการ (เครดิต 30 วัน)'}
                 </span>
                 {paymentDueDate && <span>• ครบกำหนด: {paymentDueDate}</span>}
-                <span className="text-neutral-400">•</span>
+                <span className="text-[#999ca3]">•</span>
                 <span>ผู้จัดทำ: {preparedBy || '-'}</span>
-                <span className="text-neutral-400">•</span>
+                <span className="text-[#999ca3]">•</span>
                 <span>ผู้อนุมัติ: {approvedBy || '-'}</span>
-                <span className="text-neutral-400">•</span>
+                <span className="text-[#999ca3]">•</span>
                 <span>ผู้มีอำนาจลงนาม: {authorizedName || '-'}</span>
               </div>
-              <span className="text-[11px] text-blue-600 font-semibold hover:underline flex items-center gap-1">
+              <span className="text-[11px] text-[#e16236] font-semibold hover:underline flex items-center gap-1">
                 <ChevronsDown className="w-3 h-3" /> คลิกเพื่อขยายแก้ไข
               </span>
             </div>
@@ -7965,7 +7969,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
             <div className="p-5 pt-4 space-y-4">
               {/* Payment Term Type Selector */}
               <div>
-                <label className="block text-xs font-semibold text-neutral-700 mb-2">
+                <label className="block text-xs font-semibold text-[#31393b] mb-2">
                   ประเภทลูกค้าและเงื่อนไขการชำระเงิน:
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -7976,22 +7980,22 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     }}
                     className={`p-3.5 rounded-xl border-2 cursor-pointer transition-all ${
                       paymentTermType === 'PRIVATE_7_DAYS'
-                        ? 'border-neutral-900 bg-neutral-50/80 shadow-xs'
-                        : 'border-neutral-200 hover:border-neutral-300 bg-white'
+                        ? 'border-[#e16236] bg-[#e16236]/5 shadow-xs'
+                        : 'border-[#999ca3]/35 hover:border-[#999ca3] bg-[#ffffff]'
                     }`}
                   >
                     <div className="flex items-start justify-between">
                       <div>
-                        <div className="font-bold text-xs text-neutral-900 flex items-center gap-1.5">
-                          <span className={`w-2 h-2 rounded-full ${paymentTermType === 'PRIVATE_7_DAYS' ? 'bg-emerald-600' : 'bg-neutral-300'}`} />
+                        <div className="font-bold text-xs text-[#000000] flex items-center gap-1.5">
+                          <span className={`w-2 h-2 rounded-full ${paymentTermType === 'PRIVATE_7_DAYS' ? 'bg-[#e16236]' : 'bg-[#999ca3]/50'}`} />
                           ชำระเงิน 100% ก่อนเริ่มงานอย่างน้อย 7 วัน
                         </div>
-                        <p className="text-[11px] text-neutral-500 mt-1 leading-relaxed">
+                        <p className="text-[11px] text-[#31393b] mt-1 leading-relaxed">
                           ชำระเงินเต็มจำนวน 100% ก่อนเริ่มงานอย่างน้อย 7 วัน
                         </p>
                       </div>
                       {paymentTermType === 'PRIVATE_7_DAYS' && (
-                        <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                        <Check className="w-4 h-4 text-[#e16236] shrink-0 mt-0.5" />
                       )}
                     </div>
                   </div>
@@ -8003,22 +8007,22 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     }}
                     className={`p-3.5 rounded-xl border-2 cursor-pointer transition-all ${
                       paymentTermType === 'GOVERNMENT_30_DAYS'
-                        ? 'border-neutral-900 bg-neutral-50/80 shadow-xs'
-                        : 'border-neutral-200 hover:border-neutral-300 bg-white'
+                        ? 'border-[#e16236] bg-[#e16236]/5 shadow-xs'
+                        : 'border-[#999ca3]/35 hover:border-[#999ca3] bg-[#ffffff]'
                     }`}
                   >
                     <div className="flex items-start justify-between">
                       <div>
-                        <div className="font-bold text-xs text-neutral-900 flex items-center gap-1.5">
-                          <span className={`w-2 h-2 rounded-full ${paymentTermType === 'GOVERNMENT_30_DAYS' ? 'bg-blue-600' : 'bg-neutral-300'}`} />
+                        <div className="font-bold text-xs text-[#000000] flex items-center gap-1.5">
+                          <span className={`w-2 h-2 rounded-full ${paymentTermType === 'GOVERNMENT_30_DAYS' ? 'bg-[#e16236]' : 'bg-[#999ca3]/50'}`} />
                           เครดิตวางบิลชำระเงินภายใน 30 วัน
                         </div>
-                        <p className="text-[11px] text-neutral-500 mt-1 leading-relaxed">
+                        <p className="text-[11px] text-[#31393b] mt-1 leading-relaxed">
                           เครดิตวางบิลชำระเงินภายใน 30 วัน
                         </p>
                       </div>
                       {paymentTermType === 'GOVERNMENT_30_DAYS' && (
-                        <Check className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                        <Check className="w-4 h-4 text-[#e16236] shrink-0 mt-0.5" />
                       )}
                     </div>
                   </div>
@@ -8026,28 +8030,28 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
               </div>
 
               {/* Automatic Calculation Summary Box */}
-              <div className="p-3 bg-neutral-50 border border-neutral-200 rounded-lg text-xs space-y-2">
-                <div className="flex items-center justify-between text-[11px] text-neutral-500 font-semibold border-b border-neutral-200/60 pb-1.5">
-                  <span className="flex items-center gap-1 text-neutral-700">
-                    <Calendar className="w-3.5 h-3.5 text-neutral-500" />
-                    การคำนวณวันที่อัตโนมัติ (อิงจากวันจัดงาน: <span className="font-mono text-neutral-900">{eventDate || 'ไม่ได้ระบุ'}</span>)
+              <div className="p-3 bg-[#f8f9fa] border border-[#999ca3]/35 rounded-lg text-xs space-y-2">
+                <div className="flex items-center justify-between text-[11px] text-[#31393b] font-semibold border-b border-[#999ca3]/25 pb-1.5">
+                  <span className="flex items-center gap-1 text-[#31393b]">
+                    <Calendar className="w-3.5 h-3.5 text-[#e16236]" />
+                    การคำนวณวันที่อัตโนมัติ (อิงจากวันจัดงาน: <span className="font-mono text-[#000000]">{eventDate || 'ไม่ได้ระบุ'}</span>)
                   </span>
-                  <span className="text-emerald-700 font-medium">คำนวณอัตโนมัติเรียบร้อย</span>
+                  <span className="text-[#e16236] font-medium">คำนวณอัตโนมัติเรียบร้อย</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-0.5">
                   <div>
-                    <span className="text-[11px] text-neutral-500 block">
+                    <span className="text-[11px] text-[#31393b] block">
                       กำหนดชำระเงิน ({paymentTermType === 'PRIVATE_7_DAYS' ? 'ก่อนเริ่มงาน 7 วัน' : 'เครดิต 30 วัน'}):
                     </span>
-                    <span className="font-mono font-bold text-sm text-neutral-900">
+                    <span className="font-mono font-bold text-sm text-[#000000] tabular-nums">
                       {paymentDueDate || '-'}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[11px] text-neutral-500 block">
+                    <span className="text-[11px] text-[#31393b] block">
                       หากต้องการยกเว้นกรุณาแจ้งล่วงหน้า (อย่างน้อย 14 วัน):
                     </span>
-                    <span className="font-mono font-bold text-sm text-neutral-900">
+                    <span className="font-mono font-bold text-sm text-[#000000] tabular-nums">
                       {cancellationNoticeDate || '-'}
                     </span>
                   </div>
@@ -8056,16 +8060,16 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">
+                  <label className="block font-semibold text-[#31393b] mb-1">
                     วันที่กำหนดชำระเงิน (Payment Due Date)
                   </label>
                   <input
                     type="date"
                     value={paymentDueDate}
                     onChange={(e) => setPaymentDueDate(e.target.value)}
-                    className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-1 focus:ring-neutral-800"
+                    className="w-full px-3 py-2 border border-[#999ca3]/55 rounded-md bg-[#ffffff] text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                   />
-                  <span className="text-[10px] text-neutral-400 mt-0.5 block">
+                  <span className="text-[10px] text-[#999ca3] mt-0.5 block">
                     {paymentTermType === 'PRIVATE_7_DAYS'
                       ? 'ลูกค้าเอกชน: ก่อนวันจัดงานอย่างน้อย 7 วัน'
                       : 'ลูกค้าราชการ/มหาวิทยาลัย: เครดิต 30 วัน'}
@@ -8073,58 +8077,58 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">
+                  <label className="block font-semibold text-[#31393b] mb-1">
                     หากยกเว้น/ยกเลิกแจ้งล่วงหน้า (อย่างน้อย 14 วัน)
                   </label>
                   <input
                     type="date"
                     value={cancellationNoticeDate}
                     onChange={(e) => setCancellationNoticeDate(e.target.value)}
-                    className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-1 focus:ring-neutral-800"
+                    className="w-full px-3 py-2 border border-[#999ca3]/55 rounded-md bg-[#ffffff] text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                   />
-                  <span className="text-[10px] text-neutral-400 mt-0.5 block">
+                  <span className="text-[10px] text-[#999ca3] mt-0.5 block">
                     คำนวณย้อนหลัง 14 วันก่อนวันจัดงาน {eventDate ? `(${eventDate})` : ''}
                   </span>
                 </div>
               </div>
 
               {/* Payment Terms Editor & Controller */}
-              <div className="p-4 bg-slate-50/80 border border-slate-200 rounded-xl space-y-3.5 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-2">
-                  <div className="flex items-center gap-1.5 font-bold text-slate-900 text-xs">
-                    <FileText className="w-4 h-4 text-blue-600" />
+              <div className="p-4 bg-[#f8f9fa] border border-[#999ca3]/35 rounded-xl space-y-3.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#999ca3]/25 pb-2">
+                  <div className="flex items-center gap-1.5 font-bold text-[#000000] text-xs">
+                    <FileText className="w-4 h-4 text-[#e16236]" />
                     <span>ข้อความเงื่อนไขการชำระเงิน (Payment Terms Text & Format)</span>
                   </div>
                 </div>
 
                 {/* Language Selector for Terms */}
-                <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-100 p-1.5 rounded-lg border border-slate-200">
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-[#ffffff] p-1.5 rounded-lg border border-[#999ca3]/35">
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={() => setTermsActiveTab('th')}
                       className={`px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
                         termsActiveTab === 'th'
-                          ? 'bg-white text-slate-900 shadow-2xs font-bold border border-slate-200/80'
-                          : 'text-slate-600 hover:text-slate-900'
+                          ? 'bg-[#31393b] text-[#ffffff] shadow-2xs font-bold'
+                          : 'text-[#31393b] hover:text-[#000000]'
                       }`}
                     >
                       <span>🇹🇭</span>
                       <span>เงื่อนไขภาษาไทย</span>
-                      {customPaymentTermsText && <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>}
+                      {customPaymentTermsText && <span className="w-1.5 h-1.5 rounded-full bg-[#e16236]"></span>}
                     </button>
                     <button
                       type="button"
                       onClick={() => setTermsActiveTab('en')}
                       className={`px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
                         termsActiveTab === 'en'
-                          ? 'bg-blue-600 text-white shadow-2xs font-bold'
-                          : 'text-slate-600 hover:text-slate-900'
+                          ? 'bg-[#31393b] text-[#ffffff] shadow-2xs font-bold'
+                          : 'text-[#31393b] hover:text-[#000000]'
                       }`}
                     >
                       <span>🇬🇧</span>
                       <span>เงื่อนไขภาษาอังกฤษ (English)</span>
-                      {customPaymentTermsTextEn && <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>}
+                      {customPaymentTermsTextEn && <span className="w-1.5 h-1.5 rounded-full bg-[#e16236]"></span>}
                     </button>
                   </div>
 
@@ -8146,7 +8150,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           });
                           setTimeout(() => setSyncStatusMsg(null), 3000);
                         }}
-                        className="px-2.5 py-1 text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-md flex items-center gap-1 transition-colors cursor-pointer"
+                        className="px-2.5 py-1 text-[11px] font-semibold text-[#e16236] bg-[#e16236]/10 hover:bg-[#e16236]/20 border border-[#e16236]/30 rounded-md flex items-center gap-1 transition-colors cursor-pointer"
                         title="โหลดข้อความเงื่อนไขมาตรฐานภาษาไทย 5 ข้อพร้อมวันที่คำนวณล่าสุด"
                       >
                         <RefreshCw className="w-3 h-3" />
@@ -8169,7 +8173,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             });
                             setTimeout(() => setSyncStatusMsg(null), 3000);
                           }}
-                          className="px-2.5 py-1 text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-md flex items-center gap-1 transition-colors cursor-pointer"
+                          className="px-2.5 py-1 text-[11px] font-semibold text-[#e16236] bg-[#e16236]/10 hover:bg-[#e16236]/20 border border-[#e16236]/30 rounded-md flex items-center gap-1 transition-colors cursor-pointer"
                           title="โหลดข้อความมาตรฐานภาษาอังกฤษ 5 ข้อพร้อมวันที่คำนวณล่าสุด"
                         >
                           <RefreshCw className="w-3 h-3" />
@@ -8187,10 +8191,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                               });
                               setTimeout(() => setSyncStatusMsg(null), 3000);
                             }}
-                            className="px-2.5 py-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-md flex items-center gap-1 transition-colors cursor-pointer"
+                            className="px-2.5 py-1 text-[11px] font-semibold text-[#ffffff] bg-[#31393b] hover:bg-[#000000] rounded-md flex items-center gap-1 transition-colors cursor-pointer"
                             title="คัดลอกและแปลข้อความเงื่อนไขจากภาษาไทยเป็นภาษาอังกฤษ"
                           >
-                            <Sparkles className="w-3 h-3" />
+                            <Sparkles className="w-3 h-3 text-[#e16236]" />
                             <span>แปลจากภาษาไทย</span>
                           </button>
                         )}
@@ -8202,10 +8206,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                 {/* Textarea for editing payment terms */}
                 <div>
                   <div className="flex items-center justify-between mb-1 text-[11px]">
-                    <label className="font-semibold text-slate-700">
+                    <label className="font-semibold text-[#31393b]">
                       {termsActiveTab === 'th' ? 'พิมพ์แก้ไข / เพิ่ม / ลบข้อความเงื่อนไขภาษาไทยแต่ละบรรทัดได้อิสระ:' : 'พิมพ์แก้ไขเงื่อนไขภาษาอังกฤษ (English Payment Terms):'}
                     </label>
-                    <span className="text-slate-400">
+                    <span className="text-[#999ca3]">
                       {termsActiveTab === 'th' ? '(ระบบจะใส่สัญลักษณ์ • นำหน้าให้อัตโนมัติเมื่อขึ้นบรรทัดใหม่)' : '(Use • bullet points for each condition)'}
                     </span>
                   </div>
@@ -8224,18 +8228,18 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                               )
                         }
                         onChange={(e) => setCustomPaymentTermsText(e.target.value)}
-                        className="w-full text-xs font-mono border border-slate-300 rounded-lg p-3 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 leading-relaxed shadow-2xs"
+                        className="w-full text-xs font-mono border border-[#999ca3]/55 rounded-lg p-3 bg-[#ffffff] text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] leading-relaxed shadow-2xs"
                         placeholder="พิมพ์เงื่อนไขการชำระเงินภาษาไทยแต่ละบรรทัด..."
                       />
                       {customPaymentTermsText && (
                         <div className="flex items-center justify-between mt-1 text-[10.5px]">
-                          <span className="text-emerald-600 font-medium">
+                          <span className="text-[#e16236] font-medium">
                             ✓ กำลังใช้ข้อความภาษาไทยที่กำหนดเอง (Customized)
                           </span>
                           <button
                             type="button"
                             onClick={() => setCustomPaymentTermsText('')}
-                            className="text-neutral-500 hover:text-red-600 underline cursor-pointer"
+                            className="text-[#999ca3] hover:text-[#e16236] underline cursor-pointer"
                           >
                             ล้างเพื่อกลับไปใช้ค่าอัตโนมัติตั้งต้น
                           </button>
@@ -8256,16 +8260,16 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                               )
                         }
                         onChange={(e) => setCustomPaymentTermsTextEn(e.target.value)}
-                        className="w-full text-xs font-mono border border-blue-300 rounded-lg p-3 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 leading-relaxed shadow-2xs"
+                        className="w-full text-xs font-mono border border-[#999ca3]/55 rounded-lg p-3 bg-[#ffffff] text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] leading-relaxed shadow-2xs"
                         placeholder="Type English payment terms lines here..."
                       />
                       <div className="flex items-center justify-between mt-1 text-[10.5px]">
                         {customPaymentTermsTextEn ? (
-                          <span className="text-emerald-600 font-medium">
+                          <span className="text-[#e16236] font-medium">
                             ✓ บันทึกข้อความเงื่อนไขภาษาอังกฤษเรียบร้อยแล้ว (Custom English Terms Saved)
                           </span>
                         ) : (
-                          <span className="text-blue-600 font-medium">
+                          <span className="text-[#31393b] font-medium">
                             ℹ กำลังใช้ข้อความมาตรฐานภาษาอังกฤษอัตโนมัติ (Default English Terms)
                           </span>
                         )}
@@ -8273,7 +8277,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           <button
                             type="button"
                             onClick={() => setCustomPaymentTermsTextEn('')}
-                            className="text-neutral-500 hover:text-red-600 underline cursor-pointer"
+                            className="text-[#999ca3] hover:text-[#e16236] underline cursor-pointer"
                           >
                             รีเซ็ตกลับเป็นภาษาอังกฤษมาตรฐาน
                           </button>
@@ -8284,15 +8288,15 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                 </div>
 
                 {/* 2. Styling Controller: Font Size, Alignment, Line Spacing */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-200/80 bg-white/60 p-2.5 rounded-lg border border-slate-200/60">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 bg-[#ffffff] p-2.5 rounded-lg border border-[#999ca3]/35">
                   {/* Font Size Slider */}
                   <div className="space-y-1 sm:col-span-1">
-                    <div className="flex justify-between items-center text-[11px] font-semibold text-slate-700">
+                    <div className="flex justify-between items-center text-[11px] font-semibold text-[#31393b]">
                       <span className="flex items-center gap-1">
-                        <Type className="w-3.5 h-3.5 text-slate-500" />
+                        <Type className="w-3.5 h-3.5 text-[#999ca3]" />
                         <span>ขนาดฟอนต์:</span>
                       </span>
-                      <span className="font-mono font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.2 rounded text-[11px]">
+                      <span className="font-mono font-bold text-[#e16236] bg-[#e16236]/10 border border-[#e16236]/30 px-1.5 py-0.2 rounded text-[11px]">
                         {layoutSettings.paymentTermsFontSize || 11}px
                       </span>
                     </div>
@@ -8302,7 +8306,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       max="18"
                       value={layoutSettings.paymentTermsFontSize || 11}
                       onChange={(e) => updateLayout({ paymentTermsFontSize: Number(e.target.value) })}
-                      className="w-full accent-blue-600 cursor-pointer"
+                      className="w-full accent-[#e16236] cursor-pointer"
                     />
                     <div className="flex items-center justify-between gap-1">
                       {[10, 11, 12, 14, 16].map((size) => (
@@ -8312,8 +8316,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           onClick={() => updateLayout({ paymentTermsFontSize: size })}
                           className={`px-1.5 py-0.5 text-[10px] rounded border font-mono transition-colors ${
                             (layoutSettings.paymentTermsFontSize || 11) === size
-                              ? 'bg-blue-600 text-white border-blue-600 font-bold'
-                              : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
+                              ? 'bg-[#31393b] text-[#ffffff] border-[#31393b] font-bold'
+                              : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/40 hover:border-[#e16236]'
                           }`}
                         >
                           {size}
@@ -8324,10 +8328,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                   {/* Alignment Controller */}
                   <div className="space-y-1 sm:col-span-1">
-                    <label className="block text-[11px] font-semibold text-slate-700">
+                    <label className="block text-[11px] font-semibold text-[#31393b]">
                       จัดตำแหน่งข้อความ (Alignment):
                     </label>
-                    <div className="grid grid-cols-3 gap-1 p-0.5 bg-slate-200/70 rounded-md">
+                    <div className="grid grid-cols-3 gap-1 p-0.5 bg-[#f8f9fa] border border-[#999ca3]/30 rounded-md">
                       {(
                         [
                           { id: 'left', label: 'ซ้าย', icon: AlignLeft },
@@ -8344,8 +8348,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             onClick={() => updateLayout({ paymentTermsAlign: item.id })}
                             className={`py-1 text-center rounded flex items-center justify-center gap-1 text-xs font-medium transition-all ${
                               isSel
-                                ? 'bg-white text-slate-900 shadow-2xs font-bold'
-                                : 'text-slate-600 hover:text-slate-900'
+                                ? 'bg-[#31393b] text-[#ffffff] shadow-2xs font-bold'
+                                : 'text-[#31393b] hover:text-[#000000]'
                             }`}
                           >
                             <Icon className="w-3.5 h-3.5" />
@@ -8358,10 +8362,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                   {/* Line Height / Spacing Controller */}
                   <div className="space-y-1 sm:col-span-1">
-                    <label className="block text-[11px] font-semibold text-slate-700">
+                    <label className="block text-[11px] font-semibold text-[#31393b]">
                       ระยะห่างบรรทัด (Line Height):
                     </label>
-                    <div className="grid grid-cols-3 gap-1 p-0.5 bg-slate-200/70 rounded-md">
+                    <div className="grid grid-cols-3 gap-1 p-0.5 bg-[#f8f9fa] border border-[#999ca3]/30 rounded-md">
                       {(
                         [
                           { id: 'tight', label: 'กระชับ' },
@@ -8377,8 +8381,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             onClick={() => updateLayout({ paymentTermsLineHeight: item.id })}
                             className={`py-1 text-center rounded text-xs font-medium transition-all ${
                               isSel
-                                ? 'bg-white text-slate-900 shadow-2xs font-bold'
-                                : 'text-slate-600 hover:text-slate-900'
+                                ? 'bg-[#31393b] text-[#ffffff] shadow-2xs font-bold'
+                                : 'text-[#31393b] hover:text-[#000000]'
                             }`}
                           >
                             {item.label}
@@ -8391,46 +8395,46 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
               </div>
 
               <div className="text-xs">
-                <label className="block text-xs font-medium text-gray-600 mb-1">
+                <label className="block text-xs font-semibold text-[#31393b] mb-1">
                   หมายเหตุค่าบริการล่วงเวลา
                 </label>
                 <textarea
                   rows={3}
                   value={overtimeNote}
                   onChange={(e) => setOvertimeNote(e.target.value)}
-                  className="w-full text-sm border border-gray-300 rounded-md p-2 focus:ring-2 focus:ring-blue-500"
+                  className="w-full text-sm border border-[#999ca3]/55 rounded-md p-2 bg-[#ffffff] text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                   placeholder="พิมพ์หมายเหตุ 3 บรรทัดที่นี่..."
                 />
               </div>
 
               <div className="text-xs">
-                <label className="block text-xs font-medium text-gray-600 mb-1">
+                <label className="block text-xs font-semibold text-[#31393b] mb-1">
                   หมายเหตุเพิ่มเติม (แสดงท้ายตารางใบเสนอราคา)
                 </label>
                 <textarea
                   rows={2}
                   value={specialRemarks}
                   onChange={(e) => setSpecialRemarks(e.target.value)}
-                  className="w-full text-sm border border-gray-300 rounded-md p-2 focus:ring-2 focus:ring-blue-500"
+                  className="w-full text-sm border border-[#999ca3]/55 rounded-md p-2 bg-[#ffffff] text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                   placeholder="ระบุหมายเหตุเพิ่มเติม เช่น เงื่อนไขเฉพาะงานหรือรายละเอียดจากการจอง..."
                 />
               </div>
 
               {/* Bank Account & Payment QR Code Editor */}
-              <div className="p-4 bg-amber-50/60 border border-amber-200/90 rounded-xl space-y-3.5 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/80 pb-2.5">
+              <div className="p-4 bg-[#f8f9fa] border border-[#999ca3]/35 rounded-xl space-y-3.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#999ca3]/25 pb-2.5">
                   <div className="flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-900 flex items-center justify-center font-bold">
-                      <QrCode className="w-4 h-4 text-amber-800" />
+                    <div className="w-7 h-7 rounded-lg bg-[#e16236]/15 text-[#e16236] flex items-center justify-center font-bold">
+                      <QrCode className="w-4 h-4 text-[#e16236]" />
                     </div>
                     <div>
-                      <div className="font-bold text-neutral-900 text-xs flex items-center gap-1.5">
+                      <div className="font-bold text-[#000000] text-xs flex items-center gap-1.5">
                         <span>ข้อมูลบัญชีธนาคาร & ตัว QR Code สำหรับชำระเงิน</span>
-                        <span className="text-[10px] text-amber-800 font-semibold bg-amber-100 border border-amber-300 px-1.5 py-0.2 rounded-full">
+                        <span className="text-[10px] text-[#e16236] font-semibold bg-[#e16236]/10 border border-[#e16236]/30 px-1.5 py-0.2 rounded">
                           แก้ไขได้อิสระ
                         </span>
                       </div>
-                      <p className="text-[11px] text-neutral-500">
+                      <p className="text-[11px] text-[#31393b]">
                         ระบุเลขที่บัญชี หรืออัปโหลดภาพ QR Code ธนาคาร / แก้ไขรหัส PromptPay
                       </p>
                     </div>
@@ -8453,18 +8457,18 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       });
                       setTimeout(() => setSyncStatusMsg(null), 3000);
                     }}
-                    className="px-2.5 py-1 text-[11px] font-semibold text-neutral-700 hover:text-neutral-900 bg-white hover:bg-neutral-100 border border-neutral-300 rounded-md flex items-center gap-1 transition-colors cursor-pointer"
+                    className="px-2.5 py-1 text-[11px] font-semibold text-[#31393b] hover:text-[#000000] bg-[#ffffff] hover:bg-[#f8f9fa] border border-[#999ca3]/40 rounded-md flex items-center gap-1 transition-colors cursor-pointer"
                     title="รีเซ็ตเป็นค่าเริ่มต้นบัญชี มจธ. เคเอกซ์"
                   >
-                    <RotateCcw className="w-3 h-3" />
+                    <RotateCcw className="w-3 h-3 text-[#e16236]" />
                     <span>รีเซ็ตค่าเริ่มต้น</span>
                   </button>
                 </div>
 
                 {/* Payment Language Selector (Requirement 1) */}
-                <div className="bg-amber-100/70 p-2.5 rounded-lg border border-amber-200 flex flex-wrap items-center justify-between gap-2">
+                <div className="bg-[#ffffff] p-2.5 rounded-lg border border-[#999ca3]/35 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
-                    <span className="font-semibold text-amber-900">ภาษาสำหรับส่วนการชำระเงิน (Payment Language):</span>
+                    <span className="font-semibold text-[#31393b]">ภาษาสำหรับส่วนการชำระเงิน (Payment Language):</span>
                   </div>
                   <div className="flex items-center gap-1">
                     <button
@@ -8472,8 +8476,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       onClick={() => setPaymentLanguage('auto')}
                       className={`px-2.5 py-1 rounded text-xs font-semibold transition-all cursor-pointer ${
                         paymentLanguage === 'auto'
-                          ? 'bg-amber-600 text-white shadow-2xs font-bold'
-                          : 'bg-white text-neutral-700 hover:bg-amber-50 border border-amber-200'
+                          ? 'bg-[#e16236] text-[#ffffff] shadow-2xs font-bold'
+                          : 'bg-[#f8f9fa] text-[#31393b] hover:bg-[#ffffff] border border-[#999ca3]/35'
                       }`}
                     >
                       อัตโนมัติตามเอกสาร (Auto)
@@ -8483,8 +8487,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       onClick={() => setPaymentLanguage('th')}
                       className={`px-2.5 py-1 rounded text-xs font-semibold transition-all cursor-pointer ${
                         paymentLanguage === 'th'
-                          ? 'bg-amber-600 text-white shadow-2xs font-bold'
-                          : 'bg-white text-neutral-700 hover:bg-amber-50 border border-amber-200'
+                          ? 'bg-[#e16236] text-[#ffffff] shadow-2xs font-bold'
+                          : 'bg-[#f8f9fa] text-[#31393b] hover:bg-[#ffffff] border border-[#999ca3]/35'
                       }`}
                     >
                       🇹🇭 ภาษาไทย (Thai)
@@ -8494,8 +8498,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       onClick={() => setPaymentLanguage('en')}
                       className={`px-2.5 py-1 rounded text-xs font-semibold transition-all cursor-pointer ${
                         paymentLanguage === 'en'
-                          ? 'bg-amber-600 text-white shadow-2xs font-bold'
-                          : 'bg-white text-neutral-700 hover:bg-amber-50 border border-amber-200'
+                          ? 'bg-[#e16236] text-[#ffffff] shadow-2xs font-bold'
+                          : 'bg-[#f8f9fa] text-[#31393b] hover:bg-[#ffffff] border border-[#999ca3]/35'
                       }`}
                     >
                       🇬🇧 ภาษาอังกฤษ (English)
@@ -8506,17 +8510,17 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                 {/* 1. Bank Account Details Grid with Thai/English Tabs */}
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-[11px] font-semibold text-neutral-800">
+                    <span className="text-[11px] font-semibold text-[#000000]">
                       ข้อมูลบัญชีธนาคาร (Bank Account Details):
                     </span>
-                    <div className="flex items-center gap-1 bg-amber-100/70 p-1 rounded-md">
+                    <div className="flex items-center gap-1 bg-[#ffffff] border border-[#999ca3]/35 p-1 rounded-md">
                       <button
                         type="button"
                         onClick={() => setBankInfoActiveTab('th')}
                         className={`px-2 py-0.5 rounded text-xs font-semibold transition-all cursor-pointer ${
                           bankInfoActiveTab === 'th'
-                            ? 'bg-amber-600 text-white shadow-2xs font-bold'
-                            : 'bg-white text-neutral-700 hover:bg-amber-50'
+                            ? 'bg-[#31393b] text-[#ffffff] shadow-2xs font-bold'
+                            : 'bg-transparent text-[#31393b] hover:text-[#000000]'
                         }`}
                       >
                         🇹🇭 ภาษาไทย
@@ -8526,8 +8530,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         onClick={() => setBankInfoActiveTab('en')}
                         className={`px-2 py-0.5 rounded text-xs font-semibold transition-all cursor-pointer ${
                           bankInfoActiveTab === 'en'
-                            ? 'bg-amber-600 text-white shadow-2xs font-bold'
-                            : 'bg-white text-neutral-700 hover:bg-amber-50'
+                            ? 'bg-[#31393b] text-[#ffffff] shadow-2xs font-bold'
+                            : 'bg-transparent text-[#31393b] hover:text-[#000000]'
                         }`}
                       >
                         🇬🇧 ภาษาอังกฤษ (English)
@@ -8538,7 +8542,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   {bankInfoActiveTab === 'th' ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                       <div>
-                        <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                        <label className="block text-[11px] font-semibold text-[#31393b] mb-1">
                           ธนาคาร (Bank) [ไทย]:
                         </label>
                         <input
@@ -8546,11 +8550,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           value={bankName}
                           onChange={(e) => setBankName(e.target.value)}
                           placeholder="เช่น ธนาคารกรุงไทย"
-                          className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-lg text-xs bg-white text-neutral-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-lg text-xs bg-[#ffffff] text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                        <label className="block text-[11px] font-semibold text-[#31393b] mb-1">
                           สาขา (Branch) [ไทย]:
                         </label>
                         <input
@@ -8558,11 +8562,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           value={bankBranch}
                           onChange={(e) => setBankBranch(e.target.value)}
                           placeholder="เช่น สาขา ม.เทคโนโลยีพระจอมเกล้าธนบุรี"
-                          className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-lg text-xs bg-white text-neutral-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-lg text-xs bg-[#ffffff] text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                        <label className="block text-[11px] font-semibold text-[#31393b] mb-1">
                           ชื่อบัญชี (Account Name) [ไทย]:
                         </label>
                         <input
@@ -8570,11 +8574,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           value={bankAccountName}
                           onChange={(e) => setBankAccountName(e.target.value)}
                           placeholder="เช่น มจธ.สำนักเคเอกซ์"
-                          className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-lg text-xs bg-white text-neutral-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-lg text-xs bg-[#ffffff] text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                        <label className="block text-[11px] font-semibold text-[#31393b] mb-1">
                           เลขที่บัญชี (Account No.) [ใช้ร่วมกัน]:
                         </label>
                         <input
@@ -8585,14 +8589,14 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             setBankAccountNumberEn(e.target.value);
                           }}
                           placeholder="เช่น 037-7-14212-0"
-                          className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-lg text-xs font-mono font-bold bg-white text-neutral-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-lg text-xs font-mono font-bold bg-[#ffffff] text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                         />
                       </div>
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                       <div>
-                        <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                        <label className="block text-[11px] font-semibold text-[#31393b] mb-1">
                           Bank Name [English]:
                         </label>
                         <input
@@ -8600,11 +8604,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           value={bankNameEn}
                           onChange={(e) => setBankNameEn(e.target.value)}
                           placeholder="e.g. Krungthai Bank Public Co., Ltd."
-                          className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-lg text-xs bg-white text-neutral-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-lg text-xs bg-[#ffffff] text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                        <label className="block text-[11px] font-semibold text-[#31393b] mb-1">
                           Branch [English]:
                         </label>
                         <input
@@ -8612,11 +8616,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           value={bankBranchEn}
                           onChange={(e) => setBankBranchEn(e.target.value)}
                           placeholder="e.g. King Mongkut's University of Technology Thonburi"
-                          className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-lg text-xs bg-white text-neutral-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-lg text-xs bg-[#ffffff] text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                        <label className="block text-[11px] font-semibold text-[#31393b] mb-1">
                           Account Name [English]:
                         </label>
                         <input
@@ -8624,11 +8628,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           value={bankAccountNameEn}
                           onChange={(e) => setBankAccountNameEn(e.target.value)}
                           placeholder="e.g. KMUTT Knowledge Xchange"
-                          className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-lg text-xs bg-white text-neutral-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-lg text-xs bg-[#ffffff] text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                        <label className="block text-[11px] font-semibold text-[#31393b] mb-1">
                           Account No. [Shared]:
                         </label>
                         <input
@@ -8639,7 +8643,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             setBankAccountNumber(e.target.value);
                           }}
                           placeholder="e.g. 037-7-14212-0"
-                          className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-lg text-xs font-mono font-bold bg-white text-neutral-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-lg text-xs font-mono font-bold bg-[#ffffff] text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                         />
                       </div>
                     </div>
@@ -8647,21 +8651,21 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                 </div>
 
                 {/* 2. QR Code Mode Selection & Settings */}
-                <div className="pt-2 border-t border-amber-200/70">
-                  <label className="block text-[11px] font-semibold text-neutral-800 mb-1.5">
+                <div className="pt-2 border-t border-[#999ca3]/25">
+                  <label className="block text-[11px] font-semibold text-[#000000] mb-1.5">
                     รูปแบบตัว QR Code ชำระเงิน (Payment QR Format):
                   </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-1 bg-amber-100/60 rounded-lg mb-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-1 bg-[#ffffff] border border-[#999ca3]/35 rounded-lg mb-3">
                     <button
                       type="button"
                       onClick={() => setQrType('promptpay')}
                       className={`py-1.5 px-2.5 rounded-md text-xs font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                         qrType === 'promptpay'
-                          ? 'bg-white text-amber-950 font-bold shadow-xs'
-                          : 'text-neutral-600 hover:text-neutral-900'
+                          ? 'bg-[#31393b] text-[#ffffff] font-bold shadow-xs'
+                          : 'text-[#31393b] hover:text-[#000000]'
                       }`}
                     >
-                      <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                      <Sparkles className={`w-3.5 h-3.5 ${qrType === 'promptpay' ? 'text-[#e16236]' : 'text-[#999ca3]'}`} />
                       <span>1. PromptPay อัตโนมัติ</span>
                     </button>
                     <button
@@ -8669,11 +8673,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       onClick={() => setQrType('image')}
                       className={`py-1.5 px-2.5 rounded-md text-xs font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                         qrType === 'image'
-                          ? 'bg-white text-amber-950 font-bold shadow-xs'
-                          : 'text-neutral-600 hover:text-neutral-900'
+                          ? 'bg-[#31393b] text-[#ffffff] font-bold shadow-xs'
+                          : 'text-[#31393b] hover:text-[#000000]'
                       }`}
                     >
-                      <Upload className="w-3.5 h-3.5 text-blue-600" />
+                      <Upload className={`w-3.5 h-3.5 ${qrType === 'image' ? 'text-[#e16236]' : 'text-[#999ca3]'}`} />
                       <span>2. อัปโหลดภาพ QR ธนาคาร</span>
                     </button>
                     <button
@@ -8681,21 +8685,21 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       onClick={() => setQrType('custom_payload')}
                       className={`py-1.5 px-2.5 rounded-md text-xs font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                         qrType === 'custom_payload'
-                          ? 'bg-white text-amber-950 font-bold shadow-xs'
-                          : 'text-neutral-600 hover:text-neutral-900'
+                          ? 'bg-[#31393b] text-[#ffffff] font-bold shadow-xs'
+                          : 'text-[#31393b] hover:text-[#000000]'
                       }`}
                     >
-                      <Link2 className="w-3.5 h-3.5 text-emerald-600" />
+                      <Link2 className={`w-3.5 h-3.5 ${qrType === 'custom_payload' ? 'text-[#e16236]' : 'text-[#999ca3]'}`} />
                       <span>3. กำหนดข้อความ/ลิงก์เอง</span>
                     </button>
                   </div>
 
                   {/* Panel Content based on selected QR mode */}
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center bg-white p-3 rounded-lg border border-amber-200/90 shadow-2xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center bg-[#ffffff] p-3 rounded-lg border border-[#999ca3]/35 shadow-2xs">
                     {/* Mode 1: PromptPay ID Input */}
                     {qrType === 'promptpay' && (
                       <div className="sm:col-span-8 space-y-1.5">
-                        <label className="block text-[11px] font-semibold text-neutral-800">
+                        <label className="block text-[11px] font-semibold text-[#000000]">
                           รหัสพร้อมเพย์ (เลขประจำตัวผู้เสียภาษี 13 หลัก หรือ เบอร์มือถือ 10 หลัก):
                         </label>
                         <input
@@ -8703,12 +8707,12 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           value={qrPromptPayCode}
                           onChange={(e) => setQrPromptPayCode(e.target.value.replace(/[^0-9]/g, ''))}
                           placeholder="เช่น 0994000160097 หรือ 0812345678"
-                          className="w-full px-3 py-2 border border-neutral-300 focus:border-amber-500 rounded-lg text-xs font-mono font-bold focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className="w-full px-3 py-2 border border-[#999ca3]/55 focus:border-[#e16236] rounded-lg text-xs font-mono font-bold text-[#000000] focus:outline-none focus:ring-1 focus:ring-[#e16236]"
                         />
-                        <div className="flex flex-wrap items-center gap-2 text-[10.5px] text-neutral-500">
+                        <div className="flex flex-wrap items-center gap-2 text-[10.5px] text-[#31393b]">
                           <span>💡 ปัจจุบัน: <b>{qrPromptPayCode.length === 13 ? 'เลขนิติบุคคล/Tax ID 13 หลัก' : qrPromptPayCode.length === 10 ? 'เบอร์โทรศัพท์ 10 หลัก' : 'รหัสทั่วไป'}</b></span>
-                          <span className="text-neutral-400">•</span>
-                          <span className="text-emerald-700 font-medium">ระบบจะคำนวณยอดเงิน {formatCurrency(totalAmount)} บาท และ Gen ตัว QR Code แบบ EMVCo ให้อัตโนมัติ</span>
+                          <span className="text-[#999ca3]">•</span>
+                          <span className="text-[#e16236] font-medium">ระบบจะคำนวณยอดเงิน {formatCurrency(totalAmount)} บาท และ Gen ตัว QR Code แบบ EMVCo ให้อัตโนมัติ</span>
                         </div>
                       </div>
                     )}
@@ -8716,7 +8720,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     {/* Mode 2: Image Upload */}
                     {qrType === 'image' && (
                       <div className="sm:col-span-8 space-y-2">
-                        <label className="block text-[11px] font-semibold text-neutral-800">
+                        <label className="block text-[11px] font-semibold text-[#000000]">
                           อัปโหลดไฟล์ภาพ QR Code ที่แคปจากแอปธนาคาร:
                         </label>
                         <div className="flex flex-wrap items-center gap-2">
@@ -8730,7 +8734,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           />
                           <label
                             htmlFor="qr-file-upload-input"
-                            className="px-3.5 py-1.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg text-xs font-semibold cursor-pointer flex items-center gap-1.5 shadow-2xs transition-colors"
+                            className="px-3.5 py-1.5 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] rounded-lg text-xs font-semibold cursor-pointer flex items-center gap-1.5 shadow-2xs transition-colors"
                           >
                             <Upload className="w-3.5 h-3.5" />
                             <span>{qrImageUrl ? 'เปลี่ยนรูปภาพ QR' : 'เลือกไฟล์ภาพ QR Code'}</span>
@@ -8739,14 +8743,14 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             <button
                               type="button"
                               onClick={handleRemoveQRImage}
-                              className="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg text-xs font-semibold flex items-center gap-1 border border-red-200 transition-colors cursor-pointer"
+                              className="px-2.5 py-1.5 bg-[#e16236]/10 hover:bg-[#e16236]/20 text-[#e16236] rounded-lg text-xs font-semibold flex items-center gap-1 border border-[#e16236]/30 transition-colors cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                               <span>ลบรูปภาพ</span>
                             </button>
                           )}
                         </div>
-                        <p className="text-[10.5px] text-neutral-500">
+                        <p className="text-[10.5px] text-[#999ca3]">
                           รองรับไฟล์ PNG, JPG, WebP ขนาดไม่เกิน 5 MB (แนะนำรูปภาพสี่เหลี่ยมจัตุรัสที่มีความคมชัดสูง)
                         </p>
                       </div>
@@ -8755,7 +8759,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     {/* Mode 3: Custom Text / URL */}
                     {qrType === 'custom_payload' && (
                       <div className="sm:col-span-8 space-y-1.5">
-                        <label className="block text-[11px] font-semibold text-neutral-800">
+                        <label className="block text-[11px] font-semibold text-[#000000]">
                           ข้อความหรือลิงก์ Payment URL สำหรับฝังใน QR Code:
                         </label>
                         <textarea
@@ -8763,17 +8767,17 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           value={qrCustomPayload}
                           onChange={(e) => setQrCustomPayload(e.target.value)}
                           placeholder="วางลิงก์หน้าชำระเงิน หรือโค้ด QR ตามต้องการ..."
-                          className="w-full px-3 py-1.5 border border-neutral-300 focus:border-amber-500 rounded-lg text-xs font-mono focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className="w-full px-3 py-1.5 border border-[#999ca3]/55 focus:border-[#e16236] rounded-lg text-xs font-mono text-[#000000] focus:outline-none focus:ring-1 focus:ring-[#e16236]"
                         />
                       </div>
                     )}
 
                     {/* Live Preview Column (col 4) */}
-                    <div className="sm:col-span-4 flex flex-col items-center justify-center p-2.5 bg-neutral-50 rounded-lg border border-neutral-200 text-center">
-                      <div className="text-[10px] text-neutral-500 font-semibold mb-1">
+                    <div className="sm:col-span-4 flex flex-col items-center justify-center p-2.5 bg-[#f8f9fa] rounded-lg border border-[#999ca3]/35 text-center">
+                      <div className="text-[10px] text-[#31393b] font-semibold mb-1">
                         ตัวอย่าง QR ที่จะแสดงบนเอกสาร
                       </div>
-                      <div className="p-1 bg-white border border-neutral-300 rounded-xs shadow-2xs">
+                      <div className="p-1 bg-[#ffffff] border border-[#999ca3]/40 rounded-xs shadow-2xs">
                         {qrType === 'image' && qrImageUrl ? (
                           <img
                             src={qrImageUrl}
@@ -8791,7 +8795,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           />
                         )}
                       </div>
-                      <div className="text-[10px] text-neutral-600 mt-1 font-mono font-medium">
+                      <div className="text-[10px] text-[#31393b] mt-1 font-mono font-medium">
                         {qrType === 'image' ? (qrImageUrl ? 'ภาพ QR ที่อัปโหลด' : 'ยังไม่ได้อัปโหลดภาพ') : qrType === 'promptpay' ? `${qrPromptPayCode || 'KX'}` : 'Custom QR'}
                       </div>
                     </div>
@@ -8799,13 +8803,13 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                 </div>
 
                 {/* 3. Bank Info Font, Granular Block Sizes & Bold/Normal Weights, and QR Code Size */}
-                <div className="pt-3 border-t border-amber-200/80 space-y-3 bg-white p-3.5 rounded-lg border border-amber-200/90 shadow-2xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-neutral-100">
+                <div className="pt-3 space-y-3 bg-[#ffffff] p-3.5 rounded-lg border border-[#999ca3]/35 shadow-2xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#999ca3]/25">
                     <div>
-                      <span className="font-bold text-neutral-800 text-xs flex items-center gap-1.5">
+                      <span className="font-bold text-[#000000] text-xs flex items-center gap-1.5">
                         <span>⚙️ ปรับแต่งฟอนต์ ขนาดตัวอักษรแต่ละก้อน และความหนา (Font, Size & Weight)</span>
                       </span>
-                      <p className="text-[10.5px] text-neutral-500">
+                      <p className="text-[10.5px] text-[#31393b]">
                         เลือกปรับขนาดของแต่ละก้อนข้อความได้อิสระ หรือกดปรับให้เท่ากันทุกก้อนในคลิกเดียว พร้อมเลือก ตัวหนา / ตัวปกติ
                       </p>
                     </div>
@@ -8821,7 +8825,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             bankAccountNumberFontSize: base,
                           });
                         }}
-                        className="px-2.5 py-1 text-[11px] font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded-md flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                        className="px-2.5 py-1 text-[11px] font-bold text-[#ffffff] bg-[#31393b] hover:bg-[#000000] rounded-md flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
                         title="ปรับขนาดตัวหนังสือทุกก้อนให้เท่ากันเป๊ะตามขนาดหลัก"
                       >
                         <span>⚡ ปรับทุกก้อนให้ขนาดเท่ากัน ({layoutSettings.bankFontSize || 10.5}px)</span>
@@ -8842,7 +8846,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           qrSize: 62,
                           paymentBoxHeight: 75.6,
                         })}
-                        className="px-2 py-1 text-[10.5px] text-amber-800 hover:text-amber-950 font-medium underline cursor-pointer"
+                        className="px-2 py-1 text-[10.5px] text-[#e16236] hover:text-[#c95128] font-medium underline cursor-pointer"
                       >
                         คืนค่าเริ่มต้น
                       </button>
@@ -8850,15 +8854,15 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   </div>
 
                   {/* Top Bar: Font Family & Base Uniform Size */}
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 p-2.5 bg-amber-50/50 rounded-lg border border-amber-200/60">
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 p-2.5 bg-[#f8f9fa] rounded-lg border border-[#999ca3]/35">
                     <div className="sm:col-span-6">
-                      <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                      <label className="block text-[11px] font-semibold text-[#31393b] mb-1">
                         แบบอักษร (Font Family):
                       </label>
                       <select
                         value={layoutSettings.bankFontFamily || 'Sarabun'}
                         onChange={(e) => updateLayout({ bankFontFamily: e.target.value })}
-                        className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-md bg-white text-xs font-medium text-neutral-800 focus:ring-1 focus:ring-amber-500 shadow-2xs"
+                        className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-md bg-[#ffffff] text-xs font-medium text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] shadow-2xs"
                       >
                         <option value="Sarabun">🇹🇭 Sarabun (ฟอนต์สารบรรณ มาตรฐานทางการ / แนะนำ)</option>
                         <option value="Trirong">🏛️ Trirong (ฟอนต์มีหัว คลาสสิก)</option>
@@ -8875,22 +8879,22 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                     <div className="sm:col-span-6">
                       <div className="flex justify-between items-center text-[11px] mb-1">
-                        <span className="font-semibold text-neutral-700">ขนาดตัวอักษรหลัก (Base Font Size):</span>
+                        <span className="font-semibold text-[#31393b]">ขนาดตัวอักษรหลัก (Base Font Size):</span>
                         <div className="flex items-center gap-1">
                           <button
                             type="button"
                             onClick={() => updateLayout({ bankFontSize: Math.max(8, (layoutSettings.bankFontSize || 10.5) - 0.5) })}
-                            className="px-1.5 py-0.2 bg-white hover:bg-neutral-100 border border-neutral-300 rounded text-[10px] font-mono cursor-pointer"
+                            className="px-1.5 py-0.2 bg-[#ffffff] hover:bg-[#f8f9fa] border border-[#999ca3]/55 text-[#31393b] rounded text-[10px] font-mono cursor-pointer transition-colors"
                           >
                             -0.5
                           </button>
-                          <span className="font-mono font-bold text-amber-800 bg-white border border-amber-300 px-1.5 py-0.2 rounded text-[11px]">
+                          <span className="font-mono font-bold text-[#e16236] bg-[#e16236]/10 border border-[#e16236]/30 px-1.5 py-0.2 rounded text-[11px] tabular-nums">
                             {layoutSettings.bankFontSize || 10.5}px
                           </span>
                           <button
                             type="button"
                             onClick={() => updateLayout({ bankFontSize: Math.min(16, (layoutSettings.bankFontSize || 10.5) + 0.5) })}
-                            className="px-1.5 py-0.2 bg-white hover:bg-neutral-100 border border-neutral-300 rounded text-[10px] font-mono cursor-pointer"
+                            className="px-1.5 py-0.2 bg-[#ffffff] hover:bg-[#f8f9fa] border border-[#999ca3]/55 text-[#31393b] rounded text-[10px] font-mono cursor-pointer transition-colors"
                           >
                             +0.5
                           </button>
@@ -8903,54 +8907,54 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         step="0.5"
                         value={layoutSettings.bankFontSize || 10.5}
                         onChange={(e) => updateLayout({ bankFontSize: Number(e.target.value) })}
-                        className="w-full accent-amber-600 cursor-pointer"
+                        className="w-full accent-[#e16236] cursor-pointer"
                       />
                     </div>
                   </div>
 
                   {/* 4 Granular Blocks Customizer ("เลือกก้อนได้เอง และเลือกตัวหนาหรือปกติ") */}
                   <div>
-                    <label className="block text-[11.5px] font-bold text-neutral-800 mb-1.5">
+                    <label className="block text-[11.5px] font-bold text-[#000000] mb-1.5">
                       ปรับขนาดและรูปแบบแยกตามก้อนข้อความ (Granular Blocks & Bold Styles):
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
 
                       {/* Block 1: Header "การชำระเงิน" */}
-                      <div className="p-2.5 bg-neutral-50 rounded-lg border border-neutral-200 flex flex-col justify-between space-y-2">
+                      <div className="p-2.5 bg-[#f8f9fa] rounded-lg border border-[#999ca3]/35 flex flex-col justify-between space-y-2">
                         <div>
                           <div className="flex items-center justify-between">
-                            <span className="font-bold text-neutral-800 text-[11px]">1. หัวข้อ "การชำระเงิน"</span>
+                            <span className="font-bold text-[#000000] text-[11px]">1. หัวข้อ "การชำระเงิน"</span>
                             <button
                               type="button"
                               onClick={() => updateLayout({ bankTitleBold: !(layoutSettings.bankTitleBold !== false) })}
                               className={`px-2 py-0.5 rounded text-[10px] font-bold border transition-colors cursor-pointer ${
                                 layoutSettings.bankTitleBold !== false
-                                  ? 'bg-neutral-900 text-white border-neutral-900'
-                                  : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-100'
+                                  ? 'bg-[#31393b] text-[#ffffff] border-[#31393b]'
+                                  : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/55 hover:border-[#e16236]'
                               }`}
                             >
                               {layoutSettings.bankTitleBold !== false ? 'ตัวหนา (B)' : 'ปกติ (N)'}
                             </button>
                           </div>
-                          <p className="text-[10px] text-neutral-500 mt-0.5">ข้อความหัวเรื่องด้านบน</p>
+                          <p className="text-[10px] text-[#999ca3] mt-0.5">ข้อความหัวเรื่องด้านบน</p>
                         </div>
-                        <div className="flex items-center justify-between pt-1 border-t border-neutral-200">
-                          <span className="text-[10.5px] text-neutral-600 font-medium">ขนาด:</span>
+                        <div className="flex items-center justify-between pt-1 border-t border-[#999ca3]/25">
+                          <span className="text-[10.5px] text-[#31393b] font-medium">ขนาด:</span>
                           <div className="flex items-center gap-1">
                             <button
                               type="button"
                               onClick={() => updateLayout({ bankTitleFontSize: Math.max(8, (layoutSettings.bankTitleFontSize || layoutSettings.bankFontSize || 10.5) - 0.5) })}
-                              className="px-1.5 py-0.5 bg-white border border-neutral-300 rounded text-[9.5px] font-mono cursor-pointer"
+                              className="px-1.5 py-0.5 bg-[#ffffff] hover:border-[#e16236] border border-[#999ca3]/55 text-[#31393b] rounded text-[9.5px] font-mono cursor-pointer transition-colors"
                             >
                               -
                             </button>
-                            <span className="font-mono font-bold text-neutral-900 bg-white border border-neutral-200 px-1 rounded text-[10.5px]">
+                            <span className="font-mono font-bold text-[#000000] bg-[#ffffff] border border-[#999ca3]/35 px-1 rounded text-[10.5px] tabular-nums">
                               {layoutSettings.bankTitleFontSize || layoutSettings.bankFontSize || 10.5}px
                             </span>
                             <button
                               type="button"
                               onClick={() => updateLayout({ bankTitleFontSize: Math.min(18, (layoutSettings.bankTitleFontSize || layoutSettings.bankFontSize || 10.5) + 0.5) })}
-                              className="px-1.5 py-0.5 bg-white border border-neutral-300 rounded text-[9.5px] font-mono cursor-pointer"
+                              className="px-1.5 py-0.5 bg-[#ffffff] hover:border-[#e16236] border border-[#999ca3]/55 text-[#31393b] rounded text-[9.5px] font-mono cursor-pointer transition-colors"
                             >
                               +
                             </button>
@@ -8959,41 +8963,41 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       </div>
 
                       {/* Block 2: Labels ("โดยการโอนเงิน :", "ชื่อบัญชี :", "เลขที่บัญชี :") */}
-                      <div className="p-2.5 bg-neutral-50 rounded-lg border border-neutral-200 flex flex-col justify-between space-y-2">
+                      <div className="p-2.5 bg-[#f8f9fa] rounded-lg border border-[#999ca3]/35 flex flex-col justify-between space-y-2">
                         <div>
                           <div className="flex items-center justify-between">
-                            <span className="font-bold text-neutral-800 text-[11px]">2. ป้ายกำกับคำนำหน้า</span>
+                            <span className="font-bold text-[#000000] text-[11px]">2. ป้ายกำกับคำนำหน้า</span>
                             <button
                               type="button"
                               onClick={() => updateLayout({ bankLabelBold: !(layoutSettings.bankLabelBold !== false) })}
                               className={`px-2 py-0.5 rounded text-[10px] font-bold border transition-colors cursor-pointer ${
                                 layoutSettings.bankLabelBold !== false
-                                  ? 'bg-neutral-900 text-white border-neutral-900'
-                                  : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-100'
+                                  ? 'bg-[#31393b] text-[#ffffff] border-[#31393b]'
+                                  : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/55 hover:border-[#e16236]'
                               }`}
                             >
                               {layoutSettings.bankLabelBold !== false ? 'ตัวหนา (B)' : 'ปกติ (N)'}
                             </button>
                           </div>
-                          <p className="text-[10px] text-neutral-500 mt-0.5">โดยการโอนเงิน, ชื่อบัญชี, เลขที่บัญชี</p>
+                          <p className="text-[10px] text-[#999ca3] mt-0.5">โดยการโอนเงิน, ชื่อบัญชี, เลขที่บัญชี</p>
                         </div>
-                        <div className="flex items-center justify-between pt-1 border-t border-neutral-200">
-                          <span className="text-[10.5px] text-neutral-600 font-medium">ขนาด:</span>
+                        <div className="flex items-center justify-between pt-1 border-t border-[#999ca3]/25">
+                          <span className="text-[10.5px] text-[#31393b] font-medium">ขนาด:</span>
                           <div className="flex items-center gap-1">
                             <button
                               type="button"
                               onClick={() => updateLayout({ bankLabelFontSize: Math.max(8, (layoutSettings.bankLabelFontSize || layoutSettings.bankFontSize || 10.5) - 0.5) })}
-                              className="px-1.5 py-0.5 bg-white border border-neutral-300 rounded text-[9.5px] font-mono cursor-pointer"
+                              className="px-1.5 py-0.5 bg-[#ffffff] hover:border-[#e16236] border border-[#999ca3]/55 text-[#31393b] rounded text-[9.5px] font-mono cursor-pointer transition-colors"
                             >
                               -
                             </button>
-                            <span className="font-mono font-bold text-neutral-900 bg-white border border-neutral-200 px-1 rounded text-[10.5px]">
+                            <span className="font-mono font-bold text-[#000000] bg-[#ffffff] border border-[#999ca3]/35 px-1 rounded text-[10.5px] tabular-nums">
                               {layoutSettings.bankLabelFontSize || layoutSettings.bankFontSize || 10.5}px
                             </span>
                             <button
                               type="button"
                               onClick={() => updateLayout({ bankLabelFontSize: Math.min(18, (layoutSettings.bankLabelFontSize || layoutSettings.bankFontSize || 10.5) + 0.5) })}
-                              className="px-1.5 py-0.5 bg-white border border-neutral-300 rounded text-[9.5px] font-mono cursor-pointer"
+                              className="px-1.5 py-0.5 bg-[#ffffff] hover:border-[#e16236] border border-[#999ca3]/55 text-[#31393b] rounded text-[9.5px] font-mono cursor-pointer transition-colors"
                             >
                               +
                             </button>
@@ -9002,41 +9006,41 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       </div>
 
                       {/* Block 3: Details (Bank name, branch, account name) */}
-                      <div className="p-2.5 bg-neutral-50 rounded-lg border border-neutral-200 flex flex-col justify-between space-y-2">
+                      <div className="p-2.5 bg-[#f8f9fa] rounded-lg border border-[#999ca3]/35 flex flex-col justify-between space-y-2">
                         <div>
                           <div className="flex items-center justify-between">
-                            <span className="font-bold text-neutral-800 text-[11px]">3. ข้อมูลธนาคาร & ชื่อบัญชี</span>
+                            <span className="font-bold text-[#000000] text-[11px]">3. ข้อมูลธนาคาร & ชื่อบัญชี</span>
                             <button
                               type="button"
                               onClick={() => updateLayout({ bankDetailsBold: !layoutSettings.bankDetailsBold })}
                               className={`px-2 py-0.5 rounded text-[10px] font-bold border transition-colors cursor-pointer ${
                                 layoutSettings.bankDetailsBold
-                                  ? 'bg-neutral-900 text-white border-neutral-900'
-                                  : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-100'
+                                  ? 'bg-[#31393b] text-[#ffffff] border-[#31393b]'
+                                  : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/55 hover:border-[#e16236]'
                               }`}
                             >
                               {layoutSettings.bankDetailsBold ? 'ตัวหนา (B)' : 'ปกติ (N)'}
                             </button>
                           </div>
-                          <p className="text-[10px] text-neutral-500 mt-0.5">ชื่อธนาคาร สาขา และชื่อบัญชี</p>
+                          <p className="text-[10px] text-[#999ca3] mt-0.5">ชื่อธนาคาร สาขา และชื่อบัญชี</p>
                         </div>
-                        <div className="flex items-center justify-between pt-1 border-t border-neutral-200">
-                          <span className="text-[10.5px] text-neutral-600 font-medium">ขนาด:</span>
+                        <div className="flex items-center justify-between pt-1 border-t border-[#999ca3]/25">
+                          <span className="text-[10.5px] text-[#31393b] font-medium">ขนาด:</span>
                           <div className="flex items-center gap-1">
                             <button
                               type="button"
                               onClick={() => updateLayout({ bankDetailsFontSize: Math.max(8, (layoutSettings.bankDetailsFontSize || layoutSettings.bankFontSize || 10.5) - 0.5) })}
-                              className="px-1.5 py-0.5 bg-white border border-neutral-300 rounded text-[9.5px] font-mono cursor-pointer"
+                              className="px-1.5 py-0.5 bg-[#ffffff] hover:border-[#e16236] border border-[#999ca3]/55 text-[#31393b] rounded text-[9.5px] font-mono cursor-pointer transition-colors"
                             >
                               -
                             </button>
-                            <span className="font-mono font-bold text-neutral-900 bg-white border border-neutral-200 px-1 rounded text-[10.5px]">
+                            <span className="font-mono font-bold text-[#000000] bg-[#ffffff] border border-[#999ca3]/35 px-1 rounded text-[10.5px] tabular-nums">
                               {layoutSettings.bankDetailsFontSize || layoutSettings.bankFontSize || 10.5}px
                             </span>
                             <button
                               type="button"
                               onClick={() => updateLayout({ bankDetailsFontSize: Math.min(18, (layoutSettings.bankDetailsFontSize || layoutSettings.bankFontSize || 10.5) + 0.5) })}
-                              className="px-1.5 py-0.5 bg-white border border-neutral-300 rounded text-[9.5px] font-mono cursor-pointer"
+                              className="px-1.5 py-0.5 bg-[#ffffff] hover:border-[#e16236] border border-[#999ca3]/55 text-[#31393b] rounded text-[9.5px] font-mono cursor-pointer transition-colors"
                             >
                               +
                             </button>
@@ -9045,48 +9049,48 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       </div>
 
                       {/* Block 4: Account Number ("037-7-14212-0") */}
-                      <div className="p-2.5 bg-neutral-50 rounded-lg border border-neutral-200 flex flex-col justify-between space-y-2">
+                      <div className="p-2.5 bg-[#f8f9fa] rounded-lg border border-[#999ca3]/35 flex flex-col justify-between space-y-2">
                         <div>
                           <div className="flex items-center justify-between">
-                            <span className="font-bold text-neutral-800 text-[11px]">4. หมายเลขบัญชี</span>
+                            <span className="font-bold text-[#000000] text-[11px]">4. หมายเลขบัญชี</span>
                             <button
                               type="button"
                               onClick={() => updateLayout({ bankAccountNumberBold: !(layoutSettings.bankAccountNumberBold !== false) })}
                               className={`px-2 py-0.5 rounded text-[10px] font-bold border transition-colors cursor-pointer ${
                                 layoutSettings.bankAccountNumberBold !== false
-                                  ? 'bg-neutral-900 text-white border-neutral-900'
-                                  : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-100'
+                                  ? 'bg-[#31393b] text-[#ffffff] border-[#31393b]'
+                                  : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/55 hover:border-[#e16236]'
                               }`}
                             >
                               {layoutSettings.bankAccountNumberBold !== false ? 'ตัวหนา (B)' : 'ปกติ (N)'}
                             </button>
                           </div>
-                          <p className="text-[10px] text-neutral-500 mt-0.5">ตัวเลขบัญชีธนาคาร</p>
+                          <p className="text-[10px] text-[#999ca3] mt-0.5">ตัวเลขบัญชีธนาคาร</p>
                         </div>
-                        <div className="flex items-center justify-between pt-1 border-t border-neutral-200">
-                          <span className="text-[10.5px] text-neutral-600 font-medium">ขนาด:</span>
+                        <div className="flex items-center justify-between pt-1 border-t border-[#999ca3]/25">
+                          <span className="text-[10.5px] text-[#31393b] font-medium">ขนาด:</span>
                           <div className="flex items-center gap-1">
                             <button
                               type="button"
                               onClick={() => updateLayout({ bankAccountNumberFontSize: Math.max(8, (layoutSettings.bankAccountNumberFontSize || layoutSettings.bankFontSize || 10.5) - 0.5) })}
-                              className="px-1.5 py-0.5 bg-white border border-neutral-300 rounded text-[9.5px] font-mono cursor-pointer"
+                              className="px-1.5 py-0.5 bg-[#ffffff] hover:border-[#e16236] border border-[#999ca3]/55 text-[#31393b] rounded text-[9.5px] font-mono cursor-pointer transition-colors"
                             >
                               -
                             </button>
-                            <span className="font-mono font-bold text-neutral-900 bg-white border border-neutral-200 px-1 rounded text-[10.5px]">
+                            <span className="font-mono font-bold text-[#000000] bg-[#ffffff] border border-[#999ca3]/35 px-1 rounded text-[10.5px] tabular-nums">
                               {layoutSettings.bankAccountNumberFontSize || layoutSettings.bankFontSize || 10.5}px
                             </span>
                             <button
                               type="button"
                               onClick={() => updateLayout({ bankAccountNumberFontSize: Math.min(20, (layoutSettings.bankAccountNumberFontSize || layoutSettings.bankFontSize || 10.5) + 0.5) })}
-                              className="px-1.5 py-0.5 bg-white border border-neutral-300 rounded text-[9.5px] font-mono cursor-pointer"
+                              className="px-1.5 py-0.5 bg-[#ffffff] hover:border-[#e16236] border border-[#999ca3]/55 text-[#31393b] rounded text-[9.5px] font-mono cursor-pointer transition-colors"
                             >
                               +
                             </button>
                             <button
                               type="button"
                               onClick={() => updateLayout({ bankAccountNumberFontSize: undefined })}
-                              className="text-[9px] text-blue-600 hover:underline px-0.5 cursor-pointer"
+                              className="text-[9px] text-[#e16236] hover:underline px-0.5 cursor-pointer font-semibold"
                               title="ให้ขนาดเท่ากับข้อความอื่นพอดี"
                             >
                               เท่ากัน
@@ -9099,18 +9103,18 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   </div>
 
                   {/* QR Code Size & Payment Box Height */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-neutral-100">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-[#999ca3]/25">
                     <div>
                       <div className="flex justify-between items-center text-[11px] mb-1">
-                        <label className="font-semibold text-neutral-700 flex items-center gap-1.5">
+                        <label className="font-semibold text-[#31393b] flex items-center gap-1.5">
                           <span>ขนาดตัว QR Code สำหรับชำระเงิน:</span>
                           <button
                             type="button"
                             onClick={() => updateLayout({ autoFitQr: !(layoutSettings.autoFitQr !== false) })}
                             className={`text-[9.5px] px-1.5 py-0.2 rounded font-semibold cursor-pointer border transition-colors ${
                               layoutSettings.autoFitQr !== false
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
-                                : 'bg-neutral-100 text-neutral-600 border-neutral-300'
+                                ? 'bg-[#e16236]/10 text-[#e16236] border-[#e16236]/30'
+                                : 'bg-[#f8f9fa] text-[#31393b] border-[#999ca3]/55'
                             }`}
                             title="สลับระหว่างปรับอัตโนมัติให้พอดีความสูงกล่อง กับ กำหนดขนาดเอง"
                           >
@@ -9121,17 +9125,17 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           <button
                             type="button"
                             onClick={() => updateLayout({ qrSize: Math.max(36, (layoutSettings.qrSize || 56) - 4), autoFitQr: false })}
-                            className="px-1.5 py-0.2 bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 rounded text-[10px] font-mono cursor-pointer"
+                            className="px-1.5 py-0.2 bg-[#f8f9fa] hover:bg-[#e16236]/10 border border-[#999ca3]/55 text-[#31393b] rounded text-[10px] font-mono cursor-pointer transition-colors"
                           >
                             -4
                           </button>
-                          <span className="font-mono font-bold text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.2 rounded text-[11px]">
+                          <span className="font-mono font-bold text-[#e16236] bg-[#e16236]/10 border border-[#e16236]/30 px-1.5 py-0.2 rounded text-[11px] tabular-nums">
                             {layoutSettings.autoFitQr !== false ? 'พอดีกล่อง' : `${layoutSettings.qrSize || 56}px`}
                           </span>
                           <button
                             type="button"
                             onClick={() => updateLayout({ qrSize: Math.min(110, (layoutSettings.qrSize || 56) + 4), autoFitQr: false })}
-                            className="px-1.5 py-0.2 bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 rounded text-[10px] font-mono cursor-pointer"
+                            className="px-1.5 py-0.2 bg-[#f8f9fa] hover:bg-[#e16236]/10 border border-[#999ca3]/55 text-[#31393b] rounded text-[10px] font-mono cursor-pointer transition-colors"
                           >
                             +4
                           </button>
@@ -9144,7 +9148,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         step="2"
                         value={layoutSettings.qrSize || 56}
                         onChange={(e) => updateLayout({ qrSize: Number(e.target.value), autoFitQr: false })}
-                        className="w-full accent-amber-600 cursor-pointer"
+                        className="w-full accent-[#e16236] cursor-pointer"
                       />
                       <div className="flex flex-wrap items-center gap-1 pt-1">
                         <button
@@ -9152,8 +9156,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           onClick={() => updateLayout({ autoFitQr: true, qrSize: 56 })}
                           className={`text-[9.5px] px-2 py-0.5 rounded border transition-colors cursor-pointer ${
                             layoutSettings.autoFitQr !== false
-                              ? 'bg-emerald-700 text-white border-emerald-700 font-bold'
-                              : 'bg-white text-neutral-600 border-neutral-200 hover:bg-neutral-100'
+                              ? 'bg-[#e16236] text-[#ffffff] border-[#e16236] font-bold'
+                              : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/35 hover:border-[#e16236]'
                           }`}
                         >
                           ✨ พอดีความสูงกล่องอัตโนมัติ
@@ -9170,8 +9174,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             onClick={() => updateLayout({ qrSize: item.val, autoFitQr: false })}
                             className={`text-[9.5px] px-2 py-0.5 rounded border transition-colors cursor-pointer ${
                               layoutSettings.autoFitQr === false && (layoutSettings.qrSize || 56) === item.val
-                                ? 'bg-amber-800 text-white border-amber-800 font-bold'
-                                : 'bg-white text-neutral-600 border-neutral-200 hover:bg-neutral-100'
+                                ? 'bg-[#31393b] text-[#ffffff] border-[#31393b] font-bold'
+                                : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/35 hover:border-[#e16236]'
                             }`}
                           >
                             {item.label}
@@ -9183,8 +9187,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     {/* Payment Box Height Controller */}
                     <div>
                       <div className="flex justify-between items-center text-[11px] mb-1">
-                        <span className="font-semibold text-neutral-700">ความสูงช่องชำระเงิน (Box Height):</span>
-                        <span className="font-mono font-bold text-neutral-900 bg-neutral-50 border border-neutral-200 px-2 py-0.2 rounded text-[10.5px]">
+                        <span className="font-semibold text-[#31393b]">ความสูงช่องชำระเงิน (Box Height):</span>
+                        <span className="font-mono font-bold text-[#000000] bg-[#f8f9fa] border border-[#999ca3]/35 px-2 py-0.2 rounded text-[10.5px] tabular-nums">
                           {Math.round(layoutSettings.paymentBoxHeight || 75.6)}px (~{((layoutSettings.paymentBoxHeight || 75.6) / 37.795).toFixed(1)} ซม.)
                         </span>
                       </div>
@@ -9194,8 +9198,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           onClick={() => updateLayout({ paymentBoxHeight: 75.6, qrSize: 56, autoFitQr: true })}
                           className={`text-[10px] px-2 py-0.5 rounded border transition-colors cursor-pointer ${
                             Math.abs((layoutSettings.paymentBoxHeight || 75.6) - 75.6) < 1
-                              ? 'bg-neutral-900 text-white border-neutral-900 font-bold'
-                              : 'bg-white text-neutral-600 border-neutral-200 hover:bg-neutral-100'
+                              ? 'bg-[#31393b] text-[#ffffff] border-[#31393b] font-bold'
+                              : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/35 hover:border-[#e16236]'
                           }`}
                         >
                           2 ซม. (มาตรฐาน)
@@ -9205,8 +9209,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           onClick={() => updateLayout({ paymentBoxHeight: 94.5, qrSize: 72, autoFitQr: true })}
                           className={`text-[10px] px-2 py-0.5 rounded border transition-colors cursor-pointer ${
                             Math.abs((layoutSettings.paymentBoxHeight || 75.6) - 94.5) < 1
-                              ? 'bg-neutral-900 text-white border-neutral-900 font-bold'
-                              : 'bg-white text-neutral-600 border-neutral-200 hover:bg-neutral-100'
+                              ? 'bg-[#31393b] text-[#ffffff] border-[#31393b] font-bold'
+                              : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/35 hover:border-[#e16236]'
                           }`}
                         >
                           2.5 ซม.
@@ -9216,8 +9220,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           onClick={() => updateLayout({ paymentBoxHeight: 113.4, qrSize: 90, autoFitQr: true })}
                           className={`text-[10px] px-2 py-0.5 rounded border transition-colors cursor-pointer ${
                             Math.abs((layoutSettings.paymentBoxHeight || 75.6) - 113.4) < 1
-                              ? 'bg-neutral-900 text-white border-neutral-900 font-bold'
-                              : 'bg-white text-neutral-600 border-neutral-200 hover:bg-neutral-100'
+                              ? 'bg-[#31393b] text-[#ffffff] border-[#31393b] font-bold'
+                              : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/35 hover:border-[#e16236]'
                           }`}
                         >
                           3 ซม.
@@ -9228,26 +9232,26 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                 </div>
               </div>
 
-              <div className="space-y-3 pt-3 border-t border-neutral-200">
+              <div className="space-y-3 pt-3 border-t border-[#999ca3]/25">
 
                 <div className="flex flex-wrap items-center justify-between gap-1">
-                  <div className="flex items-center gap-1.5 font-semibold text-neutral-800 text-xs">
-                    <PenTool className="w-3.5 h-3.5 text-neutral-800" />
+                  <div className="flex items-center gap-1.5 font-semibold text-[#000000] text-xs">
+                    <PenTool className="w-3.5 h-3.5 text-[#e16236]" />
                     <span>ข้อมูลผู้ลงนาม & รูปภาพลายเซ็น (Signatures & Approval Setup)</span>
                   </div>
-                  <span className="text-[11px] text-neutral-500">
+                  <span className="text-[11px] text-[#999ca3]">
                     💡 หากอัปโหลดรูปลายเซ็น ระบบจะแสดงภาพลายเซ็นแทนตัวหนังสือชื่อในเอกสาร A4 ทันที
                   </span>
                 </div>
 
                 {/* Signature Image Height & Grid Layout Controller Bar */}
-                <div className="p-3 bg-neutral-50/90 border border-neutral-200 rounded-xl space-y-2.5 text-xs">
+                <div className="p-3 bg-[#f8f9fa] border border-[#999ca3]/35 rounded-xl space-y-2.5 text-xs">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="text-[11.5px] font-semibold text-neutral-700 whitespace-nowrap flex items-center gap-1">
+                      <span className="text-[11.5px] font-semibold text-[#31393b] whitespace-nowrap flex items-center gap-1">
                         📏 ขนาดความสูงช่องลายเซ็น:
                       </span>
-                      <span className="font-mono font-bold text-neutral-900 bg-white border border-neutral-200 px-2 py-0.5 rounded text-xs">
+                      <span className="font-mono font-bold text-[#e16236] bg-[#e16236]/10 border border-[#e16236]/30 px-2 py-0.5 rounded text-xs tabular-nums">
                         {layoutSettings.signatureHeight || 32}px
                       </span>
                     </div>
@@ -9258,7 +9262,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         max="64"
                         value={layoutSettings.signatureHeight || 32}
                         onChange={(e) => updateLayout({ signatureHeight: Number(e.target.value) })}
-                        className="w-full accent-neutral-900 cursor-pointer"
+                        className="w-full accent-[#e16236] cursor-pointer"
                       />
                       <div className="flex items-center gap-1 shrink-0">
                         {[
@@ -9271,10 +9275,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             key={item.val}
                             type="button"
                             onClick={() => updateLayout({ signatureHeight: item.val })}
-                            className={`px-2 py-0.5 text-[10.5px] rounded border font-medium transition-colors ${
+                            className={`px-2 py-0.5 text-[10.5px] rounded border font-medium transition-colors cursor-pointer ${
                               (layoutSettings.signatureHeight || 32) === item.val
-                                ? 'bg-neutral-900 text-white border-neutral-900'
-                                : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-100'
+                                ? 'bg-[#31393b] text-[#ffffff] border-[#31393b] font-bold'
+                                : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/55 hover:border-[#e16236]'
                             }`}
                           >
                             {item.label} ({item.val}px)
@@ -9285,9 +9289,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   </div>
 
                   {/* Grid Columns Layout Selector */}
-                  <div className="pt-2 border-t border-neutral-200/80 flex flex-wrap items-center justify-between gap-2">
+                  <div className="pt-2 border-t border-[#999ca3]/25 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="text-[11.5px] font-semibold text-neutral-700">
+                      <span className="text-[11.5px] font-semibold text-[#31393b]">
                         📐 การจัดวางคอลัมน์ตารางลายเซ็น (Signature Columns Layout):
                       </span>
                     </div>
@@ -9304,10 +9308,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             key={colOpt.label}
                             type="button"
                             onClick={() => updateLayout({ signatureGridCols: colOpt.id as any })}
-                            className={`px-2.5 py-1 text-[11px] rounded-md font-medium border transition-colors ${
+                            className={`px-2.5 py-1 text-[11px] rounded-md font-medium border transition-colors cursor-pointer ${
                               isSelected
-                                ? 'bg-neutral-900 text-white border-neutral-900 font-bold shadow-2xs'
-                                : 'bg-white text-neutral-700 border-neutral-300 hover:bg-neutral-100'
+                                ? 'bg-[#31393b] text-[#ffffff] border-[#31393b] font-bold shadow-2xs'
+                                : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/55 hover:border-[#e16236]'
                             }`}
                           >
                             {colOpt.label}
@@ -9321,26 +9325,26 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
                   {/* Card 1: Received By / Customer Signature (Image 2) */}
                   <div className={`p-3 rounded-lg border transition-all flex flex-col justify-between space-y-2.5 ${
-                    receivedByEnabled ? 'bg-neutral-50/80 border-neutral-300' : 'bg-neutral-100/50 border-neutral-200 opacity-60'
+                    receivedByEnabled ? 'bg-[#ffffff] border-[#999ca3]/45 shadow-2xs' : 'bg-[#f8f9fa] border-[#999ca3]/30 opacity-60'
                   }`}>
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
-                        <label className="flex items-center gap-1.5 cursor-pointer font-semibold text-neutral-800 text-[11.5px]">
+                        <label className="flex items-center gap-1.5 cursor-pointer font-semibold text-[#000000] text-[11.5px]">
                           <input
                             type="checkbox"
                             checked={receivedByEnabled}
                             onChange={(e) => setReceivedByEnabled(e.target.checked)}
-                            className="rounded text-neutral-900 focus:ring-0 w-3.5 h-3.5 cursor-pointer"
+                            className="rounded accent-[#e16236] focus:ring-0 w-3.5 h-3.5 cursor-pointer"
                           />
-                          <UserCheck className="w-3.5 h-3.5 text-blue-600" />
+                          <UserCheck className="w-3.5 h-3.5 text-[#e16236]" />
                           <span>1. ผู้รับบริการ (Received By)</span>
                         </label>
                         <span className={`text-[10px] px-1.5 py-0.2 rounded font-medium border ${
                           receivedByMode === 'handwrite'
-                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            ? 'bg-[#e16236]/10 text-[#e16236] border-[#e16236]/30'
                             : receivedBySignatureUrl
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : 'bg-neutral-100 text-neutral-600 border-neutral-200'
+                            ? 'bg-[#31393b] text-[#ffffff] border-[#31393b]'
+                            : 'bg-[#f8f9fa] text-[#31393b] border-[#999ca3]/35'
                         }`}>
                           {receivedByMode === 'handwrite' ? '✍️ เซ็นสด' : receivedBySignatureUrl ? '🖼️ มีภาพ' : '📝 พิมพ์ชื่อ'}
                         </span>
@@ -9348,7 +9352,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                       {/* Custom Title / Role */}
                       <div className="mb-1.5">
-                        <label className="block text-[10px] text-neutral-500 font-medium mb-0.5">
+                        <label className="block text-[10px] text-[#999ca3] font-medium mb-0.5">
                           ข้อความตำแหน่ง/หัวข้อ:
                         </label>
                         <input
@@ -9356,13 +9360,13 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           value={receivedByTitle}
                           onChange={(e) => setReceivedByTitle(e.target.value)}
                           placeholder="เช่น ผู้รับบริการ/Received By"
-                          className="w-full px-2 py-1 bg-white border border-neutral-300 rounded text-xs text-neutral-800 font-medium"
+                          className="w-full px-2 py-1 bg-[#ffffff] border border-[#999ca3]/55 rounded text-xs text-[#000000] font-medium focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                         />
                       </div>
 
                       {/* Signer Name Input */}
                       <div className="mb-2">
-                        <label className="block text-[10px] text-neutral-500 font-medium mb-0.5">
+                        <label className="block text-[10px] text-[#999ca3] font-medium mb-0.5">
                           ชื่อผู้รับบริการ (ในวงเล็บ):
                         </label>
                         <input
@@ -9370,23 +9374,23 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           value={receivedByName}
                           onChange={(e) => setReceivedByName(e.target.value)}
                           placeholder="เช่น คุณดนยา โอฬาริกเดช หรือเว้นว่าง..."
-                          className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-md bg-white text-xs font-semibold text-neutral-900 focus:ring-1 focus:ring-neutral-800"
+                          className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-md bg-[#ffffff] text-xs font-semibold text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                         />
                       </div>
 
                       {/* Mode Switcher */}
                       <div className="mb-2">
-                        <label className="block text-[10px] text-neutral-500 font-medium mb-0.5">
+                        <label className="block text-[10px] text-[#999ca3] font-medium mb-0.5">
                           รูปแบบการลงนาม:
                         </label>
-                        <div className="grid grid-cols-3 gap-1 bg-neutral-200/60 p-0.5 rounded-md">
+                        <div className="grid grid-cols-3 gap-1 bg-[#f8f9fa] border border-[#999ca3]/30 p-0.5 rounded-md">
                           <button
                             type="button"
                             onClick={() => setReceivedByMode('handwrite')}
-                            className={`py-1 text-[10px] rounded font-medium transition-all ${
+                            className={`py-1 text-[10px] rounded font-medium transition-all cursor-pointer ${
                               receivedByMode === 'handwrite'
-                                ? 'bg-white text-neutral-900 font-bold shadow-2xs'
-                                : 'text-neutral-600 hover:text-neutral-900'
+                                ? 'bg-[#31393b] text-[#ffffff] font-bold shadow-2xs'
+                                : 'text-[#31393b] hover:text-[#000000]'
                             }`}
                           >
                             ✍️ เซ็นสด
@@ -9394,10 +9398,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           <button
                             type="button"
                             onClick={() => setReceivedByMode('image')}
-                            className={`py-1 text-[10px] rounded font-medium transition-all ${
+                            className={`py-1 text-[10px] rounded font-medium transition-all cursor-pointer ${
                               receivedByMode === 'image'
-                                ? 'bg-white text-neutral-900 font-bold shadow-2xs'
-                                : 'text-neutral-600 hover:text-neutral-900'
+                                ? 'bg-[#31393b] text-[#ffffff] font-bold shadow-2xs'
+                                : 'text-[#31393b] hover:text-[#000000]'
                             }`}
                           >
                             🖼️ ใส่ภาพ
@@ -9405,10 +9409,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           <button
                             type="button"
                             onClick={() => setReceivedByMode('text')}
-                            className={`py-1 text-[10px] rounded font-medium transition-all ${
+                            className={`py-1 text-[10px] rounded font-medium transition-all cursor-pointer ${
                               receivedByMode === 'text'
-                                ? 'bg-white text-neutral-900 font-bold shadow-2xs'
-                                : 'text-neutral-600 hover:text-neutral-900'
+                                ? 'bg-[#31393b] text-[#ffffff] font-bold shadow-2xs'
+                                : 'text-[#31393b] hover:text-[#000000]'
                             }`}
                           >
                             📝 พิมพ์ชื่อ
@@ -9431,7 +9435,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       {receivedByMode === 'image' && (
                         <div className="mb-2">
                           {receivedBySignatureUrl ? (
-                            <div className="relative bg-white border border-neutral-200 rounded-md p-1.5 flex flex-col items-center justify-center">
+                            <div className="relative bg-[#f8f9fa] border border-[#999ca3]/35 rounded-md p-1.5 flex flex-col items-center justify-center">
                               <img
                                 src={receivedBySignatureUrl}
                                 alt="Received Signature"
@@ -9441,7 +9445,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => receivedBySigInputRef.current?.click()}
-                                  className="flex-1 text-[10px] py-0.5 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 rounded text-center"
+                                  className="flex-1 text-[10px] py-0.5 bg-[#ffffff] hover:border-[#e16236] border border-[#999ca3]/35 text-[#31393b] rounded text-center cursor-pointer transition-colors"
                                 >
                                   เปลี่ยนภาพ
                                 </button>
@@ -9453,7 +9457,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                       setReceivedBySignatureUrl(inverted);
                                     } catch (e) {}
                                   }}
-                                  className="px-1.5 py-0.5 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 rounded text-[9.5px]"
+                                  className="px-1.5 py-0.5 bg-[#ffffff] hover:border-[#e16236] border border-[#999ca3]/35 text-[#31393b] rounded text-[9.5px] cursor-pointer transition-colors"
                                   title="สลับสี (ขาว/ดำ)"
                                 >
                                   🔄 สลับสี
@@ -9467,7 +9471,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                       setReceivedBySignatureUrl(compacted);
                                     } catch (e) {}
                                   }}
-                                  className="px-1.5 py-0.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded text-[9.5px]"
+                                  className="px-1.5 py-0.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded text-[9.5px] cursor-pointer"
                                   title="ลบพื้นหลังขาว/เทาให้โปร่งใส"
                                 >
                                   ✨ ตัดพื้นหลัง
@@ -9478,7 +9482,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                     setReceivedBySignatureUrl('');
                                     setReceivedByMode('handwrite');
                                   }}
-                                  className="px-1.5 py-0.5 bg-red-50 hover:bg-red-100 text-red-600 rounded text-[10px]"
+                                  className="px-1.5 py-0.5 bg-red-50 hover:bg-red-100 text-red-600 rounded text-[10px] cursor-pointer"
                                   title="ลบภาพและเปลี่ยนเป็นเว้นเขียนสด"
                                 >
                                   <Trash2 className="w-3 h-3" />
@@ -9489,9 +9493,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             <button
                               type="button"
                               onClick={() => receivedBySigInputRef.current?.click()}
-                              className="w-full py-1.5 px-2 border border-dashed border-neutral-300 hover:border-neutral-500 rounded-md bg-white text-neutral-600 flex items-center justify-center gap-1 text-[10.5px]"
+                              className="w-full py-1.5 px-2 border border-dashed border-[#999ca3]/65 hover:border-[#e16236] rounded-md bg-[#ffffff] text-[#31393b] flex items-center justify-center gap-1 text-[10.5px] cursor-pointer transition-colors"
                             >
-                              <Upload className="w-3 h-3 text-neutral-500" />
+                              <Upload className="w-3 h-3 text-[#e16236]" />
                               <span>อัปโหลดภาพลายเซ็น</span>
                             </button>
                           )}
@@ -9499,22 +9503,22 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       )}
 
                       {/* Date input */}
-                      <div className="pt-1.5 border-t border-neutral-200/60">
-                        <div className="flex items-center justify-between mb-0.5 text-[10px] text-neutral-500">
+                      <div className="pt-1.5 border-t border-[#999ca3]/25">
+                        <div className="flex items-center justify-between mb-0.5 text-[10px] text-[#999ca3]">
                           <span>วันที่ลงนาม (Date):</span>
                           <div className="flex gap-1">
                             <button
                               type="button"
                               onClick={() => setReceivedByDate(new Date().toISOString().split('T')[0])}
-                              className="text-[9.5px] text-blue-600 hover:underline"
+                              className="text-[9.5px] text-[#e16236] hover:underline font-semibold cursor-pointer"
                             >
                               วันนี้
                             </button>
-                            <span className="text-neutral-300">|</span>
+                            <span className="text-[#999ca3]/50">|</span>
                             <button
                               type="button"
                               onClick={() => setReceivedByDate('')}
-                              className="text-[9.5px] text-neutral-400 hover:text-neutral-600"
+                              className="text-[9.5px] text-[#999ca3] hover:text-[#31393b] cursor-pointer"
                             >
                               เว้นว่าง
                             </button>
@@ -9524,7 +9528,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           type="date"
                           value={receivedByDate}
                           onChange={(e) => setReceivedByDate(e.target.value)}
-                          className="w-full px-2 py-1 bg-white border border-neutral-300 rounded text-xs font-mono"
+                          className="w-full px-2 py-1 bg-[#ffffff] border border-[#999ca3]/55 rounded text-xs font-mono text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                         />
                       </div>
                     </div>
@@ -9532,26 +9536,26 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                   {/* Card 2: Prepared By */}
                   <div className={`p-3 rounded-lg border transition-all flex flex-col justify-between space-y-2.5 ${
-                    preparedByEnabled ? 'bg-neutral-50/80 border-neutral-300' : 'bg-neutral-100/50 border-neutral-200 opacity-60'
+                    preparedByEnabled ? 'bg-[#ffffff] border-[#999ca3]/45 shadow-2xs' : 'bg-[#f8f9fa] border-[#999ca3]/30 opacity-60'
                   }`}>
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
-                        <label className="flex items-center gap-1.5 cursor-pointer font-semibold text-neutral-800 text-[11.5px]">
+                        <label className="flex items-center gap-1.5 cursor-pointer font-semibold text-[#000000] text-[11.5px]">
                           <input
                             type="checkbox"
                             checked={preparedByEnabled}
                             onChange={(e) => setPreparedByEnabled(e.target.checked)}
-                            className="rounded text-neutral-900 focus:ring-0 w-3.5 h-3.5 cursor-pointer"
+                            className="rounded accent-[#e16236] focus:ring-0 w-3.5 h-3.5 cursor-pointer"
                           />
-                          <UserCheck className="w-3.5 h-3.5 text-neutral-700" />
+                          <UserCheck className="w-3.5 h-3.5 text-[#31393b]" />
                           <span>2. ผู้จัดทำ (Prepared By)</span>
                         </label>
                         <span className={`text-[10px] px-1.5 py-0.2 rounded font-medium border ${
                           preparedByMode === 'handwrite'
-                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            ? 'bg-[#e16236]/10 text-[#e16236] border-[#e16236]/30'
                             : preparedBySignatureUrl
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : 'bg-neutral-100 text-neutral-600 border-neutral-200'
+                            ? 'bg-[#31393b] text-[#ffffff] border-[#31393b]'
+                            : 'bg-[#f8f9fa] text-[#31393b] border-[#999ca3]/35'
                         }`}>
                           {preparedByMode === 'handwrite' ? '✍️ เซ็นสด' : preparedBySignatureUrl ? '🖼️ มีภาพ' : '📝 พิมพ์ชื่อ'}
                         </span>
@@ -9559,27 +9563,27 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                       {/* Title input */}
                       <div className="mb-1.5">
-                        <label className="block text-[10px] text-neutral-500 font-medium mb-0.5">
+                        <label className="block text-[10px] text-[#999ca3] font-medium mb-0.5">
                           ข้อความตำแหน่ง/หัวข้อ:
                         </label>
                         <input
                           type="text"
                           value={preparedByTitle}
                           onChange={(e) => setPreparedByTitle(e.target.value)}
-                          className="w-full px-2 py-1 bg-white border border-neutral-300 rounded text-xs text-neutral-800 font-medium"
+                          className="w-full px-2 py-1 bg-[#ffffff] border border-[#999ca3]/55 rounded text-xs text-[#000000] font-medium focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                         />
                       </div>
 
                       {/* Preset Dropdown with Manage Button */}
                       <div className="mb-1.5">
                         <div className="flex items-center justify-between mb-0.5">
-                          <label className="block text-[10px] text-neutral-500 font-medium">
+                          <label className="block text-[10px] text-[#999ca3] font-medium">
                             เลือกจากรายชื่อมาตรฐาน:
                           </label>
                           <button
                             type="button"
                             onClick={() => setIsManagePreparedByModalOpen(true)}
-                            className="text-[9.5px] text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-0.5 font-medium cursor-pointer"
+                            className="text-[9.5px] text-[#e16236] hover:text-[#c95128] hover:underline flex items-center gap-0.5 font-semibold cursor-pointer"
                             title="แก้ไขชื่อ, ลายเซ็น, ลบชื่อที่ไม่ต้องการ, หรือเพิ่มคนใหม่"
                           >
                             <Settings className="w-2.5 h-2.5" />
@@ -9593,7 +9597,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                               : findPreparedPreset(preparedBy, preparedByPresets)?.name || 'custom'
                           }
                           onChange={(e) => handleSelectPreparedByPreset(e.target.value)}
-                          className="w-full px-2 py-1 bg-white border border-neutral-300 rounded text-xs text-neutral-800 focus:ring-1 focus:ring-neutral-800 font-medium cursor-pointer"
+                          className="w-full px-2 py-1 bg-[#ffffff] border border-[#999ca3]/55 rounded text-xs text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] font-medium cursor-pointer"
                         >
                           {preparedByPresets.map((preset) => (
                             <option key={preset.name} value={preset.name}>
@@ -9606,7 +9610,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                       {/* Custom/Editable Name Input */}
                       <div className="mb-2">
-                        <label className="block text-[10px] text-neutral-500 font-medium mb-0.5">
+                        <label className="block text-[10px] text-[#999ca3] font-medium mb-0.5">
                           ชื่อที่แสดงในเอกสาร:
                         </label>
                         <input
@@ -9614,23 +9618,23 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           value={preparedBy}
                           onChange={(e) => setPreparedBy(e.target.value)}
                           placeholder="พิมพ์ชื่อ-นามสกุล..."
-                          className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-md bg-white text-xs focus:ring-1 focus:ring-neutral-800"
+                          className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-md bg-[#ffffff] text-xs text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                         />
                       </div>
 
                       {/* Mode Switcher */}
                       <div className="mb-2">
-                        <label className="block text-[10px] text-neutral-500 font-medium mb-0.5">
+                        <label className="block text-[10px] text-[#999ca3] font-medium mb-0.5">
                           รูปแบบการลงนาม:
                         </label>
-                        <div className="grid grid-cols-3 gap-1 bg-neutral-200/60 p-0.5 rounded-md">
+                        <div className="grid grid-cols-3 gap-1 bg-[#f8f9fa] border border-[#999ca3]/30 p-0.5 rounded-md">
                           <button
                             type="button"
                             onClick={() => setPreparedByMode('handwrite')}
-                            className={`py-1 text-[10px] rounded font-medium transition-all ${
+                            className={`py-1 text-[10px] rounded font-medium transition-all cursor-pointer ${
                               preparedByMode === 'handwrite'
-                                ? 'bg-white text-neutral-900 font-bold shadow-2xs'
-                                : 'text-neutral-600 hover:text-neutral-900'
+                                ? 'bg-[#31393b] text-[#ffffff] font-bold shadow-2xs'
+                                : 'text-[#31393b] hover:text-[#000000]'
                             }`}
                           >
                             ✍️ เซ็นสด
@@ -9638,10 +9642,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           <button
                             type="button"
                             onClick={() => setPreparedByMode('image')}
-                            className={`py-1 text-[10px] rounded font-medium transition-all ${
+                            className={`py-1 text-[10px] rounded font-medium transition-all cursor-pointer ${
                               preparedByMode === 'image'
-                                ? 'bg-white text-neutral-900 font-bold shadow-2xs'
-                                : 'text-neutral-600 hover:text-neutral-900'
+                                ? 'bg-[#31393b] text-[#ffffff] font-bold shadow-2xs'
+                                : 'text-[#31393b] hover:text-[#000000]'
                             }`}
                           >
                             🖼️ ใส่ภาพ
@@ -9649,10 +9653,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           <button
                             type="button"
                             onClick={() => setPreparedByMode('text')}
-                            className={`py-1 text-[10px] rounded font-medium transition-all ${
+                            className={`py-1 text-[10px] rounded font-medium transition-all cursor-pointer ${
                               preparedByMode === 'text'
-                                ? 'bg-white text-neutral-900 font-bold shadow-2xs'
-                                : 'text-neutral-600 hover:text-neutral-900'
+                                ? 'bg-[#31393b] text-[#ffffff] font-bold shadow-2xs'
+                                : 'text-[#31393b] hover:text-[#000000]'
                             }`}
                           >
                             📝 พิมพ์ชื่อ
@@ -9682,7 +9686,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       {preparedByMode === 'image' && (
                         <div className="mb-2">
                           {preparedBySignatureUrl ? (
-                            <div className="relative bg-white border border-neutral-200 rounded-md p-2 flex flex-col items-center justify-center">
+                            <div className="relative bg-[#f8f9fa] border border-[#999ca3]/35 rounded-md p-2 flex flex-col items-center justify-center">
                               <img
                                 src={preparedBySignatureUrl}
                                 alt="Prepared Signature"
@@ -9692,7 +9696,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => preparedBySigInputRef.current?.click()}
-                                  className="flex-1 text-[10px] py-1 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 rounded text-center font-medium transition-colors"
+                                  className="flex-1 text-[10px] py-1 bg-[#ffffff] hover:border-[#e16236] border border-[#999ca3]/35 text-[#31393b] rounded text-center font-medium transition-colors cursor-pointer"
                                 >
                                   เปลี่ยนภาพ
                                 </button>
@@ -9706,7 +9710,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                       saveRoleStaffSignature('preparedBy', preparedBy, compacted);
                                     } catch (e) {}
                                   }}
-                                  className="px-1.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded text-[10px] font-bold"
+                                  className="px-1.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded text-[10px] font-bold cursor-pointer"
                                   title="เปลี่ยนเป็นสีหมึกน้ำเงิน (Blue Pen Ink)"
                                 >
                                   🔵 หมึกน้ำเงิน
@@ -9721,7 +9725,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                       saveRoleStaffSignature('preparedBy', preparedBy, compacted);
                                     } catch (e) {}
                                   }}
-                                  className="px-1.5 py-1 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 rounded text-[10px] font-medium"
+                                  className="px-1.5 py-1 bg-[#ffffff] hover:border-[#31393b] border border-[#999ca3]/35 text-[#000000] rounded text-[10px] font-medium cursor-pointer"
                                   title="เปลี่ยนเป็นสีหมึกดำ (Black Ink)"
                                 >
                                   ⚫ หมึกดำ
@@ -9736,7 +9740,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                       saveRoleStaffSignature('preparedBy', preparedBy, compacted);
                                     } catch (e) {}
                                   }}
-                                  className="px-1.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded text-[10px] font-medium"
+                                  className="px-1.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded text-[10px] font-medium cursor-pointer"
                                   title="ลบพื้นหลังขาว/เทาให้โปร่งใส"
                                 >
                                   ✨ ตัดพื้นหลัง
@@ -9751,7 +9755,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                       saveRoleStaffSignature('preparedBy', preparedBy, compacted);
                                     } catch (e) {}
                                   }}
-                                  className="px-1.5 py-1 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 rounded text-[10px] font-medium"
+                                  className="px-1.5 py-1 bg-[#ffffff] hover:border-[#e16236] border border-[#999ca3]/35 text-[#31393b] rounded text-[10px] font-medium cursor-pointer"
                                   title="สลับสี (กรณีภาพเป็นสีขาวบนพื้นดำ)"
                                 >
                                   🔄 สลับสี
@@ -9762,7 +9766,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                     setPreparedBySignatureUrl('');
                                     saveRoleStaffSignature('preparedBy', preparedBy, '');
                                   }}
-                                  className="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-600 rounded text-[10px] font-medium transition-colors"
+                                  className="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-600 rounded text-[10px] font-medium transition-colors cursor-pointer"
                                   title="ลบรูปลายเซ็นและกลับไปใช้ข้อความชื่อ"
                                 >
                                   <Trash2 className="w-3 h-3" />
@@ -9774,9 +9778,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                               <button
                                 type="button"
                                 onClick={() => preparedBySigInputRef.current?.click()}
-                                className="w-full py-2 px-2 border border-dashed border-neutral-300 hover:border-neutral-500 rounded-md bg-white hover:bg-neutral-50 text-neutral-600 flex items-center justify-center gap-1.5 transition-colors text-[11px]"
+                                className="w-full py-2 px-2 border border-dashed border-[#999ca3]/65 hover:border-[#e16236] rounded-md bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] flex items-center justify-center gap-1.5 transition-colors text-[11px] cursor-pointer"
                               >
-                                <Upload className="w-3.5 h-3.5 text-neutral-500" />
+                                <Upload className="w-3.5 h-3.5 text-[#e16236]" />
                                 <span>อัปโหลดรูปลายเซ็น</span>
                               </button>
                               {findPreparedPreset(preparedBy, preparedByPresets) && (
@@ -9790,7 +9794,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                       setPreparedByMode('image');
                                     }
                                   }}
-                                  className="w-full py-1 text-[10.5px] text-blue-600 hover:text-blue-800 hover:underline font-medium text-center"
+                                  className="w-full py-1 text-[10.5px] text-[#e16236] hover:text-[#c95128] hover:underline font-medium text-center cursor-pointer"
                                 >
                                   ⚡ โหลดรูปลายเซ็น Preset ของ {preparedBy}
                                 </button>
@@ -9801,22 +9805,22 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       )}
 
                       {/* Date input */}
-                      <div className="pt-1.5 border-t border-neutral-200/60">
-                        <div className="flex items-center justify-between mb-0.5 text-[10px] text-neutral-500">
+                      <div className="pt-1.5 border-t border-[#999ca3]/25">
+                        <div className="flex items-center justify-between mb-0.5 text-[10px] text-[#999ca3]">
                           <span>วันที่ลงนาม (Date):</span>
                           <div className="flex gap-1">
                             <button
                               type="button"
                               onClick={() => setPreparedByDate(new Date().toISOString().split('T')[0])}
-                              className="text-[9.5px] text-blue-600 hover:underline"
+                              className="text-[9.5px] text-[#e16236] hover:underline font-semibold cursor-pointer"
                             >
                               วันนี้
                             </button>
-                            <span className="text-neutral-300">|</span>
+                            <span className="text-[#999ca3]/50">|</span>
                             <button
                               type="button"
                               onClick={() => setPreparedByDate('')}
-                              className="text-[9.5px] text-neutral-400 hover:text-neutral-600"
+                              className="text-[9.5px] text-[#999ca3] hover:text-[#31393b] cursor-pointer"
                             >
                               เว้นว่าง
                             </button>
@@ -9826,7 +9830,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           type="date"
                           value={preparedByDate}
                           onChange={(e) => setPreparedByDate(e.target.value)}
-                          className="w-full px-2 py-1 bg-white border border-neutral-300 rounded text-xs font-mono"
+                          className="w-full px-2 py-1 bg-[#ffffff] border border-[#999ca3]/55 rounded text-xs font-mono text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                         />
                       </div>
                     </div>
@@ -9834,26 +9838,26 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                   {/* Card 3: Approved By */}
                   <div className={`p-3 rounded-lg border transition-all flex flex-col justify-between space-y-2.5 ${
-                    approvedByEnabled ? 'bg-neutral-50/80 border-neutral-300' : 'bg-neutral-100/50 border-neutral-200 opacity-60'
+                    approvedByEnabled ? 'bg-[#ffffff] border-[#999ca3]/45 shadow-2xs' : 'bg-[#f8f9fa] border-[#999ca3]/30 opacity-60'
                   }`}>
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
-                        <label className="flex items-center gap-1.5 cursor-pointer font-semibold text-neutral-800 text-[11.5px]">
+                        <label className="flex items-center gap-1.5 cursor-pointer font-semibold text-[#000000] text-[11.5px]">
                           <input
                             type="checkbox"
                             checked={approvedByEnabled}
                             onChange={(e) => setApprovedByEnabled(e.target.checked)}
-                            className="rounded text-neutral-900 focus:ring-0 w-3.5 h-3.5 cursor-pointer"
+                            className="rounded accent-[#e16236] focus:ring-0 w-3.5 h-3.5 cursor-pointer"
                           />
-                          <UserCheck className="w-3.5 h-3.5 text-neutral-700" />
+                          <UserCheck className="w-3.5 h-3.5 text-[#31393b]" />
                           <span>3. ผู้ตรวจสอบ (Approved By)</span>
                         </label>
                         <span className={`text-[10px] px-1.5 py-0.2 rounded font-medium border ${
                           approvedByMode === 'handwrite'
-                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            ? 'bg-[#e16236]/10 text-[#e16236] border-[#e16236]/30'
                             : approvedBySignatureUrl
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : 'bg-neutral-100 text-neutral-600 border-neutral-200'
+                            ? 'bg-[#31393b] text-[#ffffff] border-[#31393b]'
+                            : 'bg-[#f8f9fa] text-[#31393b] border-[#999ca3]/35'
                         }`}>
                           {approvedByMode === 'handwrite' ? '✍️ เซ็นสด' : approvedBySignatureUrl ? '🖼️ มีภาพ' : '📝 พิมพ์ชื่อ'}
                         </span>
@@ -9861,20 +9865,20 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                       {/* Title input */}
                       <div className="mb-1.5">
-                        <label className="block text-[10px] text-neutral-500 font-medium mb-0.5">
+                        <label className="block text-[10px] text-[#999ca3] font-medium mb-0.5">
                           ข้อความตำแหน่ง/หัวข้อ:
                         </label>
                         <input
                           type="text"
                           value={approvedByTitle}
                           onChange={(e) => setApprovedByTitle(e.target.value)}
-                          className="w-full px-2 py-1 bg-white border border-neutral-300 rounded text-xs text-neutral-800 font-medium"
+                          className="w-full px-2 py-1 bg-[#ffffff] border border-[#999ca3]/55 rounded text-xs text-[#000000] font-medium focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                         />
                       </div>
 
                       {/* Preset Dropdown */}
                       <div className="mb-1.5">
-                        <label className="block text-[10px] text-neutral-500 font-medium mb-0.5">
+                        <label className="block text-[10px] text-[#999ca3] font-medium mb-0.5">
                           เลือกจากรายชื่อมาตรฐาน (Preset):
                         </label>
                         <select
@@ -9884,7 +9888,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                               : 'custom'
                           }
                           onChange={(e) => handleSelectApprovedByPreset(e.target.value)}
-                          className="w-full px-2 py-1 bg-white border border-neutral-300 rounded text-xs text-neutral-800 focus:ring-1 focus:ring-neutral-800 font-medium cursor-pointer"
+                          className="w-full px-2 py-1 bg-[#ffffff] border border-[#999ca3]/55 rounded text-xs text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] font-medium cursor-pointer"
                         >
                           {PRESET_APPROVED_BY.map((preset) => (
                             <option key={preset.name} value={preset.name}>
@@ -9897,7 +9901,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                       {/* Custom/Editable Name Input */}
                       <div className="mb-2">
-                        <label className="block text-[10px] text-neutral-500 font-medium mb-0.5">
+                        <label className="block text-[10px] text-[#999ca3] font-medium mb-0.5">
                           ชื่อที่แสดงในเอกสาร:
                         </label>
                         <input
@@ -9905,23 +9909,23 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           value={approvedBy}
                           onChange={(e) => setApprovedBy(e.target.value)}
                           placeholder="พิมพ์ชื่อ-นามสกุล..."
-                          className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-md bg-white text-xs focus:ring-1 focus:ring-neutral-800"
+                          className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-md bg-[#ffffff] text-xs text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                         />
                       </div>
 
                       {/* Mode Switcher */}
                       <div className="mb-2">
-                        <label className="block text-[10px] text-neutral-500 font-medium mb-0.5">
+                        <label className="block text-[10px] text-[#999ca3] font-medium mb-0.5">
                           รูปแบบการลงนาม:
                         </label>
-                        <div className="grid grid-cols-3 gap-1 bg-neutral-200/60 p-0.5 rounded-md">
+                        <div className="grid grid-cols-3 gap-1 bg-[#f8f9fa] border border-[#999ca3]/30 p-0.5 rounded-md">
                           <button
                             type="button"
                             onClick={() => setApprovedByMode('handwrite')}
-                            className={`py-1 text-[10px] rounded font-medium transition-all ${
+                            className={`py-1 text-[10px] rounded font-medium transition-all cursor-pointer ${
                               approvedByMode === 'handwrite'
-                                ? 'bg-white text-neutral-900 font-bold shadow-2xs'
-                                : 'text-neutral-600 hover:text-neutral-900'
+                                ? 'bg-[#31393b] text-[#ffffff] font-bold shadow-2xs'
+                                : 'text-[#31393b] hover:text-[#000000]'
                             }`}
                           >
                             ✍️ เซ็นสด
@@ -9929,10 +9933,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           <button
                             type="button"
                             onClick={() => setApprovedByMode('image')}
-                            className={`py-1 text-[10px] rounded font-medium transition-all ${
+                            className={`py-1 text-[10px] rounded font-medium transition-all cursor-pointer ${
                               approvedByMode === 'image'
-                                ? 'bg-white text-neutral-900 font-bold shadow-2xs'
-                                : 'text-neutral-600 hover:text-neutral-900'
+                                ? 'bg-[#31393b] text-[#ffffff] font-bold shadow-2xs'
+                                : 'text-[#31393b] hover:text-[#000000]'
                             }`}
                           >
                             🖼️ ใส่ภาพ
@@ -9940,10 +9944,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           <button
                             type="button"
                             onClick={() => setApprovedByMode('text')}
-                            className={`py-1 text-[10px] rounded font-medium transition-all ${
+                            className={`py-1 text-[10px] rounded font-medium transition-all cursor-pointer ${
                               approvedByMode === 'text'
-                                ? 'bg-white text-neutral-900 font-bold shadow-2xs'
-                                : 'text-neutral-600 hover:text-neutral-900'
+                                ? 'bg-[#31393b] text-[#ffffff] font-bold shadow-2xs'
+                                : 'text-[#31393b] hover:text-[#000000]'
                             }`}
                           >
                             📝 พิมพ์ชื่อ
@@ -9973,7 +9977,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       {approvedByMode === 'image' && (
                         <div className="mb-2">
                           {approvedBySignatureUrl ? (
-                            <div className="relative bg-white border border-neutral-200 rounded-md p-2 flex flex-col items-center justify-center">
+                            <div className="relative bg-[#f8f9fa] border border-[#999ca3]/35 rounded-md p-2 flex flex-col items-center justify-center">
                               <img
                                 src={approvedBySignatureUrl}
                                 alt="Approved Signature"
@@ -9983,7 +9987,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => approvedBySigInputRef.current?.click()}
-                                  className="flex-1 text-[10px] py-1 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 rounded text-center font-medium transition-colors"
+                                  className="flex-1 text-[10px] py-1 bg-[#ffffff] hover:border-[#e16236] border border-[#999ca3]/35 text-[#31393b] rounded text-center font-medium transition-colors cursor-pointer"
                                 >
                                   เปลี่ยนภาพ
                                 </button>
@@ -9997,7 +10001,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                       saveRoleStaffSignature('approvedBy', approvedBy, compacted);
                                     } catch (e) {}
                                   }}
-                                  className="px-1.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded text-[10px] font-bold"
+                                  className="px-1.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded text-[10px] font-bold cursor-pointer"
                                   title="เปลี่ยนเป็นสีหมึกน้ำเงิน (Blue Pen Ink)"
                                 >
                                   🔵 หมึกน้ำเงิน
@@ -10012,7 +10016,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                       saveRoleStaffSignature('approvedBy', approvedBy, compacted);
                                     } catch (e) {}
                                   }}
-                                  className="px-1.5 py-1 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 rounded text-[10px] font-medium"
+                                  className="px-1.5 py-1 bg-[#ffffff] hover:border-[#31393b] border border-[#999ca3]/35 text-[#000000] rounded text-[10px] font-medium cursor-pointer"
                                   title="เปลี่ยนเป็นสีหมึกดำ (Black Ink)"
                                 >
                                   ⚫ หมึกดำ
@@ -10027,7 +10031,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                       saveRoleStaffSignature('approvedBy', approvedBy, compacted);
                                     } catch (e) {}
                                   }}
-                                  className="px-1.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded text-[10px] font-medium"
+                                  className="px-1.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded text-[10px] font-medium cursor-pointer"
                                   title="ลบพื้นหลังขาว/เทาให้โปร่งใส"
                                 >
                                   ✨ ตัดพื้นหลัง
@@ -10042,7 +10046,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                       saveRoleStaffSignature('approvedBy', approvedBy, compacted);
                                     } catch (e) {}
                                   }}
-                                  className="px-1.5 py-1 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 rounded text-[10px] font-medium"
+                                  className="px-1.5 py-1 bg-[#ffffff] hover:border-[#e16236] border border-[#999ca3]/35 text-[#31393b] rounded text-[10px] font-medium cursor-pointer"
                                   title="สลับสี (กรณีภาพเป็นสีขาวบนพื้นดำ)"
                                 >
                                   🔄 สลับสี
@@ -10053,7 +10057,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                     setApprovedBySignatureUrl('');
                                     saveRoleStaffSignature('approvedBy', approvedBy, '');
                                   }}
-                                  className="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-600 rounded text-[10px] font-medium transition-colors"
+                                  className="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-600 rounded text-[10px] font-medium transition-colors cursor-pointer"
                                   title="ลบรูปลายเซ็นและกลับไปใช้ข้อความชื่อ"
                                 >
                                   <Trash2 className="w-3 h-3" />
@@ -10065,9 +10069,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                               <button
                                 type="button"
                                 onClick={() => approvedBySigInputRef.current?.click()}
-                                className="w-full py-2 px-2 border border-dashed border-neutral-300 hover:border-neutral-500 rounded-md bg-white hover:bg-neutral-50 text-neutral-600 flex items-center justify-center gap-1.5 transition-colors text-[11px]"
+                                className="w-full py-2 px-2 border border-dashed border-[#999ca3]/65 hover:border-[#e16236] rounded-md bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] flex items-center justify-center gap-1.5 transition-colors text-[11px] cursor-pointer"
                               >
-                                <Upload className="w-3.5 h-3.5 text-neutral-500" />
+                                <Upload className="w-3.5 h-3.5 text-[#e16236]" />
                                 <span>อัปโหลดรูปลายเซ็น</span>
                               </button>
                               {PRESET_APPROVED_BY.find((p) => p.name === approvedBy) && (
@@ -10081,7 +10085,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                       setApprovedByMode('image');
                                     }
                                   }}
-                                  className="w-full py-1 text-[10.5px] text-blue-600 hover:text-blue-800 hover:underline font-medium text-center"
+                                  className="w-full py-1 text-[10.5px] text-[#e16236] hover:text-[#c95128] hover:underline font-medium text-center cursor-pointer"
                                 >
                                   ⚡ โหลดรูปลายเซ็น Preset ของ {approvedBy}
                                 </button>
@@ -10092,22 +10096,22 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       )}
 
                       {/* Date input */}
-                      <div className="pt-1.5 border-t border-neutral-200/60">
-                        <div className="flex items-center justify-between mb-0.5 text-[10px] text-neutral-500">
+                      <div className="pt-1.5 border-t border-[#999ca3]/25">
+                        <div className="flex items-center justify-between mb-0.5 text-[10px] text-[#999ca3]">
                           <span>วันที่ลงนาม (Date):</span>
                           <div className="flex gap-1">
                             <button
                               type="button"
                               onClick={() => setApprovedByDate(new Date().toISOString().split('T')[0])}
-                              className="text-[9.5px] text-blue-600 hover:underline"
+                              className="text-[9.5px] text-[#e16236] hover:underline font-semibold cursor-pointer"
                             >
                               วันนี้
                             </button>
-                            <span className="text-neutral-300">|</span>
+                            <span className="text-[#999ca3]/50">|</span>
                             <button
                               type="button"
                               onClick={() => setApprovedByDate('')}
-                              className="text-[9.5px] text-neutral-400 hover:text-neutral-600"
+                              className="text-[9.5px] text-[#999ca3] hover:text-[#31393b] cursor-pointer"
                             >
                               เว้นว่าง
                             </button>
@@ -10117,7 +10121,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           type="date"
                           value={approvedByDate}
                           onChange={(e) => setApprovedByDate(e.target.value)}
-                          className="w-full px-2 py-1 bg-white border border-neutral-300 rounded text-xs font-mono"
+                          className="w-full px-2 py-1 bg-[#ffffff] border border-[#999ca3]/55 rounded text-xs font-mono text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                         />
                       </div>
                     </div>
@@ -10125,26 +10129,26 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                   {/* Card 4: Authorized Signature */}
                   <div className={`p-3 rounded-lg border transition-all flex flex-col justify-between space-y-2.5 ${
-                    authorizedEnabled ? 'bg-neutral-50/80 border-neutral-300' : 'bg-neutral-100/50 border-neutral-200 opacity-60'
+                    authorizedEnabled ? 'bg-[#ffffff] border-[#999ca3]/45 shadow-2xs' : 'bg-[#f8f9fa] border-[#999ca3]/30 opacity-60'
                   }`}>
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
-                        <label className="flex items-center gap-1.5 cursor-pointer font-semibold text-neutral-800 text-[11.5px]">
+                        <label className="flex items-center gap-1.5 cursor-pointer font-semibold text-[#000000] text-[11.5px]">
                           <input
                             type="checkbox"
                             checked={authorizedEnabled}
                             onChange={(e) => setAuthorizedEnabled(e.target.checked)}
-                            className="rounded text-neutral-900 focus:ring-0 w-3.5 h-3.5 cursor-pointer"
+                            className="rounded accent-[#e16236] focus:ring-0 w-3.5 h-3.5 cursor-pointer"
                           />
-                          <UserCheck className="w-3.5 h-3.5 text-neutral-700" />
+                          <UserCheck className="w-3.5 h-3.5 text-[#31393b]" />
                           <span>4. ผู้มีอำนาจลงนาม (Authorized)</span>
                         </label>
                         <span className={`text-[10px] px-1.5 py-0.2 rounded font-medium border ${
                           authorizedMode === 'handwrite'
-                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            ? 'bg-[#e16236]/10 text-[#e16236] border-[#e16236]/30'
                             : authorizedSignatureUrl
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : 'bg-neutral-100 text-neutral-600 border-neutral-200'
+                            ? 'bg-[#31393b] text-[#ffffff] border-[#31393b]'
+                            : 'bg-[#f8f9fa] text-[#31393b] border-[#999ca3]/35'
                         }`}>
                           {authorizedMode === 'handwrite' ? '✍️ เซ็นสด' : authorizedSignatureUrl ? '🖼️ มีภาพ' : '📝 พิมพ์ชื่อ'}
                         </span>
@@ -10152,20 +10156,20 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                       {/* Title input */}
                       <div className="mb-1.5">
-                        <label className="block text-[10px] text-neutral-500 font-medium mb-0.5">
+                        <label className="block text-[10px] text-[#999ca3] font-medium mb-0.5">
                           ข้อความตำแหน่ง/หัวข้อ:
                         </label>
                         <input
                           type="text"
                           value={authorizedTitle}
                           onChange={(e) => setAuthorizedTitle(e.target.value)}
-                          className="w-full px-2 py-1 bg-white border border-neutral-300 rounded text-xs text-neutral-800 font-medium"
+                          className="w-full px-2 py-1 bg-[#ffffff] border border-[#999ca3]/55 rounded text-xs text-[#000000] font-medium focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                         />
                       </div>
 
                       {/* Preset Dropdown */}
                       <div className="mb-1.5">
-                        <label className="block text-[10px] text-neutral-500 font-medium mb-0.5">
+                        <label className="block text-[10px] text-[#999ca3] font-medium mb-0.5">
                           เลือกจากรายชื่อมาตรฐาน (Preset):
                         </label>
                         <select
@@ -10175,7 +10179,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                               : 'custom'
                           }
                           onChange={(e) => handleSelectAuthorizedPreset(e.target.value)}
-                          className="w-full px-2 py-1 bg-white border border-neutral-300 rounded text-xs text-neutral-800 focus:ring-1 focus:ring-neutral-800 font-medium cursor-pointer"
+                          className="w-full px-2 py-1 bg-[#ffffff] border border-[#999ca3]/55 rounded text-xs text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] font-medium cursor-pointer"
                         >
                           {PRESET_AUTHORIZED.map((preset) => (
                             <option key={preset.name} value={preset.name}>
@@ -10188,7 +10192,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                       {/* Custom/Editable Name Input */}
                       <div className="mb-2">
-                        <label className="block text-[10px] text-neutral-500 font-medium mb-0.5">
+                        <label className="block text-[10px] text-[#999ca3] font-medium mb-0.5">
                           ชื่อที่แสดงในเอกสาร:
                         </label>
                         <input
@@ -10196,23 +10200,23 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           value={authorizedName}
                           onChange={(e) => setAuthorizedName(e.target.value)}
                           placeholder="พิมพ์ชื่อ-นามสกุล..."
-                          className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-md bg-white text-xs focus:ring-1 focus:ring-neutral-800"
+                          className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-md bg-[#ffffff] text-xs text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                         />
                       </div>
 
                       {/* Mode Switcher */}
                       <div className="mb-2">
-                        <label className="block text-[10px] text-neutral-500 font-medium mb-0.5">
+                        <label className="block text-[10px] text-[#999ca3] font-medium mb-0.5">
                           รูปแบบการลงนาม:
                         </label>
-                        <div className="grid grid-cols-3 gap-1 bg-neutral-200/60 p-0.5 rounded-md">
+                        <div className="grid grid-cols-3 gap-1 bg-[#f8f9fa] border border-[#999ca3]/30 p-0.5 rounded-md">
                           <button
                             type="button"
                             onClick={() => setAuthorizedMode('handwrite')}
-                            className={`py-1 text-[10px] rounded font-medium transition-all ${
+                            className={`py-1 text-[10px] rounded font-medium transition-all cursor-pointer ${
                               authorizedMode === 'handwrite'
-                                ? 'bg-white text-neutral-900 font-bold shadow-2xs'
-                                : 'text-neutral-600 hover:text-neutral-900'
+                                ? 'bg-[#31393b] text-[#ffffff] font-bold shadow-2xs'
+                                : 'text-[#31393b] hover:text-[#000000]'
                             }`}
                           >
                             ✍️ เซ็นสด
@@ -10220,10 +10224,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           <button
                             type="button"
                             onClick={() => setAuthorizedMode('image')}
-                            className={`py-1 text-[10px] rounded font-medium transition-all ${
+                            className={`py-1 text-[10px] rounded font-medium transition-all cursor-pointer ${
                               authorizedMode === 'image'
-                                ? 'bg-white text-neutral-900 font-bold shadow-2xs'
-                                : 'text-neutral-600 hover:text-neutral-900'
+                                ? 'bg-[#31393b] text-[#ffffff] font-bold shadow-2xs'
+                                : 'text-[#31393b] hover:text-[#000000]'
                             }`}
                           >
                             🖼️ ใส่ภาพ
@@ -10231,10 +10235,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           <button
                             type="button"
                             onClick={() => setAuthorizedMode('text')}
-                            className={`py-1 text-[10px] rounded font-medium transition-all ${
+                            className={`py-1 text-[10px] rounded font-medium transition-all cursor-pointer ${
                               authorizedMode === 'text'
-                                ? 'bg-white text-neutral-900 font-bold shadow-2xs'
-                                : 'text-neutral-600 hover:text-neutral-900'
+                                ? 'bg-[#31393b] text-[#ffffff] font-bold shadow-2xs'
+                                : 'text-[#31393b] hover:text-[#000000]'
                             }`}
                           >
                             📝 พิมพ์ชื่อ
@@ -10264,7 +10268,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       {authorizedMode === 'image' && (
                         <div className="mb-2">
                           {authorizedSignatureUrl ? (
-                            <div className="relative bg-white border border-neutral-200 rounded-md p-2 flex flex-col items-center justify-center">
+                            <div className="relative bg-[#f8f9fa] border border-[#999ca3]/35 rounded-md p-2 flex flex-col items-center justify-center">
                               <img
                                 src={authorizedSignatureUrl}
                                 alt="Authorized Signature"
@@ -10274,7 +10278,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => authorizedSigInputRef.current?.click()}
-                                  className="flex-1 text-[10px] py-1 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 rounded text-center font-medium transition-colors"
+                                  className="flex-1 text-[10px] py-1 bg-[#ffffff] hover:border-[#e16236] border border-[#999ca3]/35 text-[#31393b] rounded text-center font-medium transition-colors cursor-pointer"
                                 >
                                   เปลี่ยนภาพ
                                 </button>
@@ -10288,7 +10292,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                       saveRoleStaffSignature('authorizedSignature', authorizedName, compacted);
                                     } catch (e) {}
                                   }}
-                                  className="px-1.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded text-[10px] font-bold"
+                                  className="px-1.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded text-[10px] font-bold cursor-pointer"
                                   title="เปลี่ยนเป็นสีหมึกน้ำเงิน (Blue Pen Ink)"
                                 >
                                   🔵 หมึกน้ำเงิน
@@ -10303,7 +10307,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                       saveRoleStaffSignature('authorizedSignature', authorizedName, compacted);
                                     } catch (e) {}
                                   }}
-                                  className="px-1.5 py-1 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 rounded text-[10px] font-medium"
+                                  className="px-1.5 py-1 bg-[#ffffff] hover:border-[#31393b] border border-[#999ca3]/35 text-[#000000] rounded text-[10px] font-medium cursor-pointer"
                                   title="เปลี่ยนเป็นสีหมึกดำ (Black Ink)"
                                 >
                                   ⚫ หมึกดำ
@@ -10318,7 +10322,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                       saveRoleStaffSignature('authorizedSignature', authorizedName, compacted);
                                     } catch (e) {}
                                   }}
-                                  className="px-1.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded text-[10px] font-medium"
+                                  className="px-1.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded text-[10px] font-medium cursor-pointer"
                                   title="ลบพื้นหลังขาว/เทาให้โปร่งใส"
                                 >
                                   ✨ ตัดพื้นหลัง
@@ -10333,7 +10337,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                       saveRoleStaffSignature('authorizedSignature', authorizedName, compacted);
                                     } catch (e) {}
                                   }}
-                                  className="px-1.5 py-1 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 rounded text-[10px] font-medium"
+                                  className="px-1.5 py-1 bg-[#ffffff] hover:border-[#e16236] border border-[#999ca3]/35 text-[#31393b] rounded text-[10px] font-medium cursor-pointer"
                                   title="สลับสี (กรณีภาพเป็นสีขาวบนพื้นดำ)"
                                 >
                                   🔄 สลับสี
@@ -10344,7 +10348,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                     setAuthorizedSignatureUrl('');
                                     saveRoleStaffSignature('authorizedSignature', authorizedName, '');
                                   }}
-                                  className="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-600 rounded text-[10px] font-medium transition-colors"
+                                  className="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-600 rounded text-[10px] font-medium transition-colors cursor-pointer"
                                   title="ลบรูปลายเซ็นและกลับไปใช้ข้อความชื่อ"
                                 >
                                   <Trash2 className="w-3 h-3" />
@@ -10356,9 +10360,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                               <button
                                 type="button"
                                 onClick={() => authorizedSigInputRef.current?.click()}
-                                className="w-full py-2 px-2 border border-dashed border-neutral-300 hover:border-neutral-500 rounded-md bg-white hover:bg-neutral-50 text-neutral-600 flex items-center justify-center gap-1.5 transition-colors text-[11px]"
+                                className="w-full py-2 px-2 border border-dashed border-[#999ca3]/65 hover:border-[#e16236] rounded-md bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] flex items-center justify-center gap-1.5 transition-colors text-[11px] cursor-pointer"
                               >
-                                <Upload className="w-3.5 h-3.5 text-neutral-500" />
+                                <Upload className="w-3.5 h-3.5 text-[#e16236]" />
                                 <span>อัปโหลดรูปลายเซ็น</span>
                               </button>
                               {PRESET_AUTHORIZED.find((p) => p.name === authorizedName) && (
@@ -10372,7 +10376,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                       setAuthorizedMode('image');
                                     }
                                   }}
-                                  className="w-full py-1 text-[10.5px] text-blue-600 hover:text-blue-800 hover:underline font-medium text-center"
+                                  className="w-full py-1 text-[10.5px] text-[#e16236] hover:text-[#c95128] hover:underline font-medium text-center cursor-pointer"
                                 >
                                   ⚡ โหลดรูปลายเซ็น Preset ของ {authorizedName}
                                 </button>
@@ -10383,22 +10387,22 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       )}
 
                       {/* Date input */}
-                      <div className="pt-1.5 border-t border-neutral-200/60">
-                        <div className="flex items-center justify-between mb-0.5 text-[10px] text-neutral-500">
+                      <div className="pt-1.5 border-t border-[#999ca3]/25">
+                        <div className="flex items-center justify-between mb-0.5 text-[10px] text-[#999ca3]">
                           <span>วันที่ลงนาม (Date):</span>
                           <div className="flex gap-1">
                             <button
                               type="button"
                               onClick={() => setAuthorizedDate(new Date().toISOString().split('T')[0])}
-                              className="text-[9.5px] text-blue-600 hover:underline"
+                              className="text-[9.5px] text-[#e16236] hover:underline font-semibold cursor-pointer"
                             >
                               วันนี้
                             </button>
-                            <span className="text-neutral-300">|</span>
+                            <span className="text-[#999ca3]/50">|</span>
                             <button
                               type="button"
                               onClick={() => setAuthorizedDate('')}
-                              className="text-[9.5px] text-neutral-400 hover:text-neutral-600"
+                              className="text-[9.5px] text-[#999ca3] hover:text-[#31393b] cursor-pointer"
                             >
                               เว้นว่าง
                             </button>
@@ -10408,7 +10412,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           type="date"
                           value={authorizedDate}
                           onChange={(e) => setAuthorizedDate(e.target.value)}
-                          className="w-full px-2 py-1 bg-white border border-neutral-300 rounded text-xs font-mono"
+                          className="w-full px-2 py-1 bg-[#ffffff] border border-[#999ca3]/55 rounded text-xs font-mono text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                         />
                       </div>
                     </div>
@@ -10416,14 +10420,14 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                 </div>
 
                 {/* Additional Signature Blocks (ใส่ช่องสำหรับเขียนลายเซ็นเพิ่มเติม) */}
-                <div className="mt-4 p-4 bg-amber-50/80 border border-amber-200 rounded-xl space-y-3.5 shadow-2xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/80 pb-2.5">
+                <div className="mt-4 p-4 bg-[#f8f9fa] border border-[#999ca3]/35 rounded-xl space-y-3.5 shadow-2xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#999ca3]/25 pb-2.5">
                     <div className="flex items-center gap-2">
-                      <PenTool className="w-4 h-4 text-amber-700" />
-                      <span className="font-bold text-neutral-900 text-xs">
+                      <PenTool className="w-4 h-4 text-[#e16236]" />
+                      <span className="font-bold text-[#000000] text-xs">
                         ช่องสำหรับเขียนลายเซ็นเพิ่มเติม (Additional Signatures)
                       </span>
-                      <span className="text-[10.5px] text-amber-900 bg-amber-200/90 px-2 py-0.5 rounded-full font-bold">
+                      <span className="text-[10.5px] text-[#e16236] bg-[#e16236]/10 border border-[#e16236]/30 px-2 py-0.5 rounded-full font-bold tabular-nums">
                         {additionalSignatures.length} ช่อง
                       </span>
                     </div>
@@ -10440,7 +10444,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         };
                         setAdditionalSignatures((prev) => [...prev, newSig]);
                       }}
-                      className="px-3 py-1.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg text-xs font-bold shadow-2xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="px-3 py-1.5 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] rounded-lg text-xs font-bold shadow-2xs flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
                       + เพิ่มช่องสำหรับเขียนลายเซ็นเพิ่มเติม
                     </button>
@@ -10448,7 +10452,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                   {/* Quick Role Templates Chips */}
                   <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                    <span className="text-[11px] font-semibold text-neutral-600 mr-1 flex items-center gap-1">
+                    <span className="text-[11px] font-semibold text-[#31393b] mr-1 flex items-center gap-1">
                       ⚡ เพิ่มด่วน:
                     </span>
                     {[
@@ -10471,7 +10475,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           };
                           setAdditionalSignatures((prev) => [...prev, newSig]);
                         }}
-                        className="px-2.5 py-1 bg-white hover:bg-amber-100/70 text-neutral-800 border border-amber-300 rounded-md text-[11px] font-medium transition-colors shadow-2xs cursor-pointer flex items-center gap-1"
+                        className="px-2.5 py-1 bg-[#ffffff] hover:bg-[#e16236]/10 hover:border-[#e16236] hover:text-[#e16236] text-[#31393b] border border-[#999ca3]/45 rounded-md text-[11px] font-medium transition-colors shadow-2xs cursor-pointer flex items-center gap-1"
                       >
                         <span>+ {tpl.title}</span>
                       </button>
@@ -10479,7 +10483,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   </div>
 
                   {additionalSignatures.length === 0 ? (
-                    <div className="p-3 bg-white/70 border border-amber-200 rounded-lg text-center text-neutral-600 text-xs italic">
+                    <div className="p-3 bg-[#ffffff] border border-[#999ca3]/35 rounded-lg text-center text-[#999ca3] text-xs italic">
                       ยังไม่มีช่องลายเซ็นเพิ่มเติม (สามารถกดปุ่ม "+ เพิ่มช่องสำหรับเขียนลายเซ็นเพิ่มเติม" หรือเลือกปุ่มเพิ่มด่วนด้านบน เพื่อเพิ่มช่องเซ็นชื่อ พยาน ผู้อนุมัติโครงการ หรือผู้รับบริการร่วมได้ตามต้องการ)
                     </div>
                   ) : (
@@ -10489,12 +10493,12 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           key={extraSig.id || idx}
                           className={`p-3 rounded-lg border shadow-2xs space-y-2.5 relative transition-all ${
                             extraSig.enabled !== false
-                              ? 'bg-white border-amber-300'
-                              : 'bg-neutral-100 border-neutral-300 opacity-60'
+                              ? 'bg-[#ffffff] border-[#999ca3]/45'
+                              : 'bg-[#f8f9fa] border-[#999ca3]/30 opacity-60'
                           }`}
                         >
-                          <div className="flex items-center justify-between border-b border-amber-100 pb-1.5">
-                            <label className="flex items-center gap-1.5 cursor-pointer text-[11px] font-bold text-amber-950">
+                          <div className="flex items-center justify-between border-b border-[#999ca3]/25 pb-1.5">
+                            <label className="flex items-center gap-1.5 cursor-pointer text-[11px] font-bold text-[#000000]">
                               <input
                                 type="checkbox"
                                 checked={extraSig.enabled !== false}
@@ -10503,7 +10507,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                   list[idx] = { ...list[idx], enabled: e.target.checked };
                                   setAdditionalSignatures(list);
                                 }}
-                                className="rounded text-neutral-900 focus:ring-0 w-3.5 h-3.5 cursor-pointer"
+                                className="rounded accent-[#e16236] focus:ring-0 w-3.5 h-3.5 cursor-pointer"
                               />
                               <span>ช่องลายเซ็นเพิ่มเติม #{idx + 1}</span>
                             </label>
@@ -10520,7 +10524,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                     list[idx] = temp;
                                     setAdditionalSignatures(list);
                                   }}
-                                  className="text-neutral-500 hover:text-neutral-900 p-0.5 rounded hover:bg-neutral-100"
+                                  className="text-[#999ca3] hover:text-[#000000] p-0.5 rounded hover:bg-[#f8f9fa] cursor-pointer"
                                   title="ย้ายขึ้น"
                                 >
                                   <ArrowUp className="w-3.5 h-3.5" />
@@ -10536,7 +10540,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                     list[idx] = temp;
                                     setAdditionalSignatures(list);
                                   }}
-                                  className="text-neutral-500 hover:text-neutral-900 p-0.5 rounded hover:bg-neutral-100"
+                                  className="text-[#999ca3] hover:text-[#000000] p-0.5 rounded hover:bg-[#f8f9fa] cursor-pointer"
                                   title="ย้ายลง"
                                 >
                                   <ArrowDown className="w-3.5 h-3.5" />
@@ -10547,7 +10551,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                 onClick={() => {
                                   setAdditionalSignatures((prev) => prev.filter((_, i) => i !== idx));
                                 }}
-                                className="text-neutral-400 hover:text-rose-600 p-0.5 rounded hover:bg-rose-50 cursor-pointer"
+                                className="text-[#999ca3] hover:text-rose-600 p-0.5 rounded hover:bg-rose-50 cursor-pointer"
                                 title="ลบช่องนี้"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -10556,7 +10560,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           </div>
 
                           <div>
-                            <label className="block text-[10px] text-neutral-500 font-medium mb-0.5">
+                            <label className="block text-[10px] text-[#999ca3] font-medium mb-0.5">
                               หัวข้อ / ตำแหน่ง:
                             </label>
                             <input
@@ -10568,12 +10572,12 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                 setAdditionalSignatures(list);
                               }}
                               placeholder="เช่น พยาน หรือ ผู้อนุมัติงบประมาณ"
-                              className="w-full px-2 py-1 border border-neutral-300 rounded text-xs font-medium"
+                              className="w-full px-2 py-1 bg-[#ffffff] border border-[#999ca3]/55 rounded text-xs font-medium text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                             />
                           </div>
 
                           <div>
-                            <label className="block text-[10px] text-neutral-500 font-medium mb-0.5">
+                            <label className="block text-[10px] text-[#999ca3] font-medium mb-0.5">
                               ชื่อ-นามสกุล (ในวงเล็บ):
                             </label>
                             <input
@@ -10585,16 +10589,16 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                 setAdditionalSignatures(list);
                               }}
                               placeholder="พิมพ์ชื่อหรือเว้นว่างไว้เขียนสด..."
-                              className="w-full px-2 py-1 border border-neutral-300 rounded text-xs font-medium"
+                              className="w-full px-2 py-1 bg-[#ffffff] border border-[#999ca3]/55 rounded text-xs font-medium text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                             />
                           </div>
 
                           {/* Mode Switcher */}
                           <div>
-                            <label className="block text-[10px] text-neutral-500 font-medium mb-0.5">
+                            <label className="block text-[10px] text-[#999ca3] font-medium mb-0.5">
                               รูปแบบการลงนาม:
                             </label>
-                            <div className="grid grid-cols-3 gap-1 bg-neutral-100 p-0.5 rounded-md border border-neutral-200">
+                            <div className="grid grid-cols-3 gap-1 bg-[#f8f9fa] p-0.5 rounded-md border border-[#999ca3]/30">
                               <button
                                 type="button"
                                 onClick={() => {
@@ -10602,10 +10606,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                   list[idx] = { ...list[idx], mode: 'handwrite' };
                                   setAdditionalSignatures(list);
                                 }}
-                                className={`py-1 text-[10px] rounded font-medium transition-all ${
+                                className={`py-1 text-[10px] rounded font-medium transition-all cursor-pointer ${
                                   (extraSig.mode || 'handwrite') === 'handwrite'
-                                    ? 'bg-white text-neutral-900 font-bold shadow-2xs'
-                                    : 'text-neutral-600 hover:text-neutral-900'
+                                    ? 'bg-[#31393b] text-[#ffffff] font-bold shadow-2xs'
+                                    : 'text-[#31393b] hover:text-[#000000]'
                                 }`}
                               >
                                 ✍️ เซ็นสด
@@ -10617,10 +10621,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                   list[idx] = { ...list[idx], mode: 'image' };
                                   setAdditionalSignatures(list);
                                 }}
-                                className={`py-1 text-[10px] rounded font-medium transition-all ${
+                                className={`py-1 text-[10px] rounded font-medium transition-all cursor-pointer ${
                                   extraSig.mode === 'image'
-                                    ? 'bg-white text-neutral-900 font-bold shadow-2xs'
-                                    : 'text-neutral-600 hover:text-neutral-900'
+                                    ? 'bg-[#31393b] text-[#ffffff] font-bold shadow-2xs'
+                                    : 'text-[#31393b] hover:text-[#000000]'
                                 }`}
                               >
                                 🖼️ ใส่ภาพ
@@ -10632,10 +10636,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                   list[idx] = { ...list[idx], mode: 'text' };
                                   setAdditionalSignatures(list);
                                 }}
-                                className={`py-1 text-[10px] rounded font-medium transition-all ${
+                                className={`py-1 text-[10px] rounded font-medium transition-all cursor-pointer ${
                                   extraSig.mode === 'text'
-                                    ? 'bg-white text-neutral-900 font-bold shadow-2xs'
-                                    : 'text-neutral-600 hover:text-neutral-900'
+                                    ? 'bg-[#31393b] text-[#ffffff] font-bold shadow-2xs'
+                                    : 'text-[#31393b] hover:text-[#000000]'
                                 }`}
                               >
                                 📝 พิมพ์ชื่อ
@@ -10647,14 +10651,14 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           {extraSig.mode === 'image' && (
                             <div>
                               {extraSig.signatureUrl ? (
-                                <div className="relative bg-white border border-neutral-200 rounded-md p-1.5 flex flex-col items-center justify-center">
+                                <div className="relative bg-[#f8f9fa] border border-[#999ca3]/35 rounded-md p-1.5 flex flex-col items-center justify-center">
                                   <img
                                     src={extraSig.signatureUrl}
                                     alt={extraSig.title}
                                     className="h-10 max-w-full object-contain"
                                   />
                                   <div className="flex flex-wrap items-center gap-1 mt-1 w-full">
-                                    <label className="flex-1 text-[10px] py-0.5 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 rounded text-center cursor-pointer">
+                                    <label className="flex-1 text-[10px] py-0.5 bg-[#ffffff] hover:border-[#e16236] border border-[#999ca3]/35 text-[#31393b] rounded text-center cursor-pointer transition-colors">
                                       เปลี่ยนภาพ
                                       <input
                                         type="file"
@@ -10691,7 +10695,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                           setAdditionalSignatures(list);
                                         } catch (e) {}
                                       }}
-                                      className="px-1.5 py-0.5 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 rounded text-[9.5px]"
+                                      className="px-1.5 py-0.5 bg-[#ffffff] hover:border-[#e16236] border border-[#999ca3]/35 text-[#31393b] rounded text-[9.5px] cursor-pointer transition-colors"
                                       title="สลับสี (ขาว/ดำ)"
                                     >
                                       🔄 สลับสี
@@ -10703,15 +10707,15 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                         list[idx] = { ...list[idx], signatureUrl: '', mode: 'handwrite' };
                                         setAdditionalSignatures(list);
                                       }}
-                                      className="px-1.5 py-0.5 bg-red-50 hover:bg-red-100 text-red-600 rounded text-[10px]"
+                                      className="px-1.5 py-0.5 bg-red-50 hover:bg-red-100 text-red-600 rounded text-[10px] cursor-pointer"
                                     >
                                       <Trash2 className="w-3 h-3" />
                                     </button>
                                   </div>
                                 </div>
                               ) : (
-                                <label className="w-full py-1.5 px-2 border border-dashed border-neutral-300 hover:border-neutral-500 rounded-md bg-neutral-50 text-neutral-600 flex items-center justify-center gap-1 text-[10.5px] cursor-pointer">
-                                  <Upload className="w-3 h-3 text-neutral-500" />
+                                <label className="w-full py-1.5 px-2 border border-dashed border-[#999ca3]/65 hover:border-[#e16236] rounded-md bg-[#ffffff] text-[#31393b] flex items-center justify-center gap-1 text-[10.5px] cursor-pointer transition-colors">
+                                  <Upload className="w-3 h-3 text-[#e16236]" />
                                   <span>อัปโหลดภาพลายเซ็น</span>
                                   <input
                                     type="file"
@@ -10743,8 +10747,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           )}
 
                           {/* Date input */}
-                          <div className="pt-1 border-t border-neutral-100">
-                            <div className="flex items-center justify-between mb-0.5 text-[10px] text-neutral-500">
+                          <div className="pt-1 border-t border-[#999ca3]/25">
+                            <div className="flex items-center justify-between mb-0.5 text-[10px] text-[#999ca3]">
                               <span>วันที่ลงนาม:</span>
                               <div className="flex gap-1">
                                 <button
@@ -10754,11 +10758,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                     list[idx] = { ...list[idx], date: new Date().toISOString().split('T')[0] };
                                     setAdditionalSignatures(list);
                                   }}
-                                  className="text-[9.5px] text-blue-600 hover:underline"
+                                  className="text-[9.5px] text-[#e16236] hover:underline font-semibold cursor-pointer"
                                 >
                                   วันนี้
                                 </button>
-                                <span className="text-neutral-300">|</span>
+                                <span className="text-[#999ca3]/50">|</span>
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -10766,7 +10770,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                     list[idx] = { ...list[idx], date: '' };
                                     setAdditionalSignatures(list);
                                   }}
-                                  className="text-[9.5px] text-neutral-400 hover:text-neutral-600"
+                                  className="text-[9.5px] text-[#999ca3] hover:text-[#31393b] cursor-pointer"
                                 >
                                   เว้นว่าง
                                 </button>
@@ -10780,7 +10784,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                                 list[idx] = { ...list[idx], date: e.target.value };
                                 setAdditionalSignatures(list);
                               }}
-                              className="w-full px-2 py-1 bg-white border border-neutral-300 rounded text-xs font-mono"
+                              className="w-full px-2 py-1 bg-[#ffffff] border border-[#999ca3]/55 rounded text-xs font-mono text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                             />
                           </div>
                         </div>
@@ -10794,19 +10798,19 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
         </div>
 
         {/* Section 7: ข้อกำหนดและค่าปรับ หน้า 2 (Page 2 Annex Customizer) */}
-        <div className="bg-white p-4 rounded-xl border border-neutral-200 space-y-3 shadow-2xs">
+        <div className="bg-[#ffffff] p-4 rounded-xl border border-[#999ca3]/35 space-y-3 shadow-2xs">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-neutral-800 flex items-center gap-2">
-              <FileText className="w-4 h-4 text-amber-600" />
+            <h3 className="text-sm font-bold text-[#000000] flex items-center gap-2">
+              <FileText className="w-4 h-4 text-[#e16236]" />
               <span>ส่วนที่ 7: ข้อกำหนดและค่าปรับ (หน้า 2 / Annex Document)</span>
-              <span className="text-[10px] bg-amber-100 text-amber-900 border border-amber-300 font-semibold px-2 py-0.5 rounded-full">
+              <span className="text-[10px] bg-[#e16236]/10 text-[#e16236] border border-[#e16236]/30 font-semibold px-2 py-0.5 rounded-full">
                 ปรับแต่งฟอนต์ ขนาด และเนื้อหาได้อิสระ
               </span>
             </h3>
             <button
               type="button"
               onClick={() => setIsAnnexSectionOpen(!isAnnexSectionOpen)}
-              className="text-xs text-neutral-600 hover:text-neutral-900 flex items-center gap-1 font-semibold px-2.5 py-1 bg-neutral-100 hover:bg-neutral-200 rounded-md transition-colors cursor-pointer"
+              className="text-xs text-[#31393b] hover:text-[#000000] flex items-center gap-1 font-semibold px-2.5 py-1 bg-[#f8f9fa] hover:bg-[#e16236]/10 border border-[#999ca3]/35 rounded-md transition-colors cursor-pointer"
             >
               <span>{isAnnexSectionOpen ? 'ซ่อนการปรับแต่ง' : '✏️ เปิดแก้ไขข้อกำหนดหน้า 2'}</span>
               {isAnnexSectionOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -10814,10 +10818,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
           </div>
 
           {isAnnexSectionOpen && (
-            <div className="pt-3 border-t border-neutral-100 space-y-4 text-xs">
+            <div className="pt-3 border-t border-[#999ca3]/25 space-y-4 text-xs">
               {/* Typography & Page Sizing Toolbar */}
-              <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-200 space-y-3">
-                <div className="font-bold text-neutral-800 text-[12px] flex items-center justify-between">
+              <div className="p-3 bg-[#f8f9fa] rounded-xl border border-[#999ca3]/35 space-y-3">
+                <div className="font-bold text-[#000000] text-[12px] flex items-center justify-between">
                   <span>🎨 รูปแบบฟอนต์และระยะจัดหน้า 2:</span>
                   <button
                     type="button"
@@ -10850,13 +10854,13 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   {/* Font Family */}
                   <div>
-                    <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                    <label className="block text-[11px] font-semibold text-[#31393b] mb-1">
                       แบบฟอนต์ (Font Family):
                     </label>
                     <select
                       value={annexConfig.fontFamily || 'Sarabun'}
                       onChange={(e) => updateAnnex({ fontFamily: e.target.value })}
-                      className="w-full px-2.5 py-1.5 bg-white border border-neutral-300 rounded-lg text-xs font-medium focus:ring-1 focus:ring-neutral-800 cursor-pointer"
+                      className="w-full px-2.5 py-1.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-xs font-medium text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] cursor-pointer"
                     >
                       <option value="Sarabun">Sarabun (สารบรรณ - ทางการ)</option>
                       <option value="Trirong">Trirong (ไตรรงค์ - มีหัว)</option>
@@ -10870,8 +10874,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                   {/* Font Size */}
                   <div>
-                    <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
-                      ขนาดฟอนต์: <span className="font-mono font-bold text-neutral-900">{annexConfig.fontSize || 11.5}px</span>
+                    <label className="block text-[11px] font-semibold text-[#31393b] mb-1">
+                      ขนาดฟอนต์: <span className="font-mono font-bold text-[#e16236] tabular-nums">{annexConfig.fontSize || 11.5}px</span>
                     </label>
                     <div className="flex items-center gap-1.5">
                       <input
@@ -10881,7 +10885,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         step="0.5"
                         value={annexConfig.fontSize || 11.5}
                         onChange={(e) => updateAnnex({ fontSize: Number(e.target.value) })}
-                        className="flex-1 accent-neutral-900 cursor-pointer"
+                        className="flex-1 accent-[#e16236] cursor-pointer"
                       />
                       <div className="flex gap-1">
                         {[10.5, 11.5, 12.5].map((sz) => (
@@ -10889,10 +10893,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             key={sz}
                             type="button"
                             onClick={() => updateAnnex({ fontSize: sz })}
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold border transition-colors cursor-pointer ${
                               (annexConfig.fontSize || 11.5) === sz
-                                ? 'bg-neutral-900 text-white'
-                                : 'bg-white border border-neutral-200 text-neutral-700'
+                                ? 'bg-[#31393b] text-[#ffffff] border-[#31393b]'
+                                : 'bg-[#ffffff] border-[#999ca3]/35 text-[#31393b] hover:border-[#e16236]'
                             }`}
                           >
                             {sz}
@@ -10904,7 +10908,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                   {/* Line Spacing */}
                   <div>
-                    <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                    <label className="block text-[11px] font-semibold text-[#31393b] mb-1">
                       ระยะห่างบรรทัด:
                     </label>
                     <div className="flex gap-1">
@@ -10917,10 +10921,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           key={item.id}
                           type="button"
                           onClick={() => updateAnnex({ lineHeight: item.id as any })}
-                          className={`flex-1 py-1 rounded text-[11px] font-semibold transition-colors cursor-pointer ${
+                          className={`flex-1 py-1 rounded text-[11px] font-semibold border transition-colors cursor-pointer ${
                             (annexConfig.lineHeight || 'normal') === item.id
-                              ? 'bg-neutral-900 text-white'
-                              : 'bg-white border border-neutral-200 text-neutral-700 hover:bg-neutral-100'
+                              ? 'bg-[#31393b] text-[#ffffff] border-[#31393b]'
+                              : 'bg-[#ffffff] border-[#999ca3]/35 text-[#31393b] hover:border-[#e16236]'
                           }`}
                         >
                           {item.label}
@@ -10931,12 +10935,12 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                   {/* Show Logo Checkbox */}
                   <div className="flex items-center gap-2 pt-4">
-                    <label className="flex items-center gap-2 cursor-pointer font-semibold text-neutral-800 text-[11.5px]">
+                    <label className="flex items-center gap-2 cursor-pointer font-semibold text-[#000000] text-[11.5px]">
                       <input
                         type="checkbox"
                         checked={annexConfig.showLogo !== false}
                         onChange={(e) => updateAnnex({ showLogo: e.target.checked })}
-                        className="rounded text-neutral-900 focus:ring-0 w-4 h-4 cursor-pointer"
+                        className="rounded accent-[#e16236] focus:ring-0 w-4 h-4 cursor-pointer"
                       />
                       <span>แสดงโลโก้บนหัวเอกสาร</span>
                     </label>
@@ -10945,34 +10949,34 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
               </div>
 
               {/* 🖼️ แผงควบคุมรูปภาพโลโก้ & ข้อความหัวกระดาษหน้า 2 */}
-              <div className="p-4 bg-white border border-neutral-200 rounded-xl space-y-4 shadow-2xs">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-2.5">
+              <div className="p-4 bg-[#ffffff] border border-[#999ca3]/35 rounded-xl space-y-4 shadow-2xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#999ca3]/25 pb-2.5">
                   <div className="flex items-center gap-2">
-                    <ImageIcon className="w-4 h-4 text-blue-600" />
-                    <span className="font-bold text-neutral-900 text-xs sm:text-sm">
+                    <ImageIcon className="w-4 h-4 text-[#e16236]" />
+                    <span className="font-bold text-[#000000] text-xs sm:text-sm">
                       รูปภาพโลโก้ & ข้อความหัวกระดาษหน้า 2 (Header Logo & Custom Texts)
                     </span>
                   </div>
-                  <span className="text-[11px] text-neutral-500">
+                  <span className="text-[11px] text-[#999ca3]">
                     💡 ปรับเปลี่ยนรูปภาพ ขนาด ตำแหน่ง และพิมพ์ข้อความหัวกระดาษสำหรับหน้า 2 ได้อย่างอิสระ
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs">
                   {/* Left Column: Logo Upload, Sizing & Alignment (6 cols) */}
-                  <div className="lg:col-span-6 space-y-3 bg-neutral-50 p-3.5 rounded-xl border border-neutral-200">
+                  <div className="lg:col-span-6 space-y-3 bg-[#f8f9fa] p-3.5 rounded-xl border border-[#999ca3]/35">
                     <div className="flex items-center justify-between">
-                      <label className="font-semibold text-neutral-800 flex items-center gap-1.5 text-xs">
-                        <ImageIcon className="w-3.5 h-3.5 text-neutral-600" />
+                      <label className="font-semibold text-[#000000] flex items-center gap-1.5 text-xs">
+                        <ImageIcon className="w-3.5 h-3.5 text-[#e16236]" />
                         <span>รูปภาพโลโก้หัวกระดาษหน้า 2:</span>
                       </label>
                       <div className="flex items-center gap-2">
-                        <label className="flex items-center gap-1.5 cursor-pointer text-[11px] font-medium text-neutral-700">
+                        <label className="flex items-center gap-1.5 cursor-pointer text-[11px] font-medium text-[#31393b]">
                           <input
                             type="checkbox"
                             checked={annexConfig.showLogo !== false}
                             onChange={(e) => updateAnnex({ showLogo: e.target.checked })}
-                            className="rounded text-neutral-900 focus:ring-0 w-3.5 h-3.5 cursor-pointer"
+                            className="rounded accent-[#e16236] focus:ring-0 w-3.5 h-3.5 cursor-pointer"
                           />
                           <span>แสดงรูปโลโก้</span>
                         </label>
@@ -10981,7 +10985,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                     {/* Logo Preview and Upload Controls */}
                     <div className="flex items-center gap-3">
-                      <div className="w-24 h-18 rounded-lg border-2 border-dashed border-neutral-300 bg-white flex items-center justify-center overflow-hidden p-1 shrink-0 relative group shadow-2xs">
+                      <div className="w-24 h-18 rounded-lg border-2 border-dashed border-[#999ca3]/55 bg-[#ffffff] flex items-center justify-center overflow-hidden p-1 shrink-0 relative group shadow-2xs">
                         {(annexConfig.logoUrl || logoUrl) ? (
                           <>
                             <img
@@ -11003,14 +11007,14 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         ) : (
                           <div className="text-center">
                             <KXLogo size="sm" />
-                            <span className="text-[9px] text-neutral-400 block font-medium mt-1">โลโก้ KX</span>
+                            <span className="text-[9px] text-[#999ca3] block font-medium mt-1">โลโก้ KX</span>
                           </div>
                         )}
                       </div>
 
                       <div className="flex-1 space-y-1.5">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-md text-xs font-medium transition-colors shadow-2xs">
+                          <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] rounded-md text-xs font-medium transition-colors shadow-2xs">
                             <Upload className="w-3.5 h-3.5" />
                             <span>{annexConfig.logoUrl ? 'เปลี่ยนรูปโลโก้' : 'อัปโหลดรูปโลโก้'}</span>
                             <input
@@ -11023,7 +11027,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           </label>
 
                           {logoUrl && !annexConfig.logoUrl && (
-                            <span className="text-[10px] text-blue-700 bg-blue-50 border border-blue-200 px-2 py-1 rounded font-medium">
+                            <span className="text-[10px] text-[#e16236] bg-[#e16236]/10 border border-[#e16236]/30 px-2 py-1 rounded font-medium">
                               ⚡ ซิงค์รูปเดียวกับหน้า 1
                             </span>
                           )}
@@ -11032,7 +11036,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             <button
                               type="button"
                               onClick={() => updateAnnex({ logoUrl: logoUrl })}
-                              className="px-2 py-1 bg-white hover:bg-neutral-100 text-neutral-700 border border-neutral-300 rounded text-xs transition-colors"
+                              className="px-2 py-1 bg-[#ffffff] hover:border-[#e16236] text-[#31393b] border border-[#999ca3]/55 rounded text-xs transition-colors cursor-pointer"
                             >
                               ใช้รูปเดียวกับหน้า 1
                             </button>
@@ -11042,13 +11046,13 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             <button
                               type="button"
                               onClick={() => updateAnnex({ logoUrl: '' })}
-                              className="px-2 py-1 text-neutral-600 hover:text-rose-600 hover:bg-rose-50 border border-neutral-200 rounded text-xs transition-colors"
+                              className="px-2 py-1 text-[#31393b] hover:text-rose-600 hover:bg-rose-50 border border-[#999ca3]/35 rounded text-xs transition-colors cursor-pointer"
                             >
                               ใช้โลโก้ KX
                             </button>
                           )}
                         </div>
-                        <p className="text-[10px] text-neutral-500 leading-tight">
+                        <p className="text-[10px] text-[#999ca3] leading-tight">
                           รองรับ PNG, JPG, SVG, WebP (แนะนำไฟล์พื้นหลังโปร่งใส ขนาดไม่เกิน 5MB)
                         </p>
 
@@ -11059,7 +11063,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             value={annexLogoUrlInput}
                             onChange={(e) => setAnnexLogoUrlInput(e.target.value)}
                             placeholder="หรือวางลิงก์รูปภาพ URL..."
-                            className="flex-1 px-2 py-1 text-[11px] border border-neutral-300 rounded bg-white font-mono placeholder:text-neutral-400"
+                            className="flex-1 px-2 py-1 text-[11px] border border-[#999ca3]/55 rounded bg-[#ffffff] text-[#000000] font-mono placeholder:text-[#999ca3] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                           />
                           <button
                             type="button"
@@ -11070,7 +11074,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                               }
                             }}
                             disabled={!annexLogoUrlInput.trim()}
-                            className="px-2.5 py-1 text-[11px] bg-neutral-800 hover:bg-neutral-900 disabled:opacity-50 text-white rounded font-medium transition-colors shrink-0 cursor-pointer"
+                            className="px-2.5 py-1 text-[11px] bg-[#31393b] hover:bg-[#000000] disabled:opacity-50 text-[#ffffff] rounded font-medium transition-colors shrink-0 cursor-pointer"
                           >
                             ดึงรูปภาพ
                           </button>
@@ -11079,28 +11083,28 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     </div>
 
                     {/* Logo Height Adjustment */}
-                    <div className="pt-2 border-t border-neutral-200 space-y-1.5">
-                      <div className="flex justify-between items-center text-[11px] text-neutral-700 font-semibold">
+                    <div className="pt-2 border-t border-[#999ca3]/25 space-y-1.5">
+                      <div className="flex justify-between items-center text-[11px] text-[#31393b] font-semibold">
                         <span className="flex items-center gap-1">
-                          <Maximize2 className="w-3 h-3 text-neutral-500" />
+                          <Maximize2 className="w-3 h-3 text-[#e16236]" />
                           <span>ขนาดความสูงโลโก้หน้า 2:</span>
                         </span>
                         <div className="flex items-center gap-1">
                           <button
                             type="button"
                             onClick={() => updateAnnex({ logoHeight: Math.max(24, (annexConfig.logoHeight || 56) - 2) })}
-                            className="px-1 text-[9px] bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 rounded font-mono"
+                            className="px-1 text-[9px] bg-[#ffffff] hover:border-[#e16236] border border-[#999ca3]/55 text-[#31393b] rounded font-mono cursor-pointer transition-colors"
                             title="ลดขนาด 2px"
                           >
                             -2
                           </button>
-                          <span className="font-mono font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.2 rounded text-[11px]">
+                          <span className="font-mono font-bold text-[#e16236] bg-[#e16236]/10 border border-[#e16236]/30 px-1.5 py-0.2 rounded text-[11px] tabular-nums">
                             {annexConfig.logoHeight || 56}px
                           </span>
                           <button
                             type="button"
                             onClick={() => updateAnnex({ logoHeight: Math.min(140, (annexConfig.logoHeight || 56) + 2) })}
-                            className="px-1 text-[9px] bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 rounded font-mono"
+                            className="px-1 text-[9px] bg-[#ffffff] hover:border-[#e16236] border border-[#999ca3]/55 text-[#31393b] rounded font-mono cursor-pointer transition-colors"
                             title="เพิ่มขนาด 2px"
                           >
                             +2
@@ -11113,7 +11117,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         max="140"
                         value={annexConfig.logoHeight || 56}
                         onChange={(e) => updateAnnex({ logoHeight: Number(e.target.value) })}
-                        className="w-full accent-neutral-900 cursor-pointer h-1.5"
+                        className="w-full accent-[#e16236] cursor-pointer h-1.5"
                       />
                       <div className="flex items-center justify-between gap-1">
                         {[36, 48, 56, 64, 80, 100, 120].map((sz) => (
@@ -11123,8 +11127,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             onClick={() => updateAnnex({ logoHeight: sz })}
                             className={`px-1.5 py-0.5 text-[10px] rounded border font-mono transition-colors cursor-pointer ${
                               (annexConfig.logoHeight || 56) === sz
-                                ? 'bg-neutral-900 text-white border-neutral-900 font-bold'
-                                : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-100'
+                                ? 'bg-[#31393b] text-[#ffffff] border-[#31393b] font-bold'
+                                : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/55 hover:border-[#e16236]'
                             }`}
                           >
                             {sz}px
@@ -11134,8 +11138,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     </div>
 
                     {/* Logo Alignment */}
-                    <div className="pt-2 border-t border-neutral-200 flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold text-neutral-700">จัดตำแหน่งโลโก้:</span>
+                    <div className="pt-2 border-t border-[#999ca3]/25 flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-[#31393b]">จัดตำแหน่งโลโก้:</span>
                       <div className="flex gap-1">
                         {(
                           [
@@ -11153,8 +11157,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                               onClick={() => updateAnnex({ logoAlign: pos.id })}
                               className={`px-2.5 py-1 text-[11px] rounded flex items-center gap-1 font-medium transition-colors cursor-pointer border ${
                                 isSel
-                                  ? 'bg-neutral-900 text-white border-neutral-900 font-bold shadow-2xs'
-                                  : 'bg-white text-neutral-700 border-neutral-200 hover:bg-neutral-100'
+                                  ? 'bg-[#31393b] text-[#ffffff] border-[#31393b] font-bold shadow-2xs'
+                                  : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/35 hover:border-[#e16236]'
                               }`}
                             >
                               <Icon className="w-3 h-3" />
@@ -11167,10 +11171,10 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   </div>
 
                   {/* Right Column: Header Text, Titles, Subtitle, Company & Font (6 cols) */}
-                  <div className="lg:col-span-6 space-y-3 bg-neutral-50 p-3.5 rounded-xl border border-neutral-200">
+                  <div className="lg:col-span-6 space-y-3 bg-[#f8f9fa] p-3.5 rounded-xl border border-[#999ca3]/35">
                     <div className="flex items-center justify-between">
-                      <label className="font-semibold text-neutral-800 flex items-center gap-1.5 text-xs">
-                        <Type className="w-3.5 h-3.5 text-neutral-600" />
+                      <label className="font-semibold text-[#000000] flex items-center gap-1.5 text-xs">
+                        <Type className="w-3.5 h-3.5 text-[#e16236]" />
                         <span>ข้อความและฟอนต์หัวกระดาษหน้า 2:</span>
                       </label>
                     </div>
@@ -11178,15 +11182,15 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     {/* Header Font Family Selector */}
                     <div>
                       <div className="flex justify-between items-center mb-1 text-[11px]">
-                        <span className="font-semibold text-neutral-700">แบบฟอนต์หัวกระดาษหน้า 2:</span>
-                        <span className="font-mono text-[10px] text-neutral-500 bg-white border border-neutral-200 px-1.5 py-0.2 rounded">
+                        <span className="font-semibold text-[#31393b]">แบบฟอนต์หัวกระดาษหน้า 2:</span>
+                        <span className="font-mono text-[10px] text-[#31393b] bg-[#ffffff] border border-[#999ca3]/35 px-1.5 py-0.2 rounded">
                           {annexConfig.headerFontFamily || annexConfig.fontFamily || 'Sarabun'}
                         </span>
                       </div>
                       <select
                         value={annexConfig.headerFontFamily || annexConfig.fontFamily || 'Sarabun'}
                         onChange={(e) => updateAnnex({ headerFontFamily: e.target.value })}
-                        className="w-full px-2.5 py-1.5 bg-white border border-neutral-300 rounded-md text-xs font-medium text-neutral-800 focus:ring-1 focus:ring-neutral-800 cursor-pointer shadow-2xs"
+                        className="w-full px-2.5 py-1.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-md text-xs font-medium text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] cursor-pointer shadow-2xs"
                       >
                         <option value="Sarabun">🇹🇭 Sarabun (ฟอนต์สารบรรณ มาตรฐานเอกสารราชการ/องค์กร)</option>
                         <option value="Trirong">🏛️ Trirong (ฟอนต์ไตรรงค์ - ทางการ คลาสสิก)</option>
@@ -11203,25 +11207,25 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     {/* Header Document Title Input */}
                     <div className="space-y-1">
                       <div className="flex justify-between items-center text-[11px]">
-                        <label className="font-semibold text-neutral-800 flex items-center gap-1">
+                        <label className="font-semibold text-[#000000] flex items-center gap-1">
                           <span>หัวข้อเอกสารหน้า 2 (Document Title):</span>
                         </label>
                         <div className="flex items-center gap-1 text-[10.5px]">
-                          <span className="text-neutral-500">ขนาด:</span>
+                          <span className="text-[#999ca3]">ขนาด:</span>
                           <button
                             type="button"
                             onClick={() => updateAnnex({ headerTitleFontSize: Math.max(12, (annexConfig.headerTitleFontSize || (annexConfig.fontSize || 11.5) + 3.5) - 1) })}
-                            className="px-1 text-[9px] bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 rounded font-mono"
+                            className="px-1 text-[9px] bg-[#ffffff] hover:border-[#e16236] border border-[#999ca3]/55 text-[#31393b] rounded font-mono cursor-pointer transition-colors"
                           >
                             -1
                           </button>
-                          <span className="font-mono font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1 py-0.2 rounded text-[10px]">
+                          <span className="font-mono font-bold text-[#e16236] bg-[#e16236]/10 border border-[#e16236]/30 px-1 py-0.2 rounded text-[10px] tabular-nums">
                             {annexConfig.headerTitleFontSize || Math.round((annexConfig.fontSize || 11.5) + 3.5)}px
                           </span>
                           <button
                             type="button"
                             onClick={() => updateAnnex({ headerTitleFontSize: Math.min(32, (annexConfig.headerTitleFontSize || (annexConfig.fontSize || 11.5) + 3.5) + 1) })}
-                            className="px-1 text-[9px] bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 rounded font-mono"
+                            className="px-1 text-[9px] bg-[#ffffff] hover:border-[#e16236] border border-[#999ca3]/55 text-[#31393b] rounded font-mono cursor-pointer transition-colors"
                           >
                             +1
                           </button>
@@ -11232,12 +11236,12 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         value={annexConfig.title || ''}
                         onChange={(e) => updateAnnex({ title: e.target.value })}
                         placeholder="การให้บริการห้องประชุมอาคารเคเอกซ์"
-                        className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-md text-xs font-semibold focus:ring-1 focus:ring-neutral-800 bg-white shadow-2xs"
+                        className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-md text-xs font-semibold text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] bg-[#ffffff] shadow-2xs"
                       />
 
                       {/* Quick Presets for Title */}
                       <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                        <span className="text-[10px] text-neutral-400">พรีเซ็ต:</span>
+                        <span className="text-[10px] text-[#999ca3]">พรีเซ็ต:</span>
                         {[
                           'การให้บริการห้องประชุมอาคารเคเอกซ์',
                           'เงื่อนไขการให้บริการห้องประชุม (ANNEX)',
@@ -11249,8 +11253,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             onClick={() => updateAnnex({ title: pTitle })}
                             className={`text-[9.5px] px-2 py-0.5 rounded border transition-colors cursor-pointer ${
                               (annexConfig.title || '') === pTitle
-                                ? 'bg-neutral-800 text-white border-neutral-800 font-semibold'
-                                : 'bg-white text-neutral-600 border-neutral-200 hover:bg-neutral-100'
+                                ? 'bg-[#31393b] text-[#ffffff] border-[#31393b] font-semibold'
+                                : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/35 hover:border-[#e16236]'
                             }`}
                           >
                             {pTitle.length > 25 ? `${pTitle.substring(0, 25)}...` : pTitle}
@@ -11261,7 +11265,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
                     {/* Subtitle Input */}
                     <div className="space-y-1">
-                      <label className="block text-[11px] font-semibold text-neutral-700">
+                      <label className="block text-[11px] font-semibold text-[#31393b]">
                         ข้อความหัวเรื่องย่อย (Header Subtitle / กำกับเอกสาร):
                       </label>
                       <input
@@ -11269,15 +11273,15 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                         value={annexConfig.headerSubtitle || ''}
                         onChange={(e) => updateAnnex({ headerSubtitle: e.target.value })}
                         placeholder="เช่น (ANNEX TO QUOTATION) หรือ ระเบียบการใช้อุปกรณ์และสถานที่"
-                        className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-md text-xs bg-white focus:ring-1 focus:ring-neutral-800 shadow-2xs"
+                        className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-md text-xs text-[#000000] bg-[#ffffff] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] shadow-2xs"
                       />
                     </div>
 
 
 
                     {/* Header Text Alignment */}
-                    <div className="pt-1.5 border-t border-neutral-200 flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold text-neutral-700">จัดตำแหน่งข้อความหัวกระดาษ:</span>
+                    <div className="pt-1.5 border-t border-[#999ca3]/25 flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-[#31393b]">จัดตำแหน่งข้อความหัวกระดาษ:</span>
                       <div className="flex gap-1">
                         {(
                           [
@@ -11294,8 +11298,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                               onClick={() => updateAnnex({ headerAlign: align.id })}
                               className={`px-2.5 py-1 text-[11px] rounded font-medium transition-colors cursor-pointer border ${
                                 isSel
-                                  ? 'bg-neutral-900 text-white border-neutral-900 font-bold shadow-2xs'
-                                  : 'bg-white text-neutral-700 border-neutral-200 hover:bg-neutral-100'
+                                  ? 'bg-[#31393b] text-[#ffffff] border-[#31393b] font-bold shadow-2xs'
+                                  : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/35 hover:border-[#e16236]'
                               }`}
                             >
                               <span>{align.label}</span>
@@ -11309,9 +11313,9 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
               </div>
 
               {/* Section 1: เงื่อนไขการใช้บริการ */}
-              <div className="space-y-1.5 p-3 bg-neutral-50/80 border border-neutral-200 rounded-xl">
+              <div className="space-y-1.5 p-3 bg-[#f8f9fa] border border-[#999ca3]/35 rounded-xl">
                 <div className="flex items-center justify-between">
-                  <label className="block text-xs font-bold text-neutral-800">
+                  <label className="block text-xs font-bold text-[#000000]">
                     หัวข้อข้อที่ 1:
                   </label>
                 </div>
@@ -11319,27 +11323,27 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   type="text"
                   value={annexConfig.section1Title || ''}
                   onChange={(e) => updateAnnex({ section1Title: e.target.value })}
-                  className="w-full px-2.5 py-1 border border-neutral-300 rounded-md text-xs font-semibold"
+                  className="w-full px-2.5 py-1 bg-[#ffffff] border border-[#999ca3]/55 rounded-md text-xs font-semibold text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                 />
-                <label className="block text-[11px] font-semibold text-neutral-600 mt-2">
+                <label className="block text-[11px] font-semibold text-[#31393b] mt-2">
                   รายละเอียดเงื่อนไข (แก้ไขข้อความ ย่อหน้า หรือลำดับเลขได้อิสระ):
                 </label>
                 <textarea
                   rows={6}
                   value={annexConfig.termsText || ''}
                   onChange={(e) => updateAnnex({ termsText: e.target.value })}
-                  className="w-full px-2.5 py-2 border border-neutral-300 rounded-lg text-xs font-sarabun leading-relaxed bg-white focus:ring-1 focus:ring-neutral-800"
+                  className="w-full px-2.5 py-2 border border-[#999ca3]/55 rounded-lg text-xs font-sarabun leading-relaxed bg-[#ffffff] text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                 />
               </div>
 
               {/* Section 2: ค่าเช่าอุปกรณ์เสริม */}
-              <div className="space-y-2 p-3 bg-neutral-50/80 border border-neutral-200 rounded-xl">
-                <div className="flex items-center justify-between">
+              <div className="space-y-2 p-3 bg-[#f8f9fa] border border-[#999ca3]/35 rounded-xl">
+                <div className="flex items-center justify-between gap-2">
                   <input
                     type="text"
                     value={annexConfig.section2Title || ''}
                     onChange={(e) => updateAnnex({ section2Title: e.target.value })}
-                    className="px-2 py-1 border border-neutral-300 rounded-md text-xs font-bold w-2/3"
+                    className="px-2 py-1 bg-[#ffffff] border border-[#999ca3]/55 rounded-md text-xs font-bold text-[#000000] w-2/3 focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                   />
                   <button
                     type="button"
@@ -11350,7 +11354,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       ];
                       updateAnnex({ equipmentList: newList });
                     }}
-                    className="px-2 py-1 bg-neutral-900 text-white rounded text-[11px] font-bold hover:bg-neutral-800 cursor-pointer"
+                    className="px-2.5 py-1 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] rounded text-[11px] font-bold transition-colors cursor-pointer"
                   >
                     + เพิ่มแถวอุปกรณ์
                   </button>
@@ -11359,7 +11363,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                 <div className="space-y-1.5 max-h-48 overflow-y-auto">
                   {(annexConfig.equipmentList || DEFAULT_ANNEX_EQUIPMENT).map((eq, idx) => (
                     <div key={eq.id} className="flex items-center gap-2">
-                      <span className="text-[11px] font-bold text-neutral-400 w-4">{idx + 1}</span>
+                      <span className="text-[11px] font-bold text-[#999ca3] w-4 tabular-nums">{idx + 1}</span>
                       <input
                         type="text"
                         value={eq.name}
@@ -11369,7 +11373,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           updateAnnex({ equipmentList: list });
                         }}
                         placeholder="ชื่อรายการอุปกรณ์"
-                        className="flex-1 px-2 py-1 bg-white border border-neutral-300 rounded text-xs"
+                        className="flex-1 px-2 py-1 bg-[#ffffff] border border-[#999ca3]/55 rounded text-xs text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                       />
                       <input
                         type="text"
@@ -11380,7 +11384,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           updateAnnex({ equipmentList: list });
                         }}
                         placeholder="ค่าบริการ เช่น 500 บาท/เครื่อง/วัน"
-                        className="w-48 px-2 py-1 bg-white border border-neutral-300 rounded text-xs"
+                        className="w-48 px-2 py-1 bg-[#ffffff] border border-[#999ca3]/55 rounded text-xs text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                       />
                       <button
                         type="button"
@@ -11388,7 +11392,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           const list = (annexConfig.equipmentList || DEFAULT_ANNEX_EQUIPMENT).filter((_, i) => i !== idx);
                           updateAnnex({ equipmentList: list });
                         }}
-                        className="text-neutral-400 hover:text-rose-600 p-1 cursor-pointer"
+                        className="text-[#999ca3] hover:text-rose-600 p-1 cursor-pointer"
                         title="ลบแถวนี้"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -11398,26 +11402,26 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[10.5px] text-neutral-500 font-medium mb-0.5">
+                  <label className="block text-[10.5px] text-[#31393b] font-medium mb-0.5">
                     หมายเหตุด้านล่างตารางอุปกรณ์:
                   </label>
                   <input
                     type="text"
                     value={annexConfig.equipmentNote || ''}
                     onChange={(e) => updateAnnex({ equipmentNote: e.target.value })}
-                    className="w-full px-2 py-1 bg-white border border-neutral-300 rounded text-xs"
+                    className="w-full px-2 py-1 bg-[#ffffff] border border-[#999ca3]/55 rounded text-xs text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                   />
                 </div>
               </div>
 
               {/* Section 3: ค่าปรับ */}
-              <div className="space-y-2 p-3 bg-neutral-50/80 border border-neutral-200 rounded-xl">
-                <div className="flex items-center justify-between">
+              <div className="space-y-2 p-3 bg-[#f8f9fa] border border-[#999ca3]/35 rounded-xl">
+                <div className="flex items-center justify-between gap-2">
                   <input
                     type="text"
                     value={annexConfig.section3Title || ''}
                     onChange={(e) => updateAnnex({ section3Title: e.target.value })}
-                    className="px-2 py-1 border border-neutral-300 rounded-md text-xs font-bold w-2/3"
+                    className="px-2 py-1 bg-[#ffffff] border border-[#999ca3]/55 rounded-md text-xs font-bold text-[#000000] w-2/3 focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                   />
                   <button
                     type="button"
@@ -11428,7 +11432,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       ];
                       updateAnnex({ finesList: newList });
                     }}
-                    className="px-2 py-1 bg-neutral-900 text-white rounded text-[11px] font-bold hover:bg-neutral-800 cursor-pointer"
+                    className="px-2.5 py-1 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] rounded text-[11px] font-bold transition-colors cursor-pointer"
                   >
                     + เพิ่มแถวค่าปรับ
                   </button>
@@ -11437,7 +11441,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                 <div className="space-y-1.5 max-h-56 overflow-y-auto">
                   {(annexConfig.finesList || DEFAULT_ANNEX_FINES).map((fine, idx) => (
                     <div key={fine.id} className="flex items-start gap-2">
-                      <span className="text-[11px] font-bold text-neutral-400 w-4 pt-1.5">{idx + 1}</span>
+                      <span className="text-[11px] font-bold text-[#999ca3] w-4 pt-1.5 tabular-nums">{idx + 1}</span>
                       <textarea
                         rows={2}
                         value={fine.description}
@@ -11447,7 +11451,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           updateAnnex({ finesList: list });
                         }}
                         placeholder="รายละเอียดกรณีความเสียหายหรือค่าปรับ"
-                        className="flex-1 px-2 py-1 bg-white border border-neutral-300 rounded text-xs leading-tight"
+                        className="flex-1 px-2 py-1 bg-[#ffffff] border border-[#999ca3]/55 rounded text-xs text-[#000000] leading-tight focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                       />
                       <input
                         type="text"
@@ -11458,7 +11462,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           updateAnnex({ finesList: list });
                         }}
                         placeholder="ค่าปรับ เช่น 3,000 บาท"
-                        className="w-40 px-2 py-1 bg-white border border-neutral-300 rounded text-xs"
+                        className="w-40 px-2 py-1 bg-[#ffffff] border border-[#999ca3]/55 rounded text-xs text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                       />
                       <button
                         type="button"
@@ -11466,7 +11470,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                           const list = (annexConfig.finesList || DEFAULT_ANNEX_FINES).filter((_, i) => i !== idx);
                           updateAnnex({ finesList: list });
                         }}
-                        className="text-neutral-400 hover:text-rose-600 p-1 pt-1.5 cursor-pointer"
+                        className="text-[#999ca3] hover:text-rose-600 p-1 pt-1.5 cursor-pointer"
                         title="ลบแถวนี้"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -11484,7 +11488,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
               <button
                 type="button"
                 onClick={onCancel}
-                className="px-5 py-2.5 border border-neutral-300 hover:bg-neutral-100 text-neutral-700 rounded-lg text-xs font-semibold transition-colors"
+                className="px-5 py-2.5 bg-[#ffffff] border border-[#999ca3]/55 hover:border-[#31393b] text-[#31393b] rounded-lg text-xs font-semibold transition-colors cursor-pointer"
               >
                 ยกเลิก
               </button>
@@ -11492,7 +11496,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   type="button"
                   onClick={handleFormSubmit}
                   disabled={isSavingQuotation}
-                  className="px-6 py-2.5 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-60 text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-2 transition-colors cursor-pointer"
+                  className="px-6 py-2.5 bg-[#e16236] hover:bg-[#c95128] disabled:opacity-60 text-[#ffffff] rounded-lg text-xs font-bold shadow-xs flex items-center gap-2 transition-colors cursor-pointer"
                 >
                   {isSavingQuotation ? (
                     <>
@@ -11514,15 +11518,15 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
         {(viewMode === 'preview' || viewMode === 'split') && (
           <div className="space-y-3">
             {/* Quick Interactive Layout Bar for Live Preview */}
-            <div className="bg-white p-2.5 rounded-xl border border-neutral-200 shadow-2xs flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-1 bg-neutral-100 p-0.5 rounded-lg">
+            <div className="bg-[#ffffff] p-2.5 rounded-xl border border-[#999ca3]/35 shadow-2xs flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-1 bg-[#f8f9fa] border border-[#999ca3]/25 p-0.5 rounded-lg">
                 <button
                   type="button"
                   onClick={() => setPreviewPageTab('quotation')}
                   className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
                     previewPageTab === 'quotation'
-                      ? 'bg-neutral-900 text-white shadow-xs'
-                      : 'text-neutral-600 hover:text-neutral-900'
+                      ? 'bg-[#31393b] text-[#ffffff] shadow-xs'
+                      : 'text-[#31393b] hover:text-[#000000]'
                   }`}
                 >
                   📄 หน้า 1 (ใบเสนอราคา)
@@ -11532,8 +11536,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   onClick={() => setPreviewPageTab('annex')}
                   className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
                     previewPageTab === 'annex'
-                      ? 'bg-neutral-900 text-white shadow-xs'
-                      : 'text-neutral-600 hover:text-neutral-900'
+                      ? 'bg-[#31393b] text-[#ffffff] shadow-xs'
+                      : 'text-[#31393b] hover:text-[#000000]'
                   }`}
                 >
                   📋 หน้า 2 (ข้อกำหนด & ค่าปรับ)
@@ -11543,8 +11547,8 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   onClick={() => setPreviewPageTab('both')}
                   className={`px-2 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
                     previewPageTab === 'both'
-                      ? 'bg-neutral-900 text-white shadow-xs'
-                      : 'text-neutral-600 hover:text-neutral-900'
+                      ? 'bg-[#31393b] text-[#ffffff] shadow-xs'
+                      : 'text-[#31393b] hover:text-[#000000]'
                   }`}
                 >
                   ทั้ง 2 หน้า
@@ -11553,15 +11557,15 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
 
               {previewPageTab !== 'annex' ? (
                 <div className="flex items-center gap-2">
-                  <span className="text-neutral-400">|</span>
+                  <span className="text-[#999ca3]/50">|</span>
                   <button
                     type="button"
                     onClick={() => applyLayoutPreset('fit')}
-                    className="px-2 py-0.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 rounded text-[11px] font-semibold transition-colors cursor-pointer"
+                    className="px-2 py-0.5 bg-[#e16236]/10 hover:bg-[#e16236]/20 text-[#e16236] border border-[#e16236]/30 rounded text-[11px] font-semibold transition-colors cursor-pointer"
                   >
                     🎯 พอดี 1 หน้า
                   </button>
-                  <span className="text-[11px] text-neutral-500">ฟอนต์:</span>
+                  <span className="text-[11px] text-[#31393b]">ฟอนต์:</span>
                   {(['compact', 'normal', 'large'] as const).map((s) => (
                     <button
                       key={s}
@@ -11569,24 +11573,24 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                       onClick={() => updateLayout({ fontSize: s })}
                       className={`px-1.5 py-0.5 rounded text-[10.5px] font-semibold transition-colors cursor-pointer ${
                         layoutSettings.fontSize === s
-                          ? 'bg-neutral-900 text-white'
-                          : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
+                          ? 'bg-[#31393b] text-[#ffffff]'
+                          : 'bg-[#f8f9fa] text-[#31393b] hover:border-[#e16236] border border-[#999ca3]/25'
                       }`}
                     >
                       {s === 'compact' ? 'เล็ก' : s === 'normal' ? 'ปกติ' : 'ใหญ่'}
                     </button>
                   ))}
-                  <span className="text-neutral-400">|</span>
-                  <span className="text-[11px] text-neutral-500">แถวว่าง:</span>
+                  <span className="text-[#999ca3]/50">|</span>
+                  <span className="text-[11px] text-[#31393b]">แถวว่าง:</span>
                   {[8, 10, 12].map((r) => (
                     <button
                       key={r}
                       type="button"
                       onClick={() => updateLayout({ minEmptyRows: r })}
-                      className={`px-1.5 py-0.5 rounded text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                      className={`px-1.5 py-0.5 rounded text-[10.5px] font-semibold transition-colors cursor-pointer tabular-nums ${
                         (layoutSettings.minEmptyRows !== undefined ? layoutSettings.minEmptyRows : 10) === r
-                          ? 'bg-neutral-900 text-white'
-                          : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
+                          ? 'bg-[#31393b] text-[#ffffff]'
+                          : 'bg-[#f8f9fa] text-[#31393b] hover:border-[#e16236] border border-[#999ca3]/25'
                       }`}
                       title={`แสดงแถวว่างสำรองในตาราง ${r} แถว`}
                     >
@@ -11596,14 +11600,14 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                 </div>
               ) : (
                 <div className="flex items-center gap-2">
-                  <span className="text-neutral-400">|</span>
-                  <span className="text-[11px] text-neutral-500">ฟอนต์หน้า 2:</span>
-                  <span className="font-bold text-neutral-800">{annexConfig.fontFamily || 'Sarabun'} ({annexConfig.fontSize || 11.5}px)</span>
+                  <span className="text-[#999ca3]/50">|</span>
+                  <span className="text-[11px] text-[#31393b]">ฟอนต์หน้า 2:</span>
+                  <span className="font-bold text-[#000000]">{annexConfig.fontFamily || 'Sarabun'} ({annexConfig.fontSize || 11.5}px)</span>
                 </div>
               )}
             </div>
 
-            <div className="border border-neutral-200 rounded-xl overflow-hidden shadow-sm bg-neutral-100/50 p-2 sm:p-4 flex flex-col items-center space-y-6">
+            <div className="border border-[#999ca3]/35 rounded-xl overflow-hidden shadow-sm bg-[#e9ecef] p-2 sm:p-4 flex flex-col items-center space-y-6">
               {(previewPageTab === 'quotation' || previewPageTab === 'both') && (
                 <div className="scale-[0.9] sm:scale-100 origin-top shadow-xl">
                   <QuotationDocument

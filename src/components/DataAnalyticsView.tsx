@@ -286,14 +286,14 @@ export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Top Header & Master Filter Bar */}
-      <div className="bg-white p-5 rounded-xl border border-neutral-200 shadow-2xs space-y-4">
+      <div className="bg-[#ffffff] p-5 rounded-xl border border-[#999ca3]/40 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="text-xl font-bold text-neutral-900 flex items-center gap-2">
-              <BarChart3 className="w-5 h-5 text-neutral-800" />
+            <h2 className="text-lg sm:text-xl font-bold text-[#000000] flex items-center gap-2">
+              <BarChart3 className="w-5 h-5 text-[#e16236]" />
               สรุปข้อมูลและประมวลผล (Analytics & Data Hub)
             </h2>
-            <p className="text-xs text-neutral-500 mt-0.5">
+            <p className="text-xs text-[#31393b]/80 mt-0.5">
               ภาพรวมมูลค่าใบเสนอราคา สถิติการใช้ห้องประชุม และเครื่องมือส่งออกข้อมูลตามผู้จัดทำ
             </p>
           </div>
@@ -302,32 +302,32 @@ export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => exportQuotationsToCSV(filteredQuotations, 'kx_quotations_summary.csv')}
-              className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+              className="px-3.5 py-2 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
               title="ส่งออกสรุปใบเสนอราคาเป็นไฟล์ Excel CSV (รองรับภาษาไทย)"
             >
               <FileSpreadsheet className="w-4 h-4" />
-              ส่งออก CSV สรุปงาน ({filteredQuotations.length})
+              <span>ส่งออก CSV สรุปงาน ({filteredQuotations.length})</span>
             </button>
 
             <button
               onClick={() => exportDetailedItemsCSV(filteredQuotations, 'kx_quotations_items.csv')}
-              className="px-3.5 py-2 bg-emerald-100 hover:bg-emerald-200 text-emerald-900 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="px-3.5 py-2 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] border border-[#999ca3]/55 hover:border-[#31393b] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
               title="ส่งออกรายละเอียดรายบรรทัดค่าห้องและอุปกรณ์เสริม"
             >
-              <FileDown className="w-4 h-4" />
-              ส่งออก CSV รายการย่อย
+              <FileDown className="w-4 h-4 text-[#e16236]" />
+              <span>ส่งออก CSV รายการย่อย</span>
             </button>
 
             <button
               onClick={handleJSONBackup}
-              className="px-3 py-2 border border-neutral-300 hover:bg-neutral-50 text-neutral-700 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="px-3 py-2 bg-[#ffffff] border border-[#999ca3]/55 hover:border-[#31393b] hover:bg-[#f8f9fa] text-[#31393b] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
               title="สำรองข้อมูลทั้งหมดในรูปแบบ JSON"
             >
               <Download className="w-3.5 h-3.5" />
-              สำรอง JSON
+              <span>สำรอง JSON</span>
             </button>
 
-            <label className="px-3 py-2 border border-neutral-300 hover:bg-neutral-50 text-neutral-700 rounded-lg text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors">
+            <label className="px-3 py-2 bg-[#ffffff] border border-[#999ca3]/55 hover:border-[#31393b] hover:bg-[#f8f9fa] text-[#31393b] rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors">
               <Upload className="w-3.5 h-3.5" />
               <span>นำเข้า JSON</span>
               <input
@@ -341,25 +341,25 @@ export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
         </div>
 
         {/* Global Filter Bar for Summary & Reports */}
-        <div className="pt-3 border-t border-neutral-100 flex flex-wrap items-center justify-between gap-3 bg-neutral-50/70 p-3 rounded-lg border border-neutral-200/80">
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-[#f8f9fa] p-3.5 rounded-xl border border-[#999ca3]/35">
           <div className="flex flex-wrap items-center gap-3">
             {/* Prepared By Filter Selector */}
             <div className="flex items-center gap-2">
-              <label className="text-xs font-bold text-neutral-800 flex items-center gap-1.5 shrink-0">
-                <UserCheck className="w-4 h-4 text-blue-600" />
-                <span>ผู้จัดทำ (Prepared By):</span>
+              <label className="text-xs font-semibold text-[#31393b] flex items-center gap-1.5 shrink-0">
+                <UserCheck className="w-4 h-4 text-[#e16236]" />
+                <span>ผู้จัดทำ:</span>
               </label>
               <select
                 value={preparedByFilter}
                 onChange={(e) => setPreparedByFilter(e.target.value)}
-                className="px-3 py-1.5 bg-white border border-blue-300 rounded-lg text-xs font-semibold text-blue-900 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-2xs cursor-pointer min-w-[180px]"
+                className="px-3 py-2 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-xs font-semibold text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-2 focus:ring-[#e16236]/15 cursor-pointer min-w-[180px]"
               >
-                <option value="ALL">👤 ผู้จัดทำทั้งหมด ({quotations.length} รายการ)</option>
+                <option value="ALL">ผู้จัดทำทั้งหมด ({quotations.length} รายการ)</option>
                 {preparedByOptions.map((name) => {
                   const count = quotations.filter((q) => isMatchingPreparedBy(getQuotationPreparedBy(q), name)).length;
                   return (
                     <option key={name} value={name}>
-                      👤 {name} ({count} ใบ)
+                      {name} ({count} ใบ)
                     </option>
                   );
                 })}
@@ -368,13 +368,13 @@ export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
 
             {/* Status Filter Selector */}
             <div className="flex items-center gap-2">
-              <label className="text-xs font-semibold text-neutral-700 shrink-0">
+              <label className="text-xs font-semibold text-[#31393b] shrink-0">
                 สถานะเอกสาร:
               </label>
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-2.5 py-1.5 border border-neutral-300 rounded-lg text-xs focus:outline-none bg-white font-medium"
+                className="px-3 py-2 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-xs text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-2 focus:ring-[#e16236]/15 font-medium cursor-pointer"
               >
                 <option value="ALL">สถานะทั้งหมด</option>
                 <option value="DRAFT">ร่าง (Draft)</option>
@@ -391,32 +391,32 @@ export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="px-2.5 py-1.5 text-xs text-rose-700 hover:text-rose-900 hover:bg-rose-50 border border-rose-200 rounded-lg flex items-center gap-1 transition-colors cursor-pointer"
+                className="px-3 py-2 text-xs text-[#e16236] hover:bg-[#e16236]/8 border border-[#e16236]/40 rounded-lg flex items-center gap-1 transition-colors cursor-pointer font-semibold"
                 title="ล้างการเลือกตัวกรองทั้งหมด"
               >
-                <RotateCcw className="w-3 h-3 text-rose-600" />
+                <RotateCcw className="w-3.5 h-3.5" />
                 <span>ล้างตัวกรอง</span>
               </button>
             )}
           </div>
 
-          <div className="text-xs font-medium text-neutral-500">
-            แสดงสรุปผล <span className="font-bold text-neutral-900 font-mono">{filteredQuotations.length}</span> จาก <span className="font-mono">{quotations.length}</span> ใบเสนอราคา
+          <div className="text-xs font-medium text-[#31393b]">
+            แสดงสรุปผล <span className="font-bold text-[#000000] font-mono tabular-nums">{filteredQuotations.length}</span> จาก <span className="font-mono tabular-nums">{quotations.length}</span> ใบเสนอราคา
           </div>
         </div>
 
         {/* Active Filter Indicator Badge */}
         {preparedByFilter !== 'ALL' && (
-          <div className="px-3.5 py-2 bg-blue-50 border border-blue-200 rounded-lg flex items-center justify-between text-xs text-blue-900 animate-fade-in">
+          <div className="px-3.5 py-2.5 bg-[#ffffff] border border-[#e16236]/45 rounded-xl flex items-center justify-between text-xs text-[#31393b]">
             <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse"></span>
+              <span className="w-2 h-2 rounded-full bg-[#e16236]"></span>
               <span>
-                กำลังสรุปผลข้อมูลเฉพาะผู้จัดทำ: <strong>"{preparedByFilter}"</strong> (พบ {filteredQuotations.length} รายการ)
+                กำลังสรุปผลข้อมูลเฉพาะผู้จัดทำ: <strong className="text-[#000000]">"{preparedByFilter}"</strong> (พบ {filteredQuotations.length} รายการ)
               </span>
             </div>
             <button
               onClick={() => setPreparedByFilter('ALL')}
-              className="text-blue-700 hover:text-blue-900 font-semibold underline text-[11px] cursor-pointer"
+              className="text-[#e16236] hover:text-[#c95128] font-semibold underline text-[11px] cursor-pointer"
             >
               แสดงของผู้จัดทำทั้งหมด
             </button>
@@ -425,15 +425,15 @@ export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
       </div>
 
       {/* Prepared By Sales Breakdown Selector Cards */}
-      <div className="bg-white p-5 rounded-xl border border-neutral-200 shadow-2xs space-y-3">
-        <div className="flex items-center justify-between border-b border-neutral-100 pb-2.5">
+      <div className="bg-[#ffffff] p-5 rounded-xl border border-[#999ca3]/40 space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#999ca3]/25 pb-3">
           <div className="flex items-center gap-2">
-            <Users className="w-4 h-4 text-blue-600" />
-            <h3 className="font-bold text-neutral-800 text-sm">
+            <Users className="w-4 h-4 text-[#e16236]" />
+            <h3 className="font-bold text-[#000000] text-sm">
               สรุปยอดผลงานแยกตามผู้จัดทำ (Sales & Staff Performance)
             </h3>
           </div>
-          <span className="text-xs text-neutral-400">
+          <span className="text-xs text-[#31393b]/70">
             คลิกที่การ์ดเพื่อเลือกดูข้อมูลเฉพาะบุคคล
           </span>
         </div>
@@ -443,26 +443,28 @@ export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
           <button
             type="button"
             onClick={() => setPreparedByFilter('ALL')}
-            className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+            className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${
               preparedByFilter === 'ALL'
-                ? 'bg-blue-600 text-white border-blue-600 shadow-md ring-2 ring-blue-300'
-                : 'bg-neutral-50 hover:bg-neutral-100 text-neutral-800 border-neutral-200'
+                ? 'bg-[#31393b] text-[#ffffff] border-[#31393b] ring-2 ring-[#e16236]/40'
+                : 'bg-[#ffffff] hover:bg-[#f8f9fa] text-[#000000] border-[#999ca3]/40 hover:border-[#31393b]'
             }`}
           >
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-xs font-bold truncate">👥 ผู้จัดทำทั้งหมด</span>
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-xs font-bold truncate">ผู้จัดทำทั้งหมด</span>
               <span
-                className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                  preparedByFilter === 'ALL' ? 'bg-blue-700 text-white' : 'bg-neutral-200 text-neutral-700'
+                className={`text-[10.5px] px-2 py-0.5 rounded font-semibold tabular-nums ${
+                  preparedByFilter === 'ALL'
+                    ? 'bg-[#e16236] text-[#ffffff]'
+                    : 'bg-[#31393b]/10 text-[#31393b]'
                 }`}
               >
                 {quotations.length} ใบ
               </span>
             </div>
-            <div className="text-lg font-bold font-mono">
+            <div className="text-lg font-bold font-mono tabular-nums">
               ฿{formatCurrency(quotations.reduce((sum, q) => sum + q.items.reduce((s, i) => s + i.amount, 0), 0))}
             </div>
-            <div className={`text-[10.5px] mt-1 ${preparedByFilter === 'ALL' ? 'text-blue-100' : 'text-neutral-500'}`}>
+            <div className={`text-[11px] mt-1 ${preparedByFilter === 'ALL' ? 'text-[#ffffff]/75' : 'text-[#31393b]/75'}`}>
               ยอดรวมทั้งศูนย์ KX
             </div>
           </button>
@@ -476,34 +478,35 @@ export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
                 key={staff.name}
                 type="button"
                 onClick={() => setPreparedByFilter(staff.name)}
-                className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${
                   isSelected
-                    ? 'bg-blue-600 text-white border-blue-600 shadow-md ring-2 ring-blue-300'
-                    : 'bg-white hover:bg-neutral-50 text-neutral-800 border-neutral-200 hover:border-blue-300'
+                    ? 'bg-[#31393b] text-[#ffffff] border-[#31393b] ring-2 ring-[#e16236]/40'
+                    : 'bg-[#ffffff] hover:bg-[#f8f9fa] text-[#000000] border-[#999ca3]/40 hover:border-[#e16236]'
                 }`}
               >
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-bold truncate flex items-center gap-1">
-                    <span>👤</span>
-                    <span>{staff.name}</span>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <span className="text-xs font-bold truncate">
+                    {staff.name}
                   </span>
                   <span
-                    className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                      isSelected ? 'bg-blue-700 text-white' : 'bg-blue-50 text-blue-800 border border-blue-200'
+                    className={`text-[10.5px] px-2 py-0.5 rounded font-semibold tabular-nums shrink-0 ${
+                      isSelected
+                        ? 'bg-[#e16236] text-[#ffffff]'
+                        : 'bg-[#31393b]/8 text-[#31393b]'
                     }`}
                   >
                     {staff.totalQuotes} ใบ
                   </span>
                 </div>
-                <div className="text-base font-bold font-mono">
+                <div className="text-base font-bold font-mono tabular-nums">
                   ฿{formatCurrency(staff.totalRevenue)}
                 </div>
                 <div
-                  className={`text-[10.5px] mt-1 flex items-center justify-between ${
-                    isSelected ? 'text-blue-100' : 'text-neutral-500'
+                  className={`text-[11px] mt-1 ${
+                    isSelected ? 'text-[#ffffff]/75' : 'text-[#31393b]/75'
                   }`}
                 >
-                  <span>ชำระแล้ว: ฿{formatCurrency(staff.paidRevenue)}</span>
+                  ชำระแล้ว: ฿{formatCurrency(staff.paidRevenue)}
                 </div>
               </button>
             );
@@ -514,73 +517,73 @@ export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
       {/* KPI Metric Cards (Updated dynamically by Prepared By) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: Total Quoted */}
-        <div className="bg-white p-4 rounded-xl border border-neutral-200 shadow-2xs">
+        <div className="bg-[#ffffff] p-4 sm:p-5 rounded-xl border border-[#999ca3]/40">
           <div className="flex justify-between items-start mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-neutral-500">
+            <span className="text-xs font-semibold text-[#31393b]">
               มูลค่าใบเสนอราคารวม {preparedByFilter !== 'ALL' && `(${preparedByFilter})`}
             </span>
-            <div className="w-8 h-8 rounded-lg bg-neutral-100 flex items-center justify-center text-neutral-700">
+            <div className="w-8 h-8 rounded-lg bg-[#31393b]/8 flex items-center justify-center text-[#31393b]">
               <DollarSign className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold font-mono text-neutral-900">
+          <div className="text-2xl font-bold font-mono tabular-nums text-[#000000]">
             ฿{formatCurrency(metrics.totalQuotedValue)}
           </div>
-          <div className="text-xs text-neutral-500 mt-1 flex items-center gap-1">
-            <span>ทั้งหมด {metrics.totalCount} ฉบับ</span>
+          <div className="text-xs text-[#31393b]/75 mt-1">
+            ทั้งหมด {metrics.totalCount} ฉบับ
           </div>
         </div>
 
         {/* Card 2: Paid Revenue */}
-        <div className="bg-white p-4 rounded-xl border border-emerald-200 bg-emerald-50/20 shadow-2xs">
+        <div className="bg-[#ffffff] p-4 sm:p-5 rounded-xl border border-[#999ca3]/40">
           <div className="flex justify-between items-start mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-emerald-800">
+            <span className="text-xs font-semibold text-[#31393b]">
               ยอดชำระเงินแล้ว (Paid)
             </span>
-            <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center text-emerald-700">
+            <div className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
               <CheckCircle className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold font-mono text-emerald-800">
+          <div className="text-2xl font-bold font-mono tabular-nums text-[#000000]">
             ฿{formatCurrency(metrics.paidRevenue)}
           </div>
-          <div className="text-xs text-emerald-600 mt-1">
+          <div className="text-xs text-emerald-700 mt-1 font-medium">
             {metrics.paidCount} งานที่มีสลิปและโอนเงินครบถ้วน
           </div>
         </div>
 
         {/* Card 3: Confirmed / Pending Collection */}
-        <div className="bg-white p-4 rounded-xl border border-blue-200 bg-blue-50/20 shadow-2xs">
+        <div className="bg-[#ffffff] p-4 sm:p-5 rounded-xl border border-[#999ca3]/40">
           <div className="flex justify-between items-start mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-blue-800">
+            <span className="text-xs font-semibold text-[#31393b]">
               รอยืนยันชำระเงิน
             </span>
-            <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center text-blue-700">
+            <div className="w-8 h-8 rounded-lg bg-[#e16236]/10 border border-[#e16236]/25 flex items-center justify-center text-[#e16236]">
               <Clock className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold font-mono text-blue-800">
+          <div className="text-2xl font-bold font-mono tabular-nums text-[#000000]">
             ฿{formatCurrency(metrics.confirmedPendingRevenue)}
           </div>
-          <div className="text-xs text-blue-600 mt-1">
+          <div className="text-xs text-[#e16236] mt-1 font-medium">
             {metrics.confirmedCount} งานที่ลงนามแล้ว รอสลิปโอนเงิน
           </div>
         </div>
 
         {/* Card 4: Conversion Rate */}
-        <div className="bg-white p-4 rounded-xl border border-neutral-200 shadow-2xs">
+        <div className="bg-[#ffffff] p-4 sm:p-5 rounded-xl border border-[#999ca3]/40">
           <div className="flex justify-between items-start mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-neutral-500">
+            <span className="text-xs font-semibold text-[#31393b]">
               อัตราคอนเฟิร์มงาน (Rate)
             </span>
-            <div className="w-8 h-8 rounded-lg bg-indigo-50 flex items-center justify-center text-indigo-700">
+            <div className="w-8 h-8 rounded-lg bg-[#31393b]/8 flex items-center justify-center text-[#31393b]">
               <TrendingUp className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold font-mono text-neutral-900">
+          <div className="text-2xl font-bold font-mono tabular-nums text-[#000000]">
             {metrics.conversionRate.toFixed(1)}%
           </div>
-          <div className="text-xs text-neutral-500 mt-1">
+          <div className="text-xs text-[#31393b]/75 mt-1">
             สัดส่วนงานที่ลูกค้ายืนยันหรือชำระแล้ว
           </div>
         </div>
@@ -589,18 +592,18 @@ export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
       {/* Analytics Charts & Breakdowns Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* 1. สถิติการใช้งานห้องและอุปกรณ์เสริม */}
-        <div className="bg-white p-5 rounded-xl border border-neutral-200 shadow-2xs space-y-4">
-          <div className="flex items-center justify-between border-b border-neutral-100 pb-3">
-            <h3 className="font-bold text-neutral-800 text-sm flex items-center gap-2">
-              <Building2 className="w-4 h-4 text-neutral-700" />
+        <div className="bg-[#ffffff] p-5 rounded-xl border border-[#999ca3]/40 space-y-4">
+          <div className="flex items-center justify-between border-b border-[#999ca3]/25 pb-3">
+            <h3 className="font-bold text-[#000000] text-sm flex items-center gap-2">
+              <Building2 className="w-4 h-4 text-[#e16236]" />
               สรุปการจองห้องและบริการเสริม (Facility Utilization)
             </h3>
-            <span className="text-xs text-neutral-400">เรียงตามมูลค่ารวม</span>
+            <span className="text-xs text-[#31393b]/70">เรียงตามมูลค่ารวม</span>
           </div>
 
           <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
             {resourceBreakdown.length === 0 ? (
-              <div className="text-center py-8 text-neutral-400 text-xs">
+              <div className="text-center py-8 text-[#31393b]/70 text-xs">
                 ไม่มีข้อมูลการจองห้องสำหรับตัวกรองนี้
               </div>
             ) : (
@@ -611,18 +614,18 @@ export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
                     : 0;
 
                 return (
-                  <div key={resourceName} className="space-y-1">
-                    <div className="flex justify-between items-center text-xs">
-                      <span className="font-semibold text-neutral-800">
+                  <div key={resourceName} className="space-y-1.5">
+                    <div className="flex justify-between items-center text-xs gap-2">
+                      <span className="font-semibold text-[#000000] truncate">
                         {index + 1}. {resourceName}
                       </span>
-                      <span className="font-mono text-neutral-600">
+                      <span className="font-mono tabular-nums text-[#31393b] shrink-0">
                         ฿{formatCurrency(data.totalRevenue)} ({data.count} ครั้ง)
                       </span>
                     </div>
-                    <div className="w-full bg-neutral-100 h-2 rounded-full overflow-hidden">
+                    <div className="w-full bg-[#f8f9fa] border border-[#999ca3]/25 h-2 rounded-full overflow-hidden">
                       <div
-                        className="bg-neutral-800 h-full rounded-full transition-all"
+                        className={`${index === 0 ? 'bg-[#e16236]' : 'bg-[#31393b]'} h-full rounded-full transition-all`}
                         style={{ width: `${Math.min(100, percent)}%` }}
                       />
                     </div>
@@ -634,42 +637,42 @@ export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
         </div>
 
         {/* 2. อันดับลูกค้าตามยอดการจอง */}
-        <div className="bg-white p-5 rounded-xl border border-neutral-200 shadow-2xs space-y-4">
-          <div className="flex items-center justify-between border-b border-neutral-100 pb-3">
-            <h3 className="font-bold text-neutral-800 text-sm flex items-center gap-2">
-              <PieChart className="w-4 h-4 text-neutral-700" />
+        <div className="bg-[#ffffff] p-5 rounded-xl border border-[#999ca3]/40 space-y-4">
+          <div className="flex items-center justify-between border-b border-[#999ca3]/25 pb-3">
+            <h3 className="font-bold text-[#000000] text-sm flex items-center gap-2">
+              <PieChart className="w-4 h-4 text-[#e16236]" />
               ลูกค้ายอดจองสูงสุด (Top Clients)
             </h3>
-            <span className="text-xs text-neutral-400">{topCustomers.length} องค์กร</span>
+            <span className="text-xs text-[#31393b]/70 tabular-nums">{topCustomers.length} องค์กร</span>
           </div>
 
-          <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
+          <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
             {topCustomers.length === 0 ? (
-              <div className="text-center py-8 text-neutral-400 text-xs">
+              <div className="text-center py-8 text-[#31393b]/70 text-xs">
                 ไม่มีข้อมูลลูกค้าสำหรับตัวกรองนี้
               </div>
             ) : (
               topCustomers.map((client, index) => (
                 <div
                   key={client.name}
-                  className="p-2.5 bg-neutral-50 rounded-lg border border-neutral-200/60 flex items-center justify-between hover:bg-neutral-100/70 transition-colors"
+                  className="p-3 bg-[#f8f9fa] rounded-xl border border-[#999ca3]/25 flex items-center justify-between hover:border-[#31393b]/40 transition-colors gap-3"
                 >
-                  <div className="flex items-center gap-3">
-                    <span className="w-5 text-center font-bold text-neutral-400 text-xs">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className={`w-6 text-center font-bold font-mono text-xs shrink-0 ${index < 3 ? 'text-[#e16236]' : 'text-[#31393b]/60'}`}>
                       #{index + 1}
                     </span>
-                    <div>
-                      <div className="text-xs font-semibold text-neutral-900 line-clamp-1">
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-[#000000] line-clamp-1">
                         {client.name}
                       </div>
-                      <div className="text-[11px] text-neutral-500">
+                      <div className="text-[11px] text-[#31393b]/75">
                         {client.quotesCount} ใบเสนอราคา
                       </div>
                     </div>
                   </div>
 
-                  <div className="text-right">
-                    <div className="text-xs font-bold font-mono text-neutral-900">
+                  <div className="text-right shrink-0">
+                    <div className="text-xs font-bold font-mono tabular-nums text-[#000000]">
                       ฿{formatCurrency(client.totalAmount)}
                     </div>
                   </div>
@@ -681,13 +684,13 @@ export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
       </div>
 
       {/* Filterable Data Table for Custom Processing */}
-      <div className="bg-white p-5 rounded-xl border border-neutral-200 shadow-2xs space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-100 pb-3">
+      <div className="bg-[#ffffff] p-5 rounded-xl border border-[#999ca3]/40 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#999ca3]/25 pb-3">
           <div>
-            <h3 className="font-bold text-neutral-800 text-sm">
+            <h3 className="font-bold text-[#000000] text-sm">
               ตารางข้อมูลใบเสนอราคาสำหรับตรวจสอบ (Data Records)
             </h3>
-            <p className="text-xs text-neutral-500">
+            <p className="text-xs text-[#31393b]/75 tabular-nums">
               พบ {filteredQuotations.length} จาก {quotations.length} รายการ
             </p>
           </div>
@@ -695,13 +698,13 @@ export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             {/* Search */}
             <div className="relative">
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-neutral-400" />
+              <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#999ca3]" />
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="ค้นหาเลขที่, ลูกค้า, งาน..."
-                className="pl-8 pr-3 py-1.5 border border-neutral-300 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-neutral-800 w-48 sm:w-60"
+                className="pl-8 pr-3 py-2 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-xs text-[#000000] placeholder-[#999ca3] focus:outline-none focus:border-[#e16236] focus:ring-2 focus:ring-[#e16236]/15 w-48 sm:w-60"
               />
             </div>
 
@@ -709,12 +712,12 @@ export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
             <select
               value={preparedByFilter}
               onChange={(e) => setPreparedByFilter(e.target.value)}
-              className="px-2.5 py-1.5 border border-blue-300 rounded-lg text-xs font-semibold text-blue-900 focus:outline-none bg-white"
+              className="px-3 py-2 border border-[#999ca3]/55 rounded-lg text-xs font-semibold text-[#31393b] focus:outline-none focus:border-[#e16236] bg-[#ffffff] cursor-pointer"
             >
               <option value="ALL">ผู้จัดทำทั้งหมด</option>
               {preparedByOptions.map((name) => (
                 <option key={name} value={name}>
-                  👤 {name}
+                  {name}
                 </option>
               ))}
             </select>
@@ -723,7 +726,7 @@ export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-2.5 py-1.5 border border-neutral-300 rounded-lg text-xs focus:outline-none bg-white font-medium"
+              className="px-3 py-2 border border-[#999ca3]/55 rounded-lg text-xs text-[#31393b] focus:outline-none focus:border-[#e16236] bg-[#ffffff] font-medium cursor-pointer"
             >
               <option value="ALL">สถานะทั้งหมด</option>
               <option value="DRAFT">ร่าง (Draft)</option>
@@ -740,22 +743,22 @@ export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">
             <thead>
-              <tr className="border-b border-neutral-200 text-neutral-500 font-semibold bg-neutral-50/50">
-                <th className="py-2.5 px-2">เลขที่</th>
-                <th className="py-2.5 px-2">วันที่ออก</th>
+              <tr className="border-b border-[#999ca3]/35 text-[#31393b] font-semibold bg-[#f8f9fa]">
+                <th className="py-2.5 px-3">เลขที่</th>
+                <th className="py-2.5 px-3">วันที่ออก</th>
                 <th className="py-2.5 px-3">ผู้จัดทำ</th>
                 <th className="py-2.5 px-3">ลูกค้า / องค์กร</th>
                 <th className="py-2.5 px-3">ชื่องาน</th>
-                <th className="py-2.5 px-2 text-right">ยอดรวม (บาท)</th>
-                <th className="py-2.5 px-2 text-center">สถานะ</th>
-                <th className="py-2.5 px-2 text-center">สลิปการโอน</th>
-                <th className="py-2.5 px-2 text-right">การจัดการ</th>
+                <th className="py-2.5 px-3 text-right">ยอดรวม (บาท)</th>
+                <th className="py-2.5 px-3 text-center">สถานะ</th>
+                <th className="py-2.5 px-3 text-center">สลิปการโอน</th>
+                <th className="py-2.5 px-3 text-right">การจัดการ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-neutral-100">
+            <tbody className="divide-y divide-[#999ca3]/20">
               {filteredQuotations.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="text-center py-10 text-neutral-400 text-xs">
+                  <td colSpan={9} className="text-center py-10 text-[#31393b]/70 text-xs">
                     ไม่พบใบเสนอราคาที่ตรงกับตัวกรองที่เลือก
                   </td>
                 </tr>
@@ -765,54 +768,52 @@ export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
                   const qPrep = getQuotationPreparedBy(q);
 
                   const statusColorMap: Record<string, string> = {
-                    DRAFT: 'bg-slate-100 text-slate-700',
-                    SENT: 'bg-blue-50 text-blue-700 border border-blue-200',
-                    CONFIRMED: 'bg-indigo-50 text-indigo-700 border border-indigo-200',
-                    PAID: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
-                    COMPLETED: 'bg-teal-50 text-teal-700 border border-teal-200',
+                    DRAFT: 'bg-[#31393b]/8 text-[#31393b]',
+                    SENT: 'bg-[#31393b]/10 text-[#000000] border border-[#999ca3]/40',
+                    CONFIRMED: 'bg-[#e16236]/12 text-[#e16236] border border-[#e16236]/30',
+                    PAID: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
+                    COMPLETED: 'bg-[#31393b] text-[#ffffff]',
                     CANCELLED: 'bg-rose-50 text-rose-700 border border-rose-200',
                   };
 
                   return (
-                    <tr key={q.id} className="hover:bg-neutral-50/80 transition-colors">
-                      <td className="py-2.5 px-2 font-mono font-semibold text-neutral-800">
+                    <tr key={q.id} className="hover:bg-[#f8f9fa] transition-colors">
+                      <td className="py-3 px-3 font-mono font-bold text-[#000000] tabular-nums whitespace-nowrap">
                         {q.quoteNumber}
                       </td>
-                      <td className="py-2.5 px-2 text-neutral-500">
+                      <td className="py-3 px-3 text-[#31393b]/80 tabular-nums whitespace-nowrap">
                         {formatThaiDate(q.issueDate, 'short')}
                       </td>
-                      <td className="py-2.5 px-3 text-neutral-800">
-                        <span className="inline-flex items-center gap-1 font-semibold text-blue-900 bg-blue-50 px-2 py-0.5 rounded border border-blue-100 text-[11px]">
-                          👤 {qPrep}
-                        </span>
+                      <td className="py-3 px-3 text-[#31393b] font-medium whitespace-nowrap">
+                        {qPrep}
                       </td>
-                      <td className="py-2.5 px-3 font-medium text-neutral-900">
+                      <td className="py-3 px-3 font-semibold text-[#000000]">
                         {q.customer.name}
                       </td>
-                      <td className="py-2.5 px-3 text-neutral-600 line-clamp-1">
+                      <td className="py-3 px-3 text-[#31393b]/85 max-w-xs truncate">
                         {q.jobTitle}
                       </td>
-                      <td className="py-2.5 px-2 text-right font-mono font-bold text-neutral-800">
+                      <td className="py-3 px-3 text-right font-mono font-bold text-[#000000] tabular-nums whitespace-nowrap">
                         {formatCurrency(total)}
                       </td>
-                      <td className="py-2.5 px-2 text-center">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold inline-block ${statusColorMap[q.status] || 'bg-neutral-100 text-neutral-600'}`}>
+                      <td className="py-3 px-3 text-center whitespace-nowrap">
+                        <span className={`px-2 py-0.5 rounded-md text-[10.5px] font-semibold inline-block ${statusColorMap[q.status] || 'bg-[#31393b]/8 text-[#31393b]'}`}>
                           {q.status}
                         </span>
                       </td>
-                      <td className="py-2.5 px-2 text-center">
+                      <td className="py-3 px-3 text-center whitespace-nowrap">
                         {q.paymentSlip ? (
-                          <span className="text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded text-[10px] font-medium inline-flex items-center gap-1">
+                          <span className="text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md text-[10.5px] font-medium inline-flex items-center gap-1">
                             <CheckCircle2 className="w-3 h-3" /> แนบแล้ว
                           </span>
                         ) : (
-                          <span className="text-neutral-400 text-[10px]">-</span>
+                          <span className="text-[#999ca3] text-[11px]">-</span>
                         )}
                       </td>
-                      <td className="py-2.5 px-2 text-right">
+                      <td className="py-3 px-3 text-right whitespace-nowrap">
                         <button
                           onClick={() => onSelectQuotation(q)}
-                          className="px-2.5 py-1 text-xs font-semibold text-neutral-700 hover:text-neutral-900 bg-neutral-100 hover:bg-neutral-200 rounded transition-colors cursor-pointer"
+                          className="px-3 py-1.5 text-xs font-semibold text-[#ffffff] bg-[#31393b] hover:bg-[#000000] rounded-lg transition-colors cursor-pointer"
                         >
                           ดูเอกสาร
                         </button>

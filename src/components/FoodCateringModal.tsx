@@ -264,41 +264,41 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full border border-neutral-200 overflow-hidden flex flex-col max-h-[92vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#000000]/60 backdrop-blur-xs animate-in fade-in duration-150">
+      <div className="bg-[#ffffff] rounded-2xl shadow-2xl max-w-2xl w-full border border-[#999ca3]/40 overflow-hidden flex flex-col max-h-[92vh]">
         
         {/* Modal Header */}
-        <div className="bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 text-white p-4 sm:p-5 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-white/20 backdrop-blur-xs flex items-center justify-center text-xl shadow-inner">
-              🍱
+        <div className="bg-[#31393b] text-[#ffffff] p-4 sm:p-5 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#e16236] text-[#ffffff] flex items-center justify-center shrink-0">
+              <Utensils className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-bold">เพิ่มข้อมูลอาหารและเครื่องดื่ม (F&B / Catering)</h2>
-              <p className="text-xs text-amber-100">เลือกอาหารว่าง เบรค อาหารกลางวัน บุฟเฟ่ต์ และจัดเลี้ยงครบวงจร</p>
+              <h2 className="text-base sm:text-lg font-bold">เพิ่มข้อมูลอาหารและเครื่องดื่ม (F&amp;B / Catering)</h2>
+              <p className="text-xs text-[#ffffff]/75">เลือกอาหารว่าง เบรค อาหารกลางวัน บุฟเฟ่ต์ และจัดเลี้ยงครบวงจร</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-lg bg-[#ffffff]/10 hover:bg-[#ffffff]/20 text-[#ffffff] flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex border-b border-neutral-200 bg-neutral-50 shrink-0">
+        <div className="flex border-b border-[#999ca3]/30 bg-[#f8f9fa] shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab('snack')}
             className={`flex-1 py-3 px-4 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 border-b-2 transition-all cursor-pointer ${
               activeTab === 'snack'
-                ? 'border-amber-600 text-amber-900 bg-white shadow-2xs'
-                : 'border-transparent text-neutral-500 hover:text-neutral-800'
+                ? 'border-[#e16236] text-[#000000] bg-[#ffffff]'
+                : 'border-transparent text-[#31393b] hover:text-[#000000]'
             }`}
           >
-            <Coffee className="w-4 h-4 text-amber-600" />
+            <Coffee className={`w-4 h-4 ${activeTab === 'snack' ? 'text-[#e16236]' : 'text-[#999ca3]'}`} />
             <span>1. ค่าอาหารว่าง (Coffee Break / Snack Box)</span>
           </button>
           <button
@@ -306,11 +306,11 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
             onClick={() => setActiveTab('meal')}
             className={`flex-1 py-3 px-4 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 border-b-2 transition-all cursor-pointer ${
               activeTab === 'meal'
-                ? 'border-amber-600 text-amber-900 bg-white shadow-2xs'
-                : 'border-transparent text-neutral-500 hover:text-neutral-800'
+                ? 'border-[#e16236] text-[#000000] bg-[#ffffff]'
+                : 'border-transparent text-[#31393b] hover:text-[#000000]'
             }`}
           >
-            <Utensils className="w-4 h-4 text-orange-600" />
+            <Utensils className={`w-4 h-4 ${activeTab === 'meal' ? 'text-[#e16236]' : 'text-[#999ca3]'}`} />
             <span>2. อาหารกลาง / อาหารมื้อหลัก (Box / Buffet / Cocktail)</span>
           </button>
         </div>
@@ -325,46 +325,46 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
               
               {/* 1.1 รูปแบบอาหารว่าง */}
               <div>
-                <label className="block text-xs font-bold text-neutral-800 mb-1.5 flex items-center gap-1.5">
-                  <span className="w-5 h-5 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center text-[11px]">1.1</span>
+                <label className="block text-xs font-bold text-[#000000] mb-1.5 flex items-center gap-1.5">
+                  <span className="w-5 h-5 rounded-full bg-[#31393b] text-[#ffffff] flex items-center justify-center text-[11px]">1.1</span>
                   <span>เลือกรูปแบบอาหารว่าง (Snack Format):</span>
                 </label>
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     onClick={() => handleSnackFormatChange('break')}
-                    className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer flex items-start gap-2.5 ${
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-start gap-2.5 ${
                       snackFormat === 'break'
-                        ? 'border-amber-500 bg-amber-50/70 shadow-xs'
-                        : 'border-neutral-200 bg-white hover:border-neutral-300'
+                        ? 'border-[#e16236] bg-[#e16236]/5 ring-1 ring-[#e16236]'
+                        : 'border-[#999ca3]/40 bg-[#ffffff] hover:border-[#31393b]'
                     }`}
                   >
-                    <div className={`p-2 rounded-lg ${snackFormat === 'break' ? 'bg-amber-500 text-white' : 'bg-neutral-100 text-neutral-600'}`}>
+                    <div className={`p-2 rounded-lg ${snackFormat === 'break' ? 'bg-[#e16236] text-[#ffffff]' : 'bg-[#f8f9fa] text-[#31393b]'}`}>
                       <Coffee className="w-5 h-5" />
                     </div>
                     <div>
-                      <div className="font-bold text-xs text-neutral-900">แบบเบรค (Coffee Break)</div>
-                      <div className="text-[11px] text-neutral-500 mt-0.5">จัดมุมเสิร์ฟ ชา กาแฟ โอวัลติน ขนมเบเกอรี่</div>
-                      <div className="text-[11px] font-semibold text-amber-700 mt-1">เริ่มต้น ~85 บ./ท่าน/เบรค</div>
+                      <div className="font-bold text-xs text-[#000000]">แบบเบรค (Coffee Break)</div>
+                      <div className="text-[11px] text-[#31393b] mt-0.5">จัดมุมเสิร์ฟ ชา กาแฟ โอวัลติน ขนมเบเกอรี่</div>
+                      <div className="text-[11px] font-semibold text-[#e16236] mt-1">เริ่มต้น ~85 บ./ท่าน/เบรค</div>
                     </div>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => handleSnackFormatChange('snack_box')}
-                    className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer flex items-start gap-2.5 ${
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-start gap-2.5 ${
                       snackFormat === 'snack_box'
-                        ? 'border-amber-500 bg-amber-50/70 shadow-xs'
-                        : 'border-neutral-200 bg-white hover:border-neutral-300'
+                        ? 'border-[#e16236] bg-[#e16236]/5 ring-1 ring-[#e16236]'
+                        : 'border-[#999ca3]/40 bg-[#ffffff] hover:border-[#31393b]'
                     }`}
                   >
-                    <div className={`p-2 rounded-lg ${snackFormat === 'snack_box' ? 'bg-amber-500 text-white' : 'bg-neutral-100 text-neutral-600'}`}>
+                    <div className={`p-2 rounded-lg ${snackFormat === 'snack_box' ? 'bg-[#e16236] text-[#ffffff]' : 'bg-[#f8f9fa] text-[#31393b]'}`}>
                       <Package className="w-5 h-5" />
                     </div>
                     <div>
-                      <div className="font-bold text-xs text-neutral-900">Snack Box (ชุดกล่อง)</div>
-                      <div className="text-[11px] text-neutral-500 mt-0.5">ขนมเบเกอรี่ พร้อมน้ำผลไม้/น้ำดื่ม บรรจุกล่องเดี่ยว</div>
-                      <div className="text-[11px] font-semibold text-amber-700 mt-1">เริ่มต้น ~75 บ./ท่าน</div>
+                      <div className="font-bold text-xs text-[#000000]">Snack Box (ชุดกล่อง)</div>
+                      <div className="text-[11px] text-[#31393b] mt-0.5">ขนมเบเกอรี่ พร้อมน้ำผลไม้/น้ำดื่ม บรรจุกล่องเดี่ยว</div>
+                      <div className="text-[11px] font-semibold text-[#e16236] mt-1">เริ่มต้น ~75 บ./ท่าน</div>
                     </div>
                   </button>
                 </div>
@@ -372,8 +372,8 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
 
               {/* 1.2 จำนวนเบรค */}
               <div>
-                <label className="block text-xs font-bold text-neutral-800 mb-1.5 flex items-center gap-1.5">
-                  <span className="w-5 h-5 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center text-[11px]">1.2</span>
+                <label className="block text-xs font-bold text-[#000000] mb-1.5 flex items-center gap-1.5">
+                  <span className="w-5 h-5 rounded-full bg-[#31393b] text-[#ffffff] flex items-center justify-center text-[11px]">1.2</span>
                   <span>เลือกจำนวนเบรค (Break Count):</span>
                 </label>
                 <div className="grid grid-cols-3 gap-2">
@@ -388,12 +388,12 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
                       onClick={() => handleBreakCountChange(item.count)}
                       className={`py-2.5 px-3 rounded-xl border text-center transition-all cursor-pointer ${
                         breakCount === item.count
-                          ? 'border-amber-500 bg-amber-50 text-amber-900 font-bold ring-1 ring-amber-500 shadow-2xs'
-                          : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50'
+                          ? 'border-[#31393b] bg-[#31393b] text-[#ffffff] font-bold shadow-xs'
+                          : 'border-[#999ca3]/40 bg-[#ffffff] text-[#31393b] hover:border-[#31393b]'
                       }`}
                     >
                       <div className="text-xs font-bold">{item.label}</div>
-                      <div className="text-[10px] text-neutral-500 mt-0.5">{item.desc}</div>
+                      <div className={`text-[10px] mt-0.5 ${breakCount === item.count ? 'text-[#ffffff]/75' : 'text-[#999ca3]'}`}>{item.desc}</div>
                     </button>
                   ))}
                 </div>
@@ -401,8 +401,8 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
 
               {/* 1.3 ช่วงเวลาเบรค */}
               <div>
-                <label className="block text-xs font-bold text-neutral-800 mb-1.5 flex items-center gap-1.5">
-                  <span className="w-5 h-5 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center text-[11px]">1.3</span>
+                <label className="block text-xs font-bold text-[#000000] mb-1.5 flex items-center gap-1.5">
+                  <span className="w-5 h-5 rounded-full bg-[#31393b] text-[#ffffff] flex items-center justify-center text-[11px]">1.3</span>
                   <span>เลือกช่วงเวลาเบรค (Timing):</span>
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -419,8 +419,8 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
                       onClick={() => handleBreakTimingChange(t.id as any)}
                       className={`p-2 rounded-lg border text-xs text-center transition-all cursor-pointer ${
                         breakTiming === t.id
-                          ? 'border-amber-500 bg-amber-100/70 text-amber-950 font-bold'
-                          : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50'
+                          ? 'border-[#e16236] bg-[#e16236]/8 text-[#000000] font-bold ring-1 ring-[#e16236]'
+                          : 'border-[#999ca3]/40 bg-[#ffffff] text-[#31393b] hover:border-[#31393b]'
                       }`}
                     >
                       {t.label}
@@ -430,10 +430,10 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
               </div>
 
               {/* จำนวนคน / ราคา / เวลาใช้งาน */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-neutral-50 p-3 rounded-xl border border-neutral-200 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-[#f8f9fa] p-3 rounded-xl border border-[#999ca3]/35 text-xs">
                 <div>
-                  <label className="block font-semibold text-neutral-700 mb-1 flex items-center gap-1">
-                    <Users className="w-3.5 h-3.5 text-neutral-500" />
+                  <label className="block font-semibold text-[#31393b] mb-1 flex items-center gap-1">
+                    <Users className="w-3.5 h-3.5 text-[#31393b]" />
                     <span>จำนวน (ท่าน):</span>
                   </label>
                   <input
@@ -441,13 +441,13 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
                     min="1"
                     value={snackQuantity}
                     onChange={(e) => setSnackQuantity(Math.max(1, Number(e.target.value)))}
-                    className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-lg bg-white font-mono font-bold text-neutral-900 focus:ring-1 focus:ring-amber-500 text-center"
+                    className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-lg bg-[#ffffff] font-mono font-bold text-[#000000] focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none text-center tabular-nums"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-neutral-700 mb-1 flex items-center gap-1">
-                    <Tag className="w-3.5 h-3.5 text-neutral-500" />
+                  <label className="block font-semibold text-[#31393b] mb-1 flex items-center gap-1">
+                    <Tag className="w-3.5 h-3.5 text-[#31393b]" />
                     <span>ราคา/ท่าน (บาท):</span>
                   </label>
                   <input
@@ -456,13 +456,13 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
                     step="5"
                     value={snackPricePerUnit}
                     onChange={(e) => setSnackPricePerUnit(Math.max(0, Number(e.target.value)))}
-                    className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-lg bg-white font-mono font-bold text-right text-amber-900 focus:ring-1 focus:ring-amber-500"
+                    className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-lg bg-[#ffffff] font-mono font-bold text-right text-[#000000] focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none tabular-nums"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-neutral-700 mb-1 flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5 text-neutral-500" />
+                  <label className="block font-semibold text-[#31393b] mb-1 flex items-center gap-1">
+                    <Clock className="w-3.5 h-3.5 text-[#31393b]" />
                     <span>เวลาเสิร์ฟ:</span>
                   </label>
                   <input
@@ -470,7 +470,7 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
                     value={snackCustomTime}
                     onChange={(e) => setSnackCustomTime(e.target.value)}
                     placeholder="เช่น 10:00 - 10:30"
-                    className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-lg bg-white text-xs font-mono text-neutral-900 focus:ring-1 focus:ring-amber-500"
+                    className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-lg bg-[#ffffff] text-xs font-mono text-[#000000] focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none"
                   />
                 </div>
               </div>
@@ -478,8 +478,8 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
               {/* วันที่และหมายเหตุ */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
-                  <label className="block font-semibold text-neutral-700 mb-1 flex items-center gap-1">
-                    <Calendar className="w-3.5 h-3.5 text-neutral-500" />
+                  <label className="block font-semibold text-[#31393b] mb-1 flex items-center gap-1">
+                    <Calendar className="w-3.5 h-3.5 text-[#31393b]" />
                     <span>วันที่ใช้งาน (Usage Date):</span>
                   </label>
                   <input
@@ -487,32 +487,32 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
                     value={snackDate}
                     onChange={(e) => setSnackDate(e.target.value)}
                     placeholder="เช่น 2026-10-15 หรือ 1-3 ตุลาคม 2569"
-                    className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-lg bg-white text-xs focus:ring-1 focus:ring-amber-500"
+                    className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-lg bg-[#ffffff] text-[#000000] text-xs focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">หมายเหตุเพิ่มเติม (ถ้ามี):</label>
+                  <label className="block font-semibold text-[#31393b] mb-1">หมายเหตุเพิ่มเติม (ถ้ามี):</label>
                   <input
                     type="text"
                     value={snackNote}
                     onChange={(e) => setSnackNote(e.target.value)}
                     placeholder="เช่น ขนมเบเกอรี่ 2 ชิ้น, เมนูฮาลาล/มังสวิรัติ"
-                    className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-lg bg-white text-xs focus:ring-1 focus:ring-amber-500"
+                    className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-lg bg-[#ffffff] text-[#000000] text-xs focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none"
                   />
                 </div>
               </div>
 
               {/* Preview Card */}
-              <div className="p-3 bg-amber-50/80 border border-amber-300 rounded-xl space-y-1 text-xs">
+              <div className="p-3.5 bg-[#f8f9fa] border border-[#e16236]/40 rounded-xl space-y-1 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-amber-900">ตัวอย่างรายการที่จะเพิ่ม:</span>
-                  <span className="font-bold font-mono text-amber-900 text-sm">
+                  <span className="font-bold text-[#31393b]">ตัวอย่างรายการที่จะเพิ่ม:</span>
+                  <span className="font-bold font-mono text-[#e16236] text-sm tabular-nums">
                     รวม ฿{formatCurrency((snackQuantity * snackPricePerUnit) * (1 - (discountRate || 0)/100))}
                   </span>
                 </div>
-                <div className="text-neutral-800 font-semibold">{getSnackDescription()}</div>
-                <div className="text-[11px] text-neutral-600 flex gap-3">
+                <div className="text-[#000000] font-semibold">{getSnackDescription()}</div>
+                <div className="text-[11px] text-[#31393b] flex gap-3">
                   <span>จำนวน: {snackQuantity} ท่าน</span>
                   <span>ราคา: ฿{formatCurrency(snackPricePerUnit)}/ท่าน</span>
                   <span>เวลา: {snackCustomTime}</span>
@@ -527,74 +527,74 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
               
               {/* 2.1 รูปแบบอาหารมื้อหลัก */}
               <div>
-                <label className="block text-xs font-bold text-neutral-800 mb-1.5 flex items-center gap-1.5">
-                  <span className="w-5 h-5 rounded-full bg-orange-100 text-orange-800 flex items-center justify-center text-[11px]">2.1</span>
+                <label className="block text-xs font-bold text-[#000000] mb-1.5 flex items-center gap-1.5">
+                  <span className="w-5 h-5 rounded-full bg-[#31393b] text-[#ffffff] flex items-center justify-center text-[11px]">2.1</span>
                   <span>เลือกรูปแบบอาหาร (Meal Format):</span>
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <button
                     type="button"
                     onClick={() => handleMealFormatChange('box')}
-                    className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer flex flex-col justify-between ${
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
                       mealFormat === 'box'
-                        ? 'border-orange-500 bg-orange-50/70 shadow-xs'
-                        : 'border-neutral-200 bg-white hover:border-neutral-300'
+                        ? 'border-[#e16236] bg-[#e16236]/5 ring-1 ring-[#e16236]'
+                        : 'border-[#999ca3]/40 bg-[#ffffff] hover:border-[#31393b]'
                     }`}
                   >
                     <div className="flex items-center gap-2">
-                      <div className={`p-1.5 rounded-lg ${mealFormat === 'box' ? 'bg-orange-500 text-white' : 'bg-neutral-100 text-neutral-600'}`}>
+                      <div className={`p-1.5 rounded-lg ${mealFormat === 'box' ? 'bg-[#e16236] text-[#ffffff]' : 'bg-[#f8f9fa] text-[#31393b]'}`}>
                         <Package className="w-4 h-4" />
                       </div>
-                      <div className="font-bold text-xs text-neutral-900">อาหารกล่อง (Meal Box)</div>
+                      <div className="font-bold text-xs text-[#000000]">อาหารกล่อง (Meal Box)</div>
                     </div>
-                    <div className="text-[11px] text-neutral-500 mt-1">ข้าวกล่อง/เบนโตะ สะดวก รวดเร็ว</div>
-                    <div className="text-[11px] font-semibold text-orange-700 mt-1">เริ่มต้น ~120 บ./ท่าน</div>
+                    <div className="text-[11px] text-[#31393b] mt-1">ข้าวกล่อง/เบนโตะ สะดวก รวดเร็ว</div>
+                    <div className="text-[11px] font-semibold text-[#e16236] mt-1">เริ่มต้น ~120 บ./ท่าน</div>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => handleMealFormatChange('buffet')}
-                    className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer flex flex-col justify-between ${
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
                       mealFormat === 'buffet'
-                        ? 'border-orange-500 bg-orange-50/70 shadow-xs'
-                        : 'border-neutral-200 bg-white hover:border-neutral-300'
+                        ? 'border-[#e16236] bg-[#e16236]/5 ring-1 ring-[#e16236]'
+                        : 'border-[#999ca3]/40 bg-[#ffffff] hover:border-[#31393b]'
                     }`}
                   >
                     <div className="flex items-center gap-2">
-                      <div className={`p-1.5 rounded-lg ${mealFormat === 'buffet' ? 'bg-orange-500 text-white' : 'bg-neutral-100 text-neutral-600'}`}>
+                      <div className={`p-1.5 rounded-lg ${mealFormat === 'buffet' ? 'bg-[#e16236] text-[#ffffff]' : 'bg-[#f8f9fa] text-[#31393b]'}`}>
                         <Utensils className="w-4 h-4" />
                       </div>
-                      <div className="font-bold text-xs text-neutral-900">บุฟเฟ่ต์ (Buffet)</div>
+                      <div className="font-bold text-xs text-[#000000]">บุฟเฟ่ต์ (Buffet)</div>
                     </div>
-                    <div className="text-[11px] text-neutral-500 mt-1">จัดเลี้ยงบุฟเฟ่ต์ อาหาร 4-6 อย่าง + ของหวาน</div>
-                    <div className="text-[11px] font-semibold text-orange-700 mt-1">เริ่มต้น ~280 บ./ท่าน</div>
+                    <div className="text-[11px] text-[#31393b] mt-1">จัดเลี้ยงบุฟเฟ่ต์ อาหาร 4-6 อย่าง + ของหวาน</div>
+                    <div className="text-[11px] font-semibold text-[#e16236] mt-1">เริ่มต้น ~280 บ./ท่าน</div>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => handleMealFormatChange('cocktail')}
-                    className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer flex flex-col justify-between ${
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
                       mealFormat === 'cocktail'
-                        ? 'border-orange-500 bg-orange-50/70 shadow-xs'
-                        : 'border-neutral-200 bg-white hover:border-neutral-300'
+                        ? 'border-[#e16236] bg-[#e16236]/5 ring-1 ring-[#e16236]'
+                        : 'border-[#999ca3]/40 bg-[#ffffff] hover:border-[#31393b]'
                     }`}
                   >
                     <div className="flex items-center gap-2">
-                      <div className={`p-1.5 rounded-lg ${mealFormat === 'cocktail' ? 'bg-orange-500 text-white' : 'bg-neutral-100 text-neutral-600'}`}>
+                      <div className={`p-1.5 rounded-lg ${mealFormat === 'cocktail' ? 'bg-[#e16236] text-[#ffffff]' : 'bg-[#f8f9fa] text-[#31393b]'}`}>
                         <Sparkles className="w-4 h-4" />
                       </div>
-                      <div className="font-bold text-xs text-neutral-900">ค็อกเทล (Cocktail)</div>
+                      <div className="font-bold text-xs text-[#000000]">ค็อกเทล (Cocktail)</div>
                     </div>
-                    <div className="text-[11px] text-neutral-500 mt-1">อาหารค็อกเทลคำเล็ก Finger Food งานเลี้ยงสังสรรค์</div>
-                    <div className="text-[11px] font-semibold text-orange-700 mt-1">เริ่มต้น ~350 บ./ท่าน</div>
+                    <div className="text-[11px] text-[#31393b] mt-1">อาหารค็อกเทลคำเล็ก Finger Food งานเลี้ยงสังสรรค์</div>
+                    <div className="text-[11px] font-semibold text-[#e16236] mt-1">เริ่มต้น ~350 บ./ท่าน</div>
                   </button>
                 </div>
               </div>
 
               {/* 2.2 ช่วงเวลามื้ออาหาร */}
               <div>
-                <label className="block text-xs font-bold text-neutral-800 mb-1.5 flex items-center gap-1.5">
-                  <span className="w-5 h-5 rounded-full bg-orange-100 text-orange-800 flex items-center justify-center text-[11px]">2.2</span>
+                <label className="block text-xs font-bold text-[#000000] mb-1.5 flex items-center gap-1.5">
+                  <span className="w-5 h-5 rounded-full bg-[#31393b] text-[#ffffff] flex items-center justify-center text-[11px]">2.2</span>
                   <span>เลือกช่วงเวลามื้ออาหาร (Meal Timing):</span>
                 </label>
                 <div className="grid grid-cols-3 gap-2">
@@ -609,22 +609,22 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
                       onClick={() => handleMealTimingChange(t.id as any)}
                       className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
                         mealTiming === t.id
-                          ? 'border-orange-500 bg-orange-50 text-orange-950 font-bold ring-1 ring-orange-500 shadow-2xs'
-                          : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50'
+                          ? 'border-[#31393b] bg-[#31393b] text-[#ffffff] font-bold shadow-xs'
+                          : 'border-[#999ca3]/40 bg-[#ffffff] text-[#31393b] hover:border-[#31393b]'
                       }`}
                     >
                       <div className="text-xs font-bold">{t.label}</div>
-                      <div className="text-[10px] text-neutral-500 mt-0.5">{t.time}</div>
+                      <div className={`text-[10px] mt-0.5 ${mealTiming === t.id ? 'text-[#ffffff]/75' : 'text-[#999ca3]'}`}>{t.time}</div>
                     </button>
                   ))}
                 </div>
               </div>
 
               {/* จำนวนคน / ราคา / เวลาใช้งาน */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-neutral-50 p-3 rounded-xl border border-neutral-200 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-[#f8f9fa] p-3 rounded-xl border border-[#999ca3]/35 text-xs">
                 <div>
-                  <label className="block font-semibold text-neutral-700 mb-1 flex items-center gap-1">
-                    <Users className="w-3.5 h-3.5 text-neutral-500" />
+                  <label className="block font-semibold text-[#31393b] mb-1 flex items-center gap-1">
+                    <Users className="w-3.5 h-3.5 text-[#31393b]" />
                     <span>จำนวน (ท่าน):</span>
                   </label>
                   <input
@@ -632,13 +632,13 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
                     min="1"
                     value={mealQuantity}
                     onChange={(e) => setMealQuantity(Math.max(1, Number(e.target.value)))}
-                    className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-lg bg-white font-mono font-bold text-neutral-900 focus:ring-1 focus:ring-orange-500 text-center"
+                    className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-lg bg-[#ffffff] font-mono font-bold text-[#000000] focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none text-center tabular-nums"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-neutral-700 mb-1 flex items-center gap-1">
-                    <Tag className="w-3.5 h-3.5 text-neutral-500" />
+                  <label className="block font-semibold text-[#31393b] mb-1 flex items-center gap-1">
+                    <Tag className="w-3.5 h-3.5 text-[#31393b]" />
                     <span>ราคา/ท่าน (บาท):</span>
                   </label>
                   <input
@@ -647,13 +647,13 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
                     step="10"
                     value={mealPricePerUnit}
                     onChange={(e) => setMealPricePerUnit(Math.max(0, Number(e.target.value)))}
-                    className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-lg bg-white font-mono font-bold text-right text-orange-900 focus:ring-1 focus:ring-orange-500"
+                    className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-lg bg-[#ffffff] font-mono font-bold text-right text-[#000000] focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none tabular-nums"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-neutral-700 mb-1 flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5 text-neutral-500" />
+                  <label className="block font-semibold text-[#31393b] mb-1 flex items-center gap-1">
+                    <Clock className="w-3.5 h-3.5 text-[#31393b]" />
                     <span>เวลาเสิร์ฟ:</span>
                   </label>
                   <input
@@ -661,7 +661,7 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
                     value={mealCustomTime}
                     onChange={(e) => setMealCustomTime(e.target.value)}
                     placeholder="เช่น 12:00 - 13:00"
-                    className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-lg bg-white text-xs font-mono text-neutral-900 focus:ring-1 focus:ring-orange-500"
+                    className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-lg bg-[#ffffff] text-xs font-mono text-[#000000] focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none"
                   />
                 </div>
               </div>
@@ -669,8 +669,8 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
               {/* วันที่และหมายเหตุ */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
-                  <label className="block font-semibold text-neutral-700 mb-1 flex items-center gap-1">
-                    <Calendar className="w-3.5 h-3.5 text-neutral-500" />
+                  <label className="block font-semibold text-[#31393b] mb-1 flex items-center gap-1">
+                    <Calendar className="w-3.5 h-3.5 text-[#31393b]" />
                     <span>วันที่ใช้งาน (Usage Date):</span>
                   </label>
                   <input
@@ -678,32 +678,32 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
                     value={mealDate}
                     onChange={(e) => setMealDate(e.target.value)}
                     placeholder="เช่น 2026-10-15 หรือ 1-3 ตุลาคม 2569"
-                    className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-lg bg-white text-xs focus:ring-1 focus:ring-orange-500"
+                    className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-lg bg-[#ffffff] text-[#000000] text-xs focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">หมายเหตุเมนูอาหาร (ถ้ามี):</label>
+                  <label className="block font-semibold text-[#31393b] mb-1">หมายเหตุเมนูอาหาร (ถ้ามี):</label>
                   <input
                     type="text"
                     value={mealNote}
                     onChange={(e) => setMealNote(e.target.value)}
                     placeholder="เช่น เซ็ตอาหารไทย 4 อย่าง, มีมังสวิรัติ 5 ท่าน"
-                    className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-lg bg-white text-xs focus:ring-1 focus:ring-orange-500"
+                    className="w-full px-2.5 py-1.5 border border-[#999ca3]/55 rounded-lg bg-[#ffffff] text-[#000000] text-xs focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none"
                   />
                 </div>
               </div>
 
               {/* Preview Card */}
-              <div className="p-3 bg-orange-50/80 border border-orange-300 rounded-xl space-y-1 text-xs">
+              <div className="p-3.5 bg-[#f8f9fa] border border-[#e16236]/40 rounded-xl space-y-1 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-orange-900">ตัวอย่างรายการที่จะเพิ่ม:</span>
-                  <span className="font-bold font-mono text-orange-900 text-sm">
+                  <span className="font-bold text-[#31393b]">ตัวอย่างรายการที่จะเพิ่ม:</span>
+                  <span className="font-bold font-mono text-[#e16236] text-sm tabular-nums">
                     รวม ฿{formatCurrency((mealQuantity * mealPricePerUnit) * (1 - (discountRate || 0)/100))}
                   </span>
                 </div>
-                <div className="text-neutral-800 font-semibold">{getMealDescription()}</div>
-                <div className="text-[11px] text-neutral-600 flex gap-3">
+                <div className="text-[#000000] font-semibold">{getMealDescription()}</div>
+                <div className="text-[11px] text-[#31393b] flex gap-3">
                   <span>จำนวน: {mealQuantity} ท่าน</span>
                   <span>ราคา: ฿{formatCurrency(mealPricePerUnit)}/ท่าน</span>
                   <span>เวลา: {mealCustomTime}</span>
@@ -714,14 +714,14 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
         </div>
 
         {/* Modal Footer Actions */}
-        <div className="p-4 bg-neutral-50 border-t border-neutral-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="p-4 bg-[#f8f9fa] border-t border-[#999ca3]/30 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <button
             type="button"
             onClick={handleAddBoth}
-            className="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="px-3 py-2 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#000000] border border-[#999ca3]/55 hover:border-[#e16236] rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
             title="เพิ่มทั้งรายการอาหารว่างและอาหารมื้อหลักพร้อมกันในคลิกเดียว"
           >
-            <Sparkles className="w-4 h-4 text-amber-600" />
+            <Sparkles className="w-4 h-4 text-[#e16236]" />
             <span>+ เพิ่มทั้ง 2 รายการ (อาหารว่าง + อาหารกลางวัน)</span>
           </button>
 
@@ -729,14 +729,14 @@ export const FoodCateringModal: React.FC<FoodCateringModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 border border-neutral-300 bg-white hover:bg-neutral-100 text-neutral-700 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+              className="px-4 py-2 border border-[#999ca3]/50 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] rounded-xl text-xs font-semibold transition-colors cursor-pointer"
             >
               ยกเลิก
             </button>
             <button
               type="button"
               onClick={activeTab === 'snack' ? handleAddSnackItem : handleAddMealItem}
-              className="px-5 py-2 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md shadow-amber-600/20 transition-all active:scale-95 cursor-pointer"
+              className="px-5 py-2 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>

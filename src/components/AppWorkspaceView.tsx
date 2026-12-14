@@ -91,38 +91,38 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
   }, [quotations]);
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 bg-neutral-100 min-h-screen">
+    <div className="flex-1 flex flex-col min-w-0 bg-[#f8f9fa] min-h-screen">
       {/* App Workspace Top Bar */}
-      <header className="bg-white border-b border-neutral-200 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3 sticky top-0 z-20 shadow-2xs">
+      <header className="bg-[#ffffff] border-b border-[#999ca3]/35 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3 sticky top-0 z-20">
         <div className="flex items-center gap-3 min-w-0">
           <button
             onClick={onBackToQuotation}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:text-neutral-900 hover:bg-neutral-50 transition-colors cursor-pointer shrink-0"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#999ca3]/50 text-xs font-semibold text-[#31393b] hover:text-[#000000] hover:border-[#31393b] bg-[#ffffff] transition-colors cursor-pointer shrink-0"
             title="กลับไปที่แอพ Quotation"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">กลับไปที่ Quotation</span>
           </button>
 
-          <div className="h-5 w-px bg-neutral-200 hidden sm:block shrink-0" />
+          <div className="h-5 w-px bg-[#999ca3]/35 hidden sm:block shrink-0" />
 
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${app.color || 'bg-neutral-100 text-neutral-800 border-neutral-200'}`}>
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-[#31393b]/8 text-[#31393b] border border-[#999ca3]/30">
               <AppIcon className="w-4 h-4" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h1 className="font-extrabold text-sm text-neutral-900 truncate">
+                <h1 className="font-bold text-sm text-[#000000] truncate">
                   {app.name}
                 </h1>
                 {app.badge && (
-                  <span className="text-[10px] px-1.5 py-0.2 rounded font-bold bg-neutral-100 text-neutral-700 border border-neutral-200 shrink-0">
-                    {app.badge}
+                  <span className="text-[10.5px] font-medium text-[#31393b]/75 shrink-0">
+                    · {app.badge}
                   </span>
                 )}
               </div>
               {app.subtitle && (
-                <p className="text-[11px] text-neutral-500 truncate">{app.subtitle}</p>
+                <p className="text-[11px] text-[#31393b]/75 truncate">{app.subtitle}</p>
               )}
             </div>
           </div>
@@ -133,7 +133,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
           {app.type === 'iframe' && app.url && (
             <button
               onClick={() => setIframeKey((prev) => prev + 1)}
-              className="p-2 rounded-lg border border-neutral-200 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-50 transition-colors cursor-pointer"
+              className="p-2 rounded-lg border border-[#999ca3]/50 text-[#31393b] hover:text-[#000000] hover:border-[#31393b] bg-[#ffffff] transition-colors cursor-pointer"
               title="รีเฟรชหน้าเว็บ"
             >
               <RefreshCw className="w-3.5 h-3.5" />
@@ -145,7 +145,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
               href={app.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-900 text-white text-xs font-bold hover:bg-neutral-800 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] text-xs font-semibold transition-colors cursor-pointer no-underline"
             >
               <span>เปิดในแท็บใหม่</span>
               <ExternalLink className="w-3 h-3" />
@@ -158,7 +158,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
       <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
         {/* Case 1: Embedded iFrame App */}
         {app.type === 'iframe' && app.url && (
-          <div className="w-full h-[calc(100vh-140px)] min-h-[600px] bg-white rounded-2xl border border-neutral-200 overflow-hidden shadow-xs flex flex-col">
+          <div className="w-full h-[calc(100vh-140px)] min-h-[600px] bg-[#ffffff] rounded-xl border border-[#999ca3]/40 overflow-hidden flex flex-col">
             <iframe
               key={iframeKey}
               src={app.url}
@@ -172,15 +172,15 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
 
         {/* Case 2: External Link App */}
         {app.type === 'link' && (
-          <div className="bg-white rounded-2xl border border-neutral-200 p-8 sm:p-12 text-center max-w-xl mx-auto space-y-5 shadow-xs">
-            <div className={`w-16 h-16 rounded-2xl mx-auto flex items-center justify-center border ${app.color || 'bg-neutral-100 text-neutral-800 border-neutral-200'}`}>
+          <div className="bg-[#ffffff] rounded-xl border border-[#999ca3]/40 p-8 sm:p-12 text-center max-w-xl mx-auto space-y-5">
+            <div className="w-16 h-16 rounded-2xl mx-auto flex items-center justify-center border border-[#999ca3]/35 bg-[#31393b]/8 text-[#31393b]">
               <AppIcon className="w-8 h-8" />
             </div>
             <div className="space-y-1.5">
-              <h2 className="text-xl font-bold text-neutral-900">{app.name}</h2>
-              <p className="text-xs text-neutral-500">{app.subtitle || 'แอพพลิเคชันภายนอกระบบ'}</p>
+              <h2 className="text-xl font-bold text-[#000000]">{app.name}</h2>
+              <p className="text-xs text-[#31393b]/75">{app.subtitle || 'แอพพลิเคชันภายนอกระบบ'}</p>
               {app.description && (
-                <p className="text-xs text-neutral-600 pt-2">{app.description}</p>
+                <p className="text-xs text-[#31393b] pt-2">{app.description}</p>
               )}
             </div>
 
@@ -189,14 +189,14 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
                 href={app.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full sm:w-auto px-6 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition-all"
+                className="w-full sm:w-auto px-6 py-2.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-colors no-underline"
               >
                 <span>เปิดใช้งาน {app.name}</span>
                 <ArrowUpRight className="w-4 h-4" />
               </a>
               <button
                 onClick={onBackToQuotation}
-                className="w-full sm:w-auto px-5 py-2.5 border border-neutral-200 hover:bg-neutral-50 text-neutral-700 rounded-xl text-xs font-semibold cursor-pointer"
+                className="w-full sm:w-auto px-5 py-2.5 border border-[#999ca3]/50 hover:border-[#31393b] bg-[#ffffff] text-[#31393b] rounded-lg text-xs font-semibold cursor-pointer transition-colors"
               >
                 กลับไปที่ Quotation
               </button>
@@ -208,25 +208,25 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
         {app.type === 'native' && app.id === 'invoice' && (
           <div className="space-y-6">
             {/* Header banner */}
-            <div className="bg-white p-6 rounded-2xl border border-neutral-200 shadow-2xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div className="bg-[#ffffff] p-6 rounded-xl border border-[#999ca3]/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <span className="p-1 rounded bg-blue-100 text-blue-900">
+                  <span className="p-1.5 rounded-lg bg-[#e16236]/12 text-[#e16236]">
                     <Receipt className="w-4 h-4" />
                   </span>
-                  <h2 className="text-base font-bold text-neutral-900">Invoice & Billing Manager</h2>
-                  <span className="text-[10px] bg-blue-50 text-blue-800 border border-blue-200 px-2 py-0.5 rounded font-bold">
-                    เชื่อมต่อข้อมูล Quotation
+                  <h2 className="text-base font-bold text-[#000000]">Invoice & Billing Manager</h2>
+                  <span className="text-[11px] text-[#31393b]/75 font-medium">
+                    · เชื่อมต่อข้อมูล Quotation
                   </span>
                 </div>
-                <p className="text-xs text-neutral-600">
+                <p className="text-xs text-[#31393b]/80">
                   ระบบออกใบแจ้งหนี้ ใบวางบิล และใบเสร็จรับเงินที่ดึงข้อมูลจากใบเสนอราคาที่ลูกค้าอนุมัติแล้ว
                 </p>
               </div>
 
               <button
                 onClick={onBackToQuotation}
-                className="px-4 py-2 bg-neutral-900 hover:bg-neutral-800 text-white rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer flex items-center gap-1.5"
+                className="px-4 py-2.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-lg text-xs font-semibold transition-colors shrink-0 cursor-pointer flex items-center gap-1.5"
               >
                 <FileText className="w-3.5 h-3.5" />
                 <span>ไปที่รายการใบเสนอราคา</span>
@@ -235,46 +235,46 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
 
             {/* Invoicing Stat Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="bg-white p-4 rounded-xl border border-neutral-200 shadow-2xs">
-                <p className="text-xs text-neutral-500 font-medium">ใบเสนอราคาที่ยืนยันแล้ว (พร้อมออกบิล)</p>
-                <p className="text-2xl font-bold text-neutral-900 mt-1">{billableQuotations.length} รายการ</p>
-                <p className="text-[11px] text-emerald-600 mt-1 flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3" /> ยืนยันจากลูกค้าเรียบร้อย
+              <div className="bg-[#ffffff] p-4 sm:p-5 rounded-xl border border-[#999ca3]/40">
+                <p className="text-xs text-[#31393b] font-semibold">ใบเสนอราคาที่ยืนยันแล้ว (พร้อมออกบิล)</p>
+                <p className="text-2xl font-bold font-mono tabular-nums text-[#000000] mt-1">{billableQuotations.length} รายการ</p>
+                <p className="text-[11px] text-emerald-700 mt-1 flex items-center gap-1 font-medium">
+                  <CheckCircle2 className="w-3.5 h-3.5" /> ยืนยันจากลูกค้าเรียบร้อย
                 </p>
               </div>
 
-              <div className="bg-white p-4 rounded-xl border border-neutral-200 shadow-2xs">
-                <p className="text-xs text-neutral-500 font-medium">ยอดเงินรวมที่พร้อมวางบิล</p>
-                <p className="text-2xl font-bold text-blue-700 mt-1">
+              <div className="bg-[#ffffff] p-4 sm:p-5 rounded-xl border border-[#999ca3]/40">
+                <p className="text-xs text-[#31393b] font-semibold">ยอดเงินรวมที่พร้อมวางบิล</p>
+                <p className="text-2xl font-bold font-mono tabular-nums text-[#000000] mt-1">
                   ฿{formatCurrency(billableQuotations.reduce((sum, q) => sum + q.items.reduce((s, it) => s + it.amount, 0), 0))}
                 </p>
-                <p className="text-[11px] text-neutral-500 mt-1">คำนวณจากยอดสุทธิในใบเสนอราคา</p>
+                <p className="text-[11px] text-[#31393b]/75 mt-1">คำนวณจากยอดสุทธิในใบเสนอราคา</p>
               </div>
 
-              <div className="bg-white p-4 rounded-xl border border-neutral-200 shadow-2xs">
-                <p className="text-xs text-neutral-500 font-medium">สลิปการชำระเงินที่แนบแล้ว</p>
-                <p className="text-2xl font-bold text-neutral-900 mt-1">
+              <div className="bg-[#ffffff] p-4 sm:p-5 rounded-xl border border-[#999ca3]/40">
+                <p className="text-xs text-[#31393b] font-semibold">สลิปการชำระเงินที่แนบแล้ว</p>
+                <p className="text-2xl font-bold font-mono tabular-nums text-[#000000] mt-1">
                   {quotations.filter((q) => q.paymentSlip).length} รายการ
                 </p>
-                <p className="text-[11px] text-emerald-600 mt-1 flex items-center gap-1">
-                  <ShieldCheck className="w-3 h-3" /> ตรวจสอบสลิปผ่านระบบ
+                <p className="text-[11px] text-emerald-700 mt-1 flex items-center gap-1 font-medium">
+                  <ShieldCheck className="w-3.5 h-3.5" /> ตรวจสอบสลิปผ่านระบบ
                 </p>
               </div>
             </div>
 
             {/* List of billable quotations */}
-            <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xs overflow-hidden">
-              <div className="p-4 border-b border-neutral-200 flex items-center justify-between">
+            <div className="bg-[#ffffff] rounded-xl border border-[#999ca3]/40 overflow-hidden">
+              <div className="p-4 sm:p-5 border-b border-[#999ca3]/25 flex items-center justify-between">
                 <div>
-                  <h3 className="font-bold text-xs text-neutral-900">รายการใบเสนอราคาที่พร้อมวางบิล / ออกใบแจ้งหนี้</h3>
-                  <p className="text-[11px] text-neutral-500">คลิกที่รายการเพื่อดูเอกสารหรือดำเนินการต่อ</p>
+                  <h3 className="font-bold text-sm text-[#000000]">รายการใบเสนอราคาที่พร้อมวางบิล / ออกใบแจ้งหนี้</h3>
+                  <p className="text-xs text-[#31393b]/75">คลิกที่รายการเพื่อดูเอกสารหรือดำเนินการต่อ</p>
                 </div>
               </div>
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
-                    <tr className="border-b border-neutral-200 bg-neutral-50 text-neutral-600 font-semibold">
+                    <tr className="border-b border-[#999ca3]/35 bg-[#f8f9fa] text-[#31393b] font-semibold">
                       <th className="py-2.5 px-4">เลขที่ใบเสนอราคา</th>
                       <th className="py-2.5 px-4">ลูกค้า / หน่วยงาน</th>
                       <th className="py-2.5 px-4">ชื่องาน</th>
@@ -283,10 +283,10 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
                       <th className="py-2.5 px-4 text-center">การดำเนินการ</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-neutral-100">
+                  <tbody className="divide-y divide-[#999ca3]/20">
                     {billableQuotations.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="py-8 text-center text-neutral-400">
+                        <td colSpan={6} className="py-8 text-center text-[#31393b]/70">
                           ยังไม่มีใบเสนอราคาในสถานะยืนยันหรือชำระเงินแล้ว
                         </td>
                       </tr>
@@ -294,12 +294,12 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
                       billableQuotations.map((q) => {
                         const total = q.items.reduce((sum, it) => sum + it.amount, 0);
                         return (
-                          <tr key={q.id} className="hover:bg-neutral-50 transition-colors">
-                            <td className="py-3 px-4 font-bold text-neutral-900">{q.quoteNumber}</td>
-                            <td className="py-3 px-4 text-neutral-800">{q.customer.name}</td>
-                            <td className="py-3 px-4 text-neutral-600 truncate max-w-xs">{q.jobTitle}</td>
-                            <td className="py-3 px-4 text-neutral-500 tabular-nums">{formatThaiDate(q.issueDate)}</td>
-                            <td className="py-3 px-4 text-right font-bold text-neutral-900 tabular-nums">
+                          <tr key={q.id} className="hover:bg-[#f8f9fa] transition-colors">
+                            <td className="py-3 px-4 font-mono font-bold text-[#000000] tabular-nums">{q.quoteNumber}</td>
+                            <td className="py-3 px-4 text-[#000000] font-medium">{q.customer.name}</td>
+                            <td className="py-3 px-4 text-[#31393b] truncate max-w-xs">{q.jobTitle}</td>
+                            <td className="py-3 px-4 text-[#31393b]/80 tabular-nums">{formatThaiDate(q.issueDate)}</td>
+                            <td className="py-3 px-4 text-right font-mono font-bold text-[#000000] tabular-nums">
                               ฿{formatCurrency(total)}
                             </td>
                             <td className="py-3 px-4 text-center">
@@ -311,7 +311,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
                                     onBackToQuotation();
                                   }
                                 }}
-                                className="px-3 py-1 bg-neutral-100 hover:bg-neutral-900 hover:text-white rounded-lg text-[11px] font-semibold transition-colors cursor-pointer"
+                                className="px-3 py-1.5 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] rounded-lg text-[11px] font-semibold transition-colors cursor-pointer"
                               >
                                 ดูเอกสาร
                               </button>
@@ -330,31 +330,31 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
         {/* Case 4: Native Customer CRM Module */}
         {app.type === 'native' && app.id === 'crm' && (
           <div className="space-y-6">
-            <div className="bg-white p-6 rounded-2xl border border-neutral-200 shadow-2xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div className="bg-[#ffffff] p-6 rounded-xl border border-[#999ca3]/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <span className="p-1 rounded bg-purple-100 text-purple-900">
+                  <span className="p-1.5 rounded-lg bg-[#e16236]/12 text-[#e16236]">
                     <Users className="w-4 h-4" />
                   </span>
-                  <h2 className="text-base font-bold text-neutral-900">Customer CRM Directory</h2>
-                  <span className="text-[10px] bg-purple-50 text-purple-800 border border-purple-200 px-2 py-0.5 rounded font-bold">
-                    {uniqueCustomers.length} องค์กร
+                  <h2 className="text-base font-bold text-[#000000]">Customer CRM Directory</h2>
+                  <span className="text-[11px] text-[#31393b]/75 font-semibold tabular-nums">
+                    · {uniqueCustomers.length} องค์กร
                   </span>
                 </div>
-                <p className="text-xs text-neutral-600">
+                <p className="text-xs text-[#31393b]/80">
                   ฐานข้อมูลลูกค้าองค์กรและประวัติการใช้บริการที่รวบรวมจากใบเสนอราคาทั้งหมด
                 </p>
               </div>
 
               {/* Search Box */}
               <div className="relative w-full sm:w-64">
-                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#999ca3]" />
                 <input
                   type="text"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder="ค้นหาชื่อลูกค้า, ผู้ติดต่อ..."
-                  className="w-full pl-9 pr-3 py-1.5 text-xs border border-neutral-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-neutral-900"
+                  className="w-full pl-9 pr-3 py-2 text-xs bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-[#000000] placeholder-[#999ca3] focus:outline-none focus:border-[#e16236] focus:ring-2 focus:ring-[#e16236]/15"
                 />
               </div>
             </div>
@@ -370,31 +370,31 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
                 .map((customer) => (
                   <div
                     key={customer.name}
-                    className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-2xs hover:shadow-xs transition-shadow space-y-3"
+                    className="bg-[#ffffff] p-5 rounded-xl border border-[#999ca3]/40 hover:border-[#31393b] transition-colors space-y-3"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-700 border border-purple-200 flex items-center justify-center font-bold text-sm shrink-0">
+                      <div className="w-10 h-10 rounded-xl bg-[#31393b] text-[#ffffff] flex items-center justify-center font-bold text-sm shrink-0">
                         {customer.name.slice(0, 2)}
                       </div>
-                      <span className="text-[10px] bg-neutral-100 text-neutral-700 px-2 py-0.5 rounded-full font-bold">
+                      <span className="text-[11px] text-[#31393b] font-semibold tabular-nums">
                         {customer.quoteCount} ใบเสนอราคา
                       </span>
                     </div>
 
                     <div>
-                      <h4 className="font-bold text-xs text-neutral-900 line-clamp-1">{customer.name}</h4>
-                      <p className="text-[11px] text-neutral-500 mt-0.5 line-clamp-2">{customer.address}</p>
+                      <h4 className="font-bold text-xs text-[#000000] line-clamp-1">{customer.name}</h4>
+                      <p className="text-[11px] text-[#31393b]/75 mt-0.5 line-clamp-2">{customer.address}</p>
                     </div>
 
-                    <div className="pt-2 border-t border-neutral-100 text-[11px] space-y-1 text-neutral-600">
+                    <div className="pt-2.5 border-t border-[#999ca3]/25 text-[11px] space-y-1 text-[#31393b]">
                       {customer.contactPerson && (
-                        <p><span className="text-neutral-400">ผู้ติดต่อ:</span> {customer.contactPerson}</p>
+                        <p><span className="text-[#31393b]/70">ผู้ติดต่อ:</span> {customer.contactPerson}</p>
                       )}
                       {customer.phone && (
-                        <p><span className="text-neutral-400">โทร:</span> {customer.phone}</p>
+                        <p><span className="text-[#31393b]/70">โทร:</span> {customer.phone}</p>
                       )}
-                      <p className="pt-1 font-semibold text-neutral-900">
-                        <span className="text-neutral-400 font-normal">ยอดรวม:</span> ฿{formatCurrency(customer.totalSpend)}
+                      <p className="pt-1 font-bold font-mono tabular-nums text-[#000000]">
+                        <span className="font-sans text-[#31393b]/70 font-normal">ยอดรวม:</span> ฿{formatCurrency(customer.totalSpend)}
                       </p>
                     </div>
                   </div>
@@ -406,25 +406,25 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
         {/* Case 5: Native Venue & Room Booking Module */}
         {app.type === 'native' && app.id === 'booking' && (
           <div className="space-y-6">
-            <div className="bg-white p-6 rounded-2xl border border-neutral-200 shadow-2xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div className="bg-[#ffffff] p-6 rounded-xl border border-[#999ca3]/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <span className="p-1 rounded bg-emerald-100 text-emerald-900">
+                  <span className="p-1.5 rounded-lg bg-[#e16236]/12 text-[#e16236]">
                     <Calendar className="w-4 h-4" />
                   </span>
-                  <h2 className="text-base font-bold text-neutral-900">KX Venue & Room Booking</h2>
-                  <span className="text-[10px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded font-bold">
-                    อาคารเคเอกซ์
+                  <h2 className="text-base font-bold text-[#000000]">KX Venue & Room Booking</h2>
+                  <span className="text-[11px] text-[#31393b]/75 font-medium">
+                    · อาคารเคเอกซ์
                   </span>
                 </div>
-                <p className="text-xs text-neutral-600">
+                <p className="text-xs text-[#31393b]/80">
                   ปฏิทินตรวจสอบห้องสัมมนา ห้องประชุม และพื้นที่จัดงาน พร้อมอ้างอิงใบเสนอราคา
                 </p>
               </div>
 
               <button
                 onClick={onBackToQuotation}
-                className="px-4 py-2 bg-neutral-900 hover:bg-neutral-800 text-white rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer flex items-center gap-1.5"
+                className="px-4 py-2.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-lg text-xs font-semibold transition-colors shrink-0 cursor-pointer flex items-center gap-1.5"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>สร้างใบเสนอราคาจองห้อง</span>
@@ -439,15 +439,15 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
                 { name: 'พื้นที่จัดแสดง Exhibition FL.1', floor: 'ชั้น 1', cap: '150 - 300 ท่าน', tag: 'Hall' },
                 { name: 'ห้องประชุม Executive FL.17', floor: 'ชั้น 17', cap: '20 - 50 ท่าน', tag: 'VIP' },
               ].map((room) => (
-                <div key={room.name} className="bg-white p-4 rounded-xl border border-neutral-200 shadow-2xs space-y-2">
+                <div key={room.name} className="bg-[#ffffff] p-4 rounded-xl border border-[#999ca3]/40 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
+                    <span className="text-[11px] font-semibold text-[#e16236]">
                       {room.tag}
                     </span>
-                    <span className="text-xs font-bold text-neutral-500">{room.floor}</span>
+                    <span className="text-xs font-semibold text-[#31393b]/75">{room.floor}</span>
                   </div>
-                  <h4 className="font-bold text-xs text-neutral-900">{room.name}</h4>
-                  <p className="text-[11px] text-neutral-500">ความจุ: {room.cap}</p>
+                  <h4 className="font-bold text-xs text-[#000000]">{room.name}</h4>
+                  <p className="text-[11px] text-[#31393b]/75">ความจุ: {room.cap}</p>
                 </div>
               ))}
             </div>
@@ -456,22 +456,22 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
 
         {/* Case 6: Custom Added App (General) */}
         {app.type === 'native' && !['invoice', 'crm', 'booking'].includes(app.id) && (
-          <div className="bg-white rounded-2xl border border-neutral-200 p-8 text-center max-w-xl mx-auto space-y-5 shadow-xs">
-            <div className={`w-16 h-16 rounded-2xl mx-auto flex items-center justify-center border ${app.color || 'bg-neutral-100 text-neutral-800 border-neutral-200'}`}>
+          <div className="bg-[#ffffff] rounded-xl border border-[#999ca3]/40 p-8 text-center max-w-xl mx-auto space-y-5">
+            <div className="w-16 h-16 rounded-2xl mx-auto flex items-center justify-center border border-[#999ca3]/35 bg-[#31393b]/8 text-[#31393b]">
               <AppIcon className="w-8 h-8" />
             </div>
             <div className="space-y-1.5">
-              <h2 className="text-xl font-bold text-neutral-900">{app.name}</h2>
-              <p className="text-xs text-neutral-500">{app.subtitle || 'เครื่องมือประจำเวิร์กสเปซ'}</p>
+              <h2 className="text-xl font-bold text-[#000000]">{app.name}</h2>
+              <p className="text-xs text-[#31393b]/75">{app.subtitle || 'เครื่องมือประจำเวิร์กสเปซ'}</p>
               {app.description && (
-                <p className="text-xs text-neutral-600 pt-2">{app.description}</p>
+                <p className="text-xs text-[#31393b] pt-2">{app.description}</p>
               )}
             </div>
 
             <div className="pt-4 flex items-center justify-center gap-3">
               <button
                 onClick={onBackToQuotation}
-                className="px-5 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-xl text-xs font-bold cursor-pointer"
+                className="px-5 py-2.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-lg text-xs font-semibold cursor-pointer transition-colors"
               >
                 กลับไปที่ Quotation
               </button>

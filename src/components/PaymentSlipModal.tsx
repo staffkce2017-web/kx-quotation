@@ -63,19 +63,21 @@ export const PaymentSlipModal: React.FC<PaymentSlipModalProps> = ({
   const isMatchedAmount = Number(amount) === totalAmount;
 
   return (
-    <div className="fixed inset-0 z-[75] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full overflow-hidden border border-neutral-200">
+    <div className="fixed inset-0 z-[75] flex items-center justify-center bg-[#000000]/60 p-4 backdrop-blur-xs">
+      <div className="bg-[#ffffff] rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden border border-[#999ca3]/40">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between bg-neutral-50">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-            <h3 className="font-bold text-neutral-800 text-lg">
+        <div className="px-6 py-4 border-b border-[#999ca3]/25 flex items-center justify-between bg-[#31393b] text-[#ffffff]">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-[#e16236] text-[#ffffff] flex items-center justify-center">
+              <CheckCircle2 className="w-4 h-4" />
+            </div>
+            <h3 className="font-bold text-[#ffffff] text-base">
               หลักฐานสลิปการโอนเงิน (Payment Slip)
             </h3>
           </div>
           <button
             onClick={onClose}
-            className="text-neutral-400 hover:text-neutral-700 p-1 rounded-md transition-colors"
+            className="text-[#ffffff]/70 hover:text-[#ffffff] p-1 rounded-md transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -85,12 +87,12 @@ export const PaymentSlipModal: React.FC<PaymentSlipModalProps> = ({
         <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6 max-h-[78vh] overflow-y-auto">
           {/* Visual Slip Card */}
           <div className="flex flex-col items-center">
-            <span className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-2 self-start">
+            <span className="text-xs font-semibold text-[#31393b] uppercase tracking-wider mb-2 self-start">
               ตัวอย่างสลิปที่แนบ (Slip Preview)
             </span>
 
             {previewImage ? (
-              <div className="relative rounded-lg overflow-hidden border border-neutral-300 shadow-sm max-h-[380px] w-full">
+              <div className="relative rounded-xl overflow-hidden border border-[#999ca3]/45 shadow-xs max-h-[380px] w-full bg-[#f8f9fa]">
                 <img
                   src={previewImage}
                   alt="Payment Slip"
@@ -98,46 +100,46 @@ export const PaymentSlipModal: React.FC<PaymentSlipModalProps> = ({
                 />
               </div>
             ) : (
-              /* High-fidelity SCB Slip Visual Mockup matching page 4 of the attached PDF */
-              <div className="w-full max-w-[280px] bg-gradient-to-b from-purple-50 via-white to-purple-50/40 rounded-xl p-4 border border-purple-200 shadow-sm text-center">
+              /* Clean Slip Preview Card */
+              <div className="w-full max-w-[280px] bg-[#f8f9fa] rounded-xl p-4 border border-[#999ca3]/40 shadow-xs text-center">
                 <div className="flex justify-between items-center mb-3">
-                  <div className="text-[10px] text-purple-700 font-bold tracking-tight bg-purple-100 px-2 py-0.5 rounded">
+                  <div className="text-[10px] text-[#ffffff] font-bold tracking-tight bg-[#31393b] px-2 py-0.5 rounded">
                     {bankName}
                   </div>
-                  <div className="text-[10px] text-neutral-500">e-Slip</div>
+                  <div className="text-[10px] text-[#31393b] font-medium">e-Slip</div>
                 </div>
 
-                <div className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 mb-1">
+                <div className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#e16236]/12 text-[#e16236] mb-1">
                   <CheckCircle2 className="w-5 h-5" />
                 </div>
-                <div className="text-sm font-bold text-emerald-700">โอนเงินสำเร็จ</div>
-                <div className="text-[11px] text-neutral-500 mb-3">
+                <div className="text-sm font-bold text-[#000000]">โอนเงินสำเร็จ</div>
+                <div className="text-[11px] text-[#31393b] mb-3">
                   {formatThaiDate(transferDate, 'short')} - {transferTime}
                 </div>
-                <div className="text-[9px] text-neutral-400 mb-3 font-mono">
+                <div className="text-[9px] text-[#999ca3] mb-3 font-mono">
                   รหัสอ้างอิง: {refNumber}
                 </div>
 
-                <div className="border-t border-b border-purple-100 py-2.5 text-left text-[11px] space-y-2">
+                <div className="border-t border-b border-[#999ca3]/30 py-2.5 text-left text-[11px] space-y-2">
                   <div>
-                    <div className="text-[9px] text-neutral-400">จาก</div>
-                    <div className="font-medium text-neutral-800">{senderName}</div>
+                    <div className="text-[9px] text-[#999ca3]">จาก</div>
+                    <div className="font-medium text-[#000000]">{senderName}</div>
                   </div>
                   <div>
-                    <div className="text-[9px] text-neutral-400">ไปยัง</div>
-                    <div className="font-semibold text-purple-900">{receiverAccount}</div>
+                    <div className="text-[9px] text-[#999ca3]">ไปยัง</div>
+                    <div className="font-semibold text-[#31393b]">{receiverAccount}</div>
                   </div>
                 </div>
 
                 <div className="py-2.5 flex justify-between items-baseline">
-                  <span className="text-[11px] text-neutral-500">จำนวนเงิน</span>
-                  <span className="text-lg font-bold text-neutral-900 font-mono">
+                  <span className="text-[11px] text-[#31393b]">จำนวนเงิน</span>
+                  <span className="text-lg font-bold text-[#000000] font-mono tabular-nums">
                     {formatCurrency(amount)}
                   </span>
                 </div>
 
-                <div className="bg-neutral-50 rounded p-2 text-[9.5px] text-neutral-500 flex items-center justify-center gap-1.5 border border-dashed border-neutral-200">
-                  <QrCode className="w-3.5 h-3.5 text-neutral-400" />
+                <div className="bg-[#ffffff] rounded p-2 text-[9.5px] text-[#31393b] flex items-center justify-center gap-1.5 border border-dashed border-[#999ca3]/50">
+                  <QrCode className="w-3.5 h-3.5 text-[#31393b]" />
                   <span>สามารถสแกน QR เพื่อตรวจสอบ</span>
                 </div>
               </div>
@@ -145,8 +147,8 @@ export const PaymentSlipModal: React.FC<PaymentSlipModalProps> = ({
 
             {/* Upload Action */}
             <div className="mt-3 w-full">
-              <label className="flex items-center justify-center gap-2 px-3 py-2 border border-dashed border-neutral-300 rounded-lg text-xs font-medium text-neutral-600 hover:bg-neutral-50 hover:border-neutral-400 cursor-pointer transition-colors">
-                <Upload className="w-4 h-4 text-neutral-400" />
+              <label className="flex items-center justify-center gap-2 px-3 py-2 border border-dashed border-[#999ca3]/60 rounded-lg text-xs font-medium text-[#31393b] hover:bg-[#f8f9fa] hover:border-[#e16236] cursor-pointer transition-colors">
+                <Upload className="w-4 h-4 text-[#e16236]" />
                 <span>อัพโหลดรูปภาพสลิปจริง</span>
                 <input
                   type="file"
@@ -159,24 +161,24 @@ export const PaymentSlipModal: React.FC<PaymentSlipModalProps> = ({
           </div>
 
           {/* Form Fields */}
-          <div className="space-y-3.5 text-xs text-neutral-700">
+          <div className="space-y-3.5 text-xs text-[#31393b]">
             <div>
-              <label className="block font-semibold mb-1 text-neutral-800">
+              <label className="block font-semibold mb-1 text-[#000000]">
                 ธนาคารผู้โอน
               </label>
               <input
                 type="text"
                 value={bankName}
                 onChange={(e) => setBankName(e.target.value)}
-                className="w-full px-3 py-1.5 border border-neutral-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                className="w-full px-3 py-1.5 bg-[#ffffff] text-[#000000] border border-[#999ca3]/55 rounded-lg focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none"
                 placeholder="เช่น SCB Easy, K PLUS, Krungthai NEXT"
               />
             </div>
 
             <div>
               <div className="flex justify-between items-center mb-1">
-                <label className="font-semibold text-neutral-800">ยอดเงินที่โอน (บาท)</label>
-                <span className="text-[11px] text-neutral-500">
+                <label className="font-semibold text-[#000000]">ยอดเงินที่โอน (บาท)</label>
+                <span className="text-[11px] text-[#31393b] tabular-nums">
                   ยอดตามใบเสนอราคา: {formatCurrency(totalAmount)}
                 </span>
               </div>
@@ -185,96 +187,96 @@ export const PaymentSlipModal: React.FC<PaymentSlipModalProps> = ({
                 step="0.01"
                 value={amount}
                 onChange={(e) => setAmount(parseFloat(e.target.value) || 0)}
-                className={`w-full px-3 py-1.5 border rounded-md font-mono text-sm font-semibold focus:outline-none ${
+                className={`w-full px-3 py-1.5 border rounded-lg font-mono text-sm font-semibold focus:outline-none tabular-nums ${
                   isMatchedAmount
-                    ? 'border-emerald-400 bg-emerald-50/40 text-emerald-900'
-                    : 'border-amber-400 bg-amber-50/40 text-amber-900'
+                    ? 'border-[#31393b] bg-[#f8f9fa] text-[#000000]'
+                    : 'border-[#e16236] bg-[#e16236]/5 text-[#000000]'
                 }`}
               />
               {isMatchedAmount ? (
-                <p className="text-[11px] text-emerald-600 mt-0.5 flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> ยอดเงินตรงกับใบเสนอราคา 100%
+                <p className="text-[11px] text-[#31393b] mt-1 flex items-center gap-1 font-medium">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#31393b]" /> ยอดเงินตรงกับใบเสนอราคา 100%
                 </p>
               ) : (
-                <p className="text-[11px] text-amber-600 mt-0.5">
-                  ⚠️ ยอดเงินไม่ตรงกับใบเสนอราคา (ส่วนต่าง: {formatCurrency(Math.abs(amount - totalAmount))})
+                <p className="text-[11px] text-[#e16236] mt-1 font-medium">
+                  ยอดเงินไม่ตรงกับใบเสนอราคา (ส่วนต่าง: {formatCurrency(Math.abs(amount - totalAmount))})
                 </p>
               )}
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block font-semibold mb-1 text-neutral-800">วันที่โอน</label>
+                <label className="block font-semibold mb-1 text-[#000000]">วันที่โอน</label>
                 <input
                   type="date"
                   value={transferDate}
                   onChange={(e) => setTransferDate(e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-md focus:outline-none"
+                  className="w-full px-2.5 py-1.5 bg-[#ffffff] text-[#000000] border border-[#999ca3]/55 rounded-lg focus:border-[#e16236] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block font-semibold mb-1 text-neutral-800">เวลาที่โอน</label>
+                <label className="block font-semibold mb-1 text-[#000000]">เวลาที่โอน</label>
                 <input
                   type="time"
                   value={transferTime}
                   onChange={(e) => setTransferTime(e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-md focus:outline-none"
+                  className="w-full px-2.5 py-1.5 bg-[#ffffff] text-[#000000] border border-[#999ca3]/55 rounded-lg focus:border-[#e16236] focus:outline-none"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block font-semibold mb-1 text-neutral-800">
+              <label className="block font-semibold mb-1 text-[#000000]">
                 รหัสอ้างอิงธุรกรรม (Ref. No.)
               </label>
               <input
                 type="text"
                 value={refNumber}
                 onChange={(e) => setRefNumber(e.target.value)}
-                className="w-full px-3 py-1.5 border border-neutral-300 rounded-md font-mono text-xs focus:outline-none"
+                className="w-full px-3 py-1.5 bg-[#ffffff] text-[#000000] border border-[#999ca3]/55 rounded-lg font-mono text-xs focus:border-[#e16236] focus:outline-none"
                 placeholder="202609164ICXebWabeOG1jOXB"
               />
             </div>
 
             <div>
-              <label className="block font-semibold mb-1 text-neutral-800">ชื่อผู้โอน</label>
+              <label className="block font-semibold mb-1 text-[#000000]">ชื่อผู้โอน</label>
               <input
                 type="text"
                 value={senderName}
                 onChange={(e) => setSenderName(e.target.value)}
-                className="w-full px-3 py-1.5 border border-neutral-300 rounded-md focus:outline-none"
+                className="w-full px-3 py-1.5 bg-[#ffffff] text-[#000000] border border-[#999ca3]/55 rounded-lg focus:border-[#e16236] focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="block font-semibold mb-1 text-neutral-800">บันทึกเพิ่มเติม</label>
+              <label className="block font-semibold mb-1 text-[#000000]">บันทึกเพิ่มเติม</label>
               <textarea
                 rows={2}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                className="w-full px-3 py-1.5 border border-neutral-300 rounded-md focus:outline-none text-xs"
+                className="w-full px-3 py-1.5 bg-[#ffffff] text-[#000000] border border-[#999ca3]/55 rounded-lg focus:border-[#e16236] focus:outline-none text-xs"
               />
             </div>
           </div>
         </div>
 
         {/* Footer actions */}
-        <div className="px-6 py-3.5 bg-neutral-50 border-t border-neutral-200 flex justify-between items-center">
-          <div className="flex items-center gap-1.5 text-xs text-neutral-500">
-            <FileText className="w-4 h-4" />
-            <span>ใบเสนอราคา: <strong className="text-neutral-800">{quotation.quoteNumber}</strong></span>
+        <div className="px-6 py-3.5 bg-[#f8f9fa] border-t border-[#999ca3]/30 flex justify-between items-center">
+          <div className="flex items-center gap-1.5 text-xs text-[#31393b]">
+            <FileText className="w-4 h-4 text-[#e16236]" />
+            <span>ใบเสนอราคา: <strong className="text-[#000000]">{quotation.quoteNumber}</strong></span>
           </div>
 
           <div className="flex items-center gap-2">
             <button
               onClick={onClose}
-              className="px-4 py-2 border border-neutral-300 text-neutral-700 rounded-lg text-xs font-medium hover:bg-neutral-100 transition-colors"
+              className="px-4 py-2 border border-[#999ca3]/50 bg-[#ffffff] text-[#31393b] rounded-lg text-xs font-medium hover:bg-[#f8f9fa] transition-colors cursor-pointer"
             >
               ยกเลิก
             </button>
             <button
               onClick={handleSave}
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-colors"
+              className="px-4 py-2 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-lg text-xs font-bold shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4" />
               บันทึกสลิป & ยืนยันชำระเงิน

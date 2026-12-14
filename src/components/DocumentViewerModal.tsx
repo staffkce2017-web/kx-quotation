@@ -359,41 +359,41 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-xs flex flex-col items-center p-0 print:p-0 print:m-0 print:static print:bg-white print:overflow-visible">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-[#e9ecef] flex flex-col items-center p-0 print:p-0 print:m-0 print:static print:bg-[#ffffff] print:overflow-visible">
       {/* Top Sticky Control Bar (Hidden on Print, never overlaps document) */}
-      <div className="sticky top-0 left-0 right-0 w-full z-50 bg-neutral-900/95 backdrop-blur-md text-white px-3 sm:px-4 py-2.5 shadow-md flex flex-wrap items-center justify-between gap-2.5 no-print">
-        <div className="flex items-center gap-3">
+      <div className="sticky top-0 left-0 right-0 w-full z-50 bg-[#31393b] text-[#ffffff] border-b border-[#999ca3]/25 px-3 sm:px-5 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2.5 no-print">
+        <div className="flex items-center gap-3 min-w-0">
           <button
             onClick={onClose}
-            className="flex items-center gap-1 px-2.5 py-1.5 bg-neutral-800 hover:bg-neutral-700 rounded-md text-xs font-medium transition-colors cursor-pointer"
+            className="flex items-center gap-1 px-2.5 py-1.5 bg-[#ffffff]/10 hover:bg-[#ffffff]/20 border border-[#999ca3]/25 rounded-lg text-xs font-medium transition-colors cursor-pointer shrink-0"
           >
             <ChevronLeft className="w-4 h-4" />
             ย้อนกลับ
           </button>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="font-mono font-bold text-sm text-amber-300">
+              <span className="font-mono font-bold text-sm text-[#ffffff] tabular-nums">
                 {docQuotation.quoteNumber}
               </span>
               {(docQuotation.bookingId || docQuotation.confirmationNumber) && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-mono text-[10px]">
-                  <BookmarkCheck className="w-3 h-3" />
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#e16236]/20 text-[#ffffff] border border-[#e16236]/40 font-mono text-[10px]">
+                  <BookmarkCheck className="w-3 h-3 text-[#e16236]" />
                   {docQuotation.confirmationNumber || docQuotation.bookingId}
                 </span>
               )}
             </div>
-            <div className="text-[11px] text-neutral-400 line-clamp-1">
-              {docQuotation.jobTitle} • {docQuotation.customer.name}
+            <div className="text-[11px] text-[#ffffff]/70 line-clamp-1">
+              {docQuotation.jobTitle} · {docQuotation.customer.name}
             </div>
           </div>
         </div>
 
         {/* Page Switcher for On-Screen Preview */}
-        <div className="bg-neutral-800 p-1 rounded-lg flex items-center text-xs">
+        <div className="bg-[#000000]/25 border border-[#999ca3]/20 p-1 rounded-lg flex items-center text-xs">
           <button
             onClick={() => setActivePage('quotation')}
             className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
-              activePage === 'quotation' ? 'bg-neutral-700 text-white font-semibold' : 'text-neutral-400 hover:text-white'
+              activePage === 'quotation' ? 'bg-[#ffffff] text-[#000000] font-semibold shadow-xs' : 'text-[#ffffff]/75 hover:text-[#ffffff]'
             }`}
           >
             หน้า 1: ใบเสนอราคา
@@ -401,7 +401,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
           <button
             onClick={() => setActivePage('annex')}
             className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
-              activePage === 'annex' ? 'bg-neutral-700 text-white font-semibold' : 'text-neutral-400 hover:text-white'
+              activePage === 'annex' ? 'bg-[#ffffff] text-[#000000] font-semibold shadow-xs' : 'text-[#ffffff]/75 hover:text-[#ffffff]'
             }`}
           >
             หน้า 2: ข้อกำหนดและค่าปรับ
@@ -409,7 +409,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
           <button
             onClick={() => setActivePage('both')}
             className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
-              activePage === 'both' ? 'bg-neutral-700 text-white font-semibold' : 'text-neutral-400 hover:text-white'
+              activePage === 'both' ? 'bg-[#ffffff] text-[#000000] font-semibold shadow-xs' : 'text-[#ffffff]/75 hover:text-[#ffffff]'
             }`}
           >
             แสดงทั้ง 2 หน้า
@@ -417,27 +417,27 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
         </div>
 
         {/* Actions */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           {docQuotation.paymentSlip && (
             <button
               onClick={() => onOpenSlipModal(docQuotation)}
-              className="px-3 py-1.5 bg-emerald-800/80 hover:bg-emerald-700 text-emerald-100 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="px-3 py-1.5 bg-[#ffffff]/10 hover:bg-[#ffffff]/20 border border-[#999ca3]/25 text-[#ffffff] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <Receipt className="w-3.5 h-3.5" />
+              <Receipt className="w-3.5 h-3.5 text-[#e16236]" />
               ดูสลิปโอน
             </button>
           )}
 
           <button
             onClick={() => onOpenStatusModal(docQuotation)}
-            className="px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="px-3 py-1.5 bg-[#ffffff]/10 hover:bg-[#ffffff]/20 border border-[#999ca3]/25 text-[#ffffff]/90 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <span>สถานะ: <strong className="text-white ml-1">{docQuotation.status}</strong></span>
+            <span>สถานะ: <strong className="text-[#ffffff] ml-1">{docQuotation.status}</strong></span>
             {(() => {
               const totalAtt = docQuotation.statusLogs?.reduce((acc, log) => acc + (log.attachments?.length || 0), 0) || 0;
               if (totalAtt > 0) {
                 return (
-                  <span className="flex items-center gap-0.5 text-[10px] bg-blue-500/20 text-blue-300 px-1.5 py-0.5 rounded font-mono">
+                  <span className="flex items-center gap-0.5 text-[10px] bg-[#e16236] text-[#ffffff] px-1.5 py-0.5 rounded font-mono">
                     <Paperclip className="w-3 h-3" />
                     {totalAtt}
                   </span>
@@ -452,7 +452,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
               onClose();
               onEdit(docQuotation);
             }}
-            className="px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+            className="px-3 py-1.5 bg-[#ffffff]/10 hover:bg-[#ffffff]/20 border border-[#999ca3]/25 text-[#ffffff] rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
           >
             <Edit2 className="w-3.5 h-3.5" />
             แก้ไข
@@ -461,13 +461,12 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
           {/* Quick Edit Payment QR Button */}
           <button
             onClick={openQREditModal}
-            className="px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-amber-300 hover:text-amber-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border border-neutral-700"
+            className="px-3 py-1.5 bg-[#ffffff]/10 hover:bg-[#ffffff]/20 border border-[#999ca3]/25 text-[#ffffff] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
             title="แก้ไขตัว QR Code หรือข้อมูลบัญชีธนาคารสำหรับชำระเงิน"
           >
-            <QrCode className="w-3.5 h-3.5" />
+            <QrCode className="w-3.5 h-3.5 text-[#e16236]" />
             <span>แก้ไข QR ชำระเงิน</span>
           </button>
-
 
           {/* Direct Print Button */}
           <a
@@ -475,7 +474,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => handlePrintClick(e)}
-            className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold rounded-lg text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer active:scale-95 no-underline"
+            className="px-3.5 py-1.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] font-bold rounded-lg text-xs flex items-center gap-1.5 shadow-xs transition-all cursor-pointer active:scale-95 no-underline"
             title="เปิดหน้าต่างพิมพ์ของเบราว์เซอร์ เพื่อเลือกเครื่องพิมพ์ หรือสั่ง Save as PDF"
           >
             <Printer className="w-4 h-4" />
@@ -486,13 +485,13 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
           <button
             type="button"
             onClick={handleCopyShortLink}
-            className="px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="px-3 py-1.5 bg-[#ffffff]/10 hover:bg-[#ffffff]/20 border border-[#999ca3]/25 text-[#ffffff] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
             title="คัดลอกลิงก์เปิดดูใบเสนอราคา (สำหรับ LINE OA KX หรือส่งลูกค้า)"
           >
             {copiedLink ? (
               <>
-                <Check className="w-3.5 h-3.5 text-emerald-400" />
-                <span className="text-emerald-300">คัดลอกลิงก์แล้ว</span>
+                <Check className="w-3.5 h-3.5 text-[#e16236]" />
+                <span>คัดลอกลิงก์แล้ว</span>
               </>
             ) : (
               <>
@@ -505,9 +504,9 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
           {callbackUrl && (
             <a
               href={appendQuotationInfoToCallbackUrl(callbackUrl, docQuotation)}
-              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors no-underline"
+              className="px-3 py-1.5 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#000000] rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors no-underline"
             >
-              <ExternalLink className="w-3.5 h-3.5" />
+              <ExternalLink className="w-3.5 h-3.5 text-[#e16236]" />
               <span>กลับไป LINE OA KX</span>
             </a>
           )}
@@ -517,10 +516,10 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
               href={versionedDrivePdfUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors no-underline"
+              className="px-3 py-1.5 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors no-underline"
               title="เปิดไฟล์ PDF จาก Google Drive โดยตรง"
             >
-              <FileText className="w-3.5 h-3.5" />
+              <FileText className="w-3.5 h-3.5 text-[#e16236]" />
               <span>เปิด PDF (Drive)</span>
             </a>
           )}
@@ -533,7 +532,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
               setPdfError('');
               setIsPdfModalOpen(true);
             }}
-            className="px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="px-3 py-1.5 bg-[#ffffff]/10 hover:bg-[#ffffff]/20 border border-[#999ca3]/25 text-[#ffffff] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
             title="ดาวน์โหลดเป็นไฟล์ PDF ลงเครื่องโดยตรง"
           >
             <Download className="w-3.5 h-3.5" />
@@ -542,7 +541,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
 
           <button
             onClick={onClose}
-            className="p-1.5 text-neutral-400 hover:text-white rounded-md transition-colors cursor-pointer"
+            className="p-1.5 text-[#ffffff]/70 hover:text-[#ffffff] rounded-md transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -551,23 +550,23 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
 
       {/* PDF Page Selection Modal / Dialog */}
       {isPdfModalOpen && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150 no-print">
-          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-neutral-200 overflow-hidden flex flex-col animate-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-[#000000]/60 backdrop-blur-xs animate-in fade-in duration-150 no-print">
+          <div className="bg-[#ffffff] rounded-2xl max-w-md w-full shadow-2xl border border-[#999ca3]/40 overflow-hidden flex flex-col animate-in zoom-in-95 duration-150">
             {/* Modal Header */}
-            <div className="px-5 py-4 border-b border-neutral-200 bg-neutral-900 text-white flex items-center justify-between">
+            <div className="px-5 py-4 border-b border-[#999ca3]/25 bg-[#31393b] text-[#ffffff] flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="p-1.5 bg-amber-500/20 text-amber-400 rounded-lg">
+                <div className="p-1.5 bg-[#e16236] text-[#ffffff] rounded-lg">
                   <Download className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-sm text-white">เลือกหน้าที่ต้องการบันทึกเป็น PDF</h3>
-                  <p className="text-[11px] text-neutral-400">ระบบจะสร้างและดาวน์โหลดไฟล์ .pdf ลงเครื่องทันที</p>
+                  <h3 className="font-bold text-sm text-[#ffffff]">เลือกหน้าที่ต้องการบันทึกเป็น PDF</h3>
+                  <p className="text-[11px] text-[#ffffff]/70">ระบบจะสร้างและดาวน์โหลดไฟล์ .pdf ลงเครื่องทันที</p>
                 </div>
               </div>
               <button
                 onClick={() => !isGeneratingPdf && setIsPdfModalOpen(false)}
                 disabled={isGeneratingPdf}
-                className="text-neutral-400 hover:text-white p-1 rounded-md transition-colors cursor-pointer disabled:opacity-50"
+                className="text-[#ffffff]/70 hover:text-[#ffffff] p-1 rounded-md transition-colors cursor-pointer disabled:opacity-50"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -582,8 +581,8 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
                   onClick={() => !isGeneratingPdf && setPdfSelection('both')}
                   className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
                     pdfSelection === 'both'
-                      ? 'border-neutral-900 bg-neutral-50 ring-2 ring-neutral-900 shadow-2xs'
-                      : 'border-neutral-200 hover:border-neutral-300 bg-white'
+                      ? 'border-[#e16236] bg-[#e16236]/5 ring-1 ring-[#e16236]'
+                      : 'border-[#999ca3]/45 hover:border-[#31393b] bg-[#ffffff]'
                   }`}
                 >
                   <input
@@ -591,19 +590,19 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
                     name="pdf-page-select"
                     checked={pdfSelection === 'both'}
                     onChange={() => setPdfSelection('both')}
-                    className="mt-1 text-neutral-900 focus:ring-neutral-900"
+                    className="mt-1 accent-[#e16236]"
                   />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-neutral-900 text-xs flex items-center gap-1.5">
-                        <Layers className="w-3.5 h-3.5 text-neutral-700" />
+                      <span className="font-bold text-[#000000] text-xs flex items-center gap-1.5">
+                        <Layers className="w-3.5 h-3.5 text-[#31393b]" />
                         <span>ดาวน์โหลดครบชุด (รวม 2 หน้าใน 1 ไฟล์)</span>
                       </span>
-                      <span className="text-[10px] bg-amber-100 text-amber-800 font-bold px-1.5 py-0.2 rounded">
+                      <span className="text-[10px] bg-[#e16236] text-[#ffffff] font-bold px-1.5 py-0.5 rounded">
                         แนะนำ
                       </span>
                     </div>
-                    <p className="text-[11px] text-neutral-500 mt-0.5">
+                    <p className="text-[11px] text-[#31393b] mt-0.5">
                       รวมหน้า 1 ใบเสนอราคา และหน้า 2 ข้อกำหนดและค่าปรับ
                     </p>
                   </div>
@@ -614,8 +613,8 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
                   onClick={() => !isGeneratingPdf && setPdfSelection('quotation')}
                   className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
                     pdfSelection === 'quotation'
-                      ? 'border-neutral-900 bg-neutral-50 ring-2 ring-neutral-900 shadow-2xs'
-                      : 'border-neutral-200 hover:border-neutral-300 bg-white'
+                      ? 'border-[#e16236] bg-[#e16236]/5 ring-1 ring-[#e16236]'
+                      : 'border-[#999ca3]/45 hover:border-[#31393b] bg-[#ffffff]'
                   }`}
                 >
                   <input
@@ -623,14 +622,14 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
                     name="pdf-page-select"
                     checked={pdfSelection === 'quotation'}
                     onChange={() => setPdfSelection('quotation')}
-                    className="mt-1 text-neutral-900 focus:ring-neutral-900"
+                    className="mt-1 accent-[#e16236]"
                   />
                   <div className="flex-1 min-w-0">
-                    <span className="font-bold text-neutral-900 text-xs flex items-center gap-1.5">
-                      <FileText className="w-3.5 h-3.5 text-blue-600" />
+                    <span className="font-bold text-[#000000] text-xs flex items-center gap-1.5">
+                      <FileText className="w-3.5 h-3.5 text-[#31393b]" />
                       <span>ดาวน์โหลดเฉพาะหน้า 1: ใบเสนอราคา (Quotation)</span>
                     </span>
-                    <p className="text-[11px] text-neutral-500 mt-0.5">
+                    <p className="text-[11px] text-[#31393b] mt-0.5">
                       เอกสารตารางรายการเช่าห้อง อาหาร และยอดเงินรวมพร้อมลายเซ็น
                     </p>
                   </div>
@@ -641,8 +640,8 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
                   onClick={() => !isGeneratingPdf && setPdfSelection('annex')}
                   className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
                     pdfSelection === 'annex'
-                      ? 'border-neutral-900 bg-neutral-50 ring-2 ring-neutral-900 shadow-2xs'
-                      : 'border-neutral-200 hover:border-neutral-300 bg-white'
+                      ? 'border-[#e16236] bg-[#e16236]/5 ring-1 ring-[#e16236]'
+                      : 'border-[#999ca3]/45 hover:border-[#31393b] bg-[#ffffff]'
                   }`}
                 >
                   <input
@@ -650,14 +649,14 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
                     name="pdf-page-select"
                     checked={pdfSelection === 'annex'}
                     onChange={() => setPdfSelection('annex')}
-                    className="mt-1 text-neutral-900 focus:ring-neutral-900"
+                    className="mt-1 accent-[#e16236]"
                   />
                   <div className="flex-1 min-w-0">
-                    <span className="font-bold text-neutral-900 text-xs flex items-center gap-1.5">
-                      <FileCheck2 className="w-3.5 h-3.5 text-purple-600" />
+                    <span className="font-bold text-[#000000] text-xs flex items-center gap-1.5">
+                      <FileCheck2 className="w-3.5 h-3.5 text-[#31393b]" />
                       <span>ดาวน์โหลดเฉพาะหน้า 2: ข้อกำหนดและค่าปรับ (Annex)</span>
                     </span>
-                    <p className="text-[11px] text-neutral-500 mt-0.5">
+                    <p className="text-[11px] text-[#31393b] mt-0.5">
                       เอกสารเงื่อนไขการใช้บริการ ค่าอุปกรณ์เสริม และตารางค่าปรับ
                     </p>
                   </div>
@@ -665,23 +664,23 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
               </div>
 
               {/* File Name Info Box */}
-              <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-200 text-xs flex items-center justify-between">
-                <span className="text-neutral-500">ชื่อไฟล์ที่จะดาวน์โหลด:</span>
-                <span className="font-mono font-bold text-neutral-800 text-[11px] truncate max-w-[200px]">
+              <div className="p-3 bg-[#f8f9fa] rounded-xl border border-[#999ca3]/35 text-xs flex items-center justify-between gap-2">
+                <span className="text-[#31393b]">ชื่อไฟล์ที่จะดาวน์โหลด:</span>
+                <span className="font-mono font-bold text-[#000000] text-[11px] truncate max-w-[210px]">
                   {getFileNamePreview()}
                 </span>
               </div>
 
               {drivePdfUrl && (
-                <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl text-xs flex items-center justify-between gap-2">
-                  <div className="text-blue-900 font-medium">
+                <div className="p-3 bg-[#f8f9fa] border border-[#999ca3]/40 rounded-xl text-xs flex items-center justify-between gap-2">
+                  <div className="text-[#000000] font-medium">
                     มีไฟล์ PDF บน Google Drive แล้ว
                   </div>
                   <a
                     href={drivePdfUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg text-[11px] flex items-center gap-1 no-underline shrink-0"
+                    className="px-3 py-1.5 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] font-bold rounded-lg text-[11px] flex items-center gap-1 no-underline shrink-0"
                   >
                     <ExternalLink className="w-3 h-3" />
                     <span>เปิด PDF (Drive)</span>
@@ -691,27 +690,27 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
 
               {/* Progress & Error Status */}
               {isGeneratingPdf && (
-                <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 flex items-center gap-2 animate-in fade-in">
-                  <Loader2 className="w-4 h-4 animate-spin text-amber-600 shrink-0" />
+                <div className="p-3 bg-[#e16236]/8 border border-[#e16236]/30 rounded-xl text-xs text-[#000000] flex items-center gap-2 animate-in fade-in">
+                  <Loader2 className="w-4 h-4 animate-spin text-[#e16236] shrink-0" />
                   <span className="font-medium">{pdfProgress || 'กำลังเตรียมข้อมูล PDF...'}</span>
                 </div>
               )}
 
               {pdfError && (
-                <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 flex items-start gap-2 animate-in fade-in">
-                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <div className="p-3 bg-[#e16236]/10 border border-[#e16236]/40 rounded-xl text-xs text-[#000000] flex items-start gap-2 animate-in fade-in">
+                  <AlertCircle className="w-4 h-4 text-[#e16236] shrink-0 mt-0.5" />
                   <span>{pdfError}</span>
                 </div>
               )}
             </div>
 
             {/* Modal Footer */}
-            <div className="px-5 py-3.5 bg-neutral-50 border-t border-neutral-200 flex flex-wrap items-center justify-between gap-2">
+            <div className="px-5 py-3.5 bg-[#f8f9fa] border-t border-[#999ca3]/30 flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => setIsPdfModalOpen(false)}
                 disabled={isGeneratingPdf}
-                className="px-3.5 py-2 text-xs font-semibold text-neutral-600 hover:text-neutral-800 rounded-lg cursor-pointer transition-colors disabled:opacity-50"
+                className="px-3.5 py-2 text-xs font-semibold text-[#31393b] hover:text-[#000000] rounded-lg cursor-pointer transition-colors disabled:opacity-50"
               >
                 ยกเลิก
               </button>
@@ -726,7 +725,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
                     handlePrintClick(e, pdfSelection);
                     setIsPdfModalOpen(false);
                   }}
-                  className="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg text-xs font-semibold transition-all shadow-xs cursor-pointer flex items-center gap-1.5 active:scale-95 no-underline"
+                  className="px-4 py-2 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] rounded-lg text-xs font-semibold transition-all shadow-xs cursor-pointer flex items-center gap-1.5 active:scale-95 no-underline"
                   title="สั่งพิมพ์ผ่านหน้าต่างเบราว์เซอร์ เพื่อเลือกเครื่องพิมพ์"
                 >
                   <Printer className="w-3.5 h-3.5" />
@@ -738,11 +737,11 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
                   type="button"
                   onClick={handleDownloadPDF}
                   disabled={isGeneratingPdf}
-                  className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-neutral-950 rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5 active:scale-95 disabled:opacity-50"
+                  className="px-4 py-2 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5 active:scale-95 disabled:opacity-50"
                 >
                   {isGeneratingPdf ? (
                     <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-neutral-900" />
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#ffffff]" />
                       <span>กำลังสร้าง PDF...</span>
                     </>
                   ) : (
@@ -760,17 +759,17 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
 
       {/* Quick QR & Bank Information Editor Modal */}
       {isQREditModalOpen && (
-        <div className="fixed inset-0 z-60 bg-black/75 backdrop-blur-xs flex items-center justify-center p-3 no-print">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-neutral-200 animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-60 bg-[#000000]/65 backdrop-blur-xs flex items-center justify-center p-3 no-print">
+          <div className="bg-[#ffffff] rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-[#999ca3]/40 animate-in fade-in zoom-in-95 duration-150">
             {/* Modal Header */}
-            <div className="px-5 py-4 bg-neutral-900 text-white flex items-center justify-between">
+            <div className="px-5 py-4 bg-[#31393b] text-[#ffffff] flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold">
+                <div className="w-8 h-8 rounded-lg bg-[#e16236] text-[#ffffff] flex items-center justify-center font-bold">
                   <QrCode className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-sm text-white">แก้ไขตัว QR การชำระเงิน</h3>
-                  <p className="text-[11px] text-neutral-400">
+                  <h3 className="font-bold text-sm text-[#ffffff]">แก้ไขตัว QR การชำระเงิน</h3>
+                  <p className="text-[11px] text-[#ffffff]/70">
                     ปรับเปลี่ยนรหัส PromptPay, อัปโหลดภาพ QR ธนาคาร หรือเปลี่ยนเลขบัญชี
                   </p>
                 </div>
@@ -778,7 +777,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
               <button
                 type="button"
                 onClick={() => setIsQREditModalOpen(false)}
-                className="p-1 text-neutral-400 hover:text-white rounded-md transition-colors cursor-pointer"
+                className="p-1 text-[#ffffff]/70 hover:text-[#ffffff] rounded-md transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -788,17 +787,17 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
             <div className="p-5 space-y-4 max-h-[80vh] overflow-y-auto text-xs">
               {/* QR Mode Switcher */}
               <div>
-                <label className="block text-[11px] font-semibold text-neutral-700 mb-1.5">
+                <label className="block text-[11px] font-semibold text-[#31393b] mb-1.5">
                   เลือกรูปแบบตัว QR Code:
                 </label>
-                <div className="grid grid-cols-3 gap-1 p-1 bg-neutral-100 rounded-lg">
+                <div className="grid grid-cols-3 gap-1 p-1 bg-[#f8f9fa] border border-[#999ca3]/30 rounded-lg">
                   <button
                     type="button"
                     onClick={() => setEditQrType('promptpay')}
                     className={`py-1.5 px-2 rounded-md font-medium text-center transition-all cursor-pointer ${
                       editQrType === 'promptpay'
-                        ? 'bg-white text-neutral-900 font-bold shadow-xs'
-                        : 'text-neutral-600 hover:text-neutral-900'
+                        ? 'bg-[#ffffff] text-[#000000] font-bold shadow-xs'
+                        : 'text-[#31393b] hover:text-[#000000]'
                     }`}
                   >
                     1. PromptPay อัตโนมัติ
@@ -808,8 +807,8 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
                     onClick={() => setEditQrType('image')}
                     className={`py-1.5 px-2 rounded-md font-medium text-center transition-all cursor-pointer ${
                       editQrType === 'image'
-                        ? 'bg-white text-neutral-900 font-bold shadow-xs'
-                        : 'text-neutral-600 hover:text-neutral-900'
+                        ? 'bg-[#ffffff] text-[#000000] font-bold shadow-xs'
+                        : 'text-[#31393b] hover:text-[#000000]'
                     }`}
                   >
                     2. อัปโหลดภาพ QR
@@ -819,8 +818,8 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
                     onClick={() => setEditQrType('custom_payload')}
                     className={`py-1.5 px-2 rounded-md font-medium text-center transition-all cursor-pointer ${
                       editQrType === 'custom_payload'
-                        ? 'bg-white text-neutral-900 font-bold shadow-xs'
-                        : 'text-neutral-600 hover:text-neutral-900'
+                        ? 'bg-[#ffffff] text-[#000000] font-bold shadow-xs'
+                        : 'text-[#31393b] hover:text-[#000000]'
                     }`}
                   >
                     3. ข้อความ/ลิงก์เอง
@@ -830,8 +829,8 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
 
               {/* Mode 1: PromptPay ID */}
               {editQrType === 'promptpay' && (
-                <div className="space-y-1.5 bg-amber-50/70 p-3.5 rounded-xl border border-amber-200">
-                  <label className="block text-[11px] font-semibold text-neutral-800">
+                <div className="space-y-1.5 bg-[#f8f9fa] p-3.5 rounded-xl border border-[#999ca3]/35">
+                  <label className="block text-[11px] font-semibold text-[#000000]">
                     เลขพร้อมเพย์ (Tax ID 13 หลัก หรือ เบอร์โทร 10 หลัก):
                   </label>
                   <input
@@ -839,16 +838,16 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
                     value={editQrPromptPayCode}
                     onChange={(e) => setEditQrPromptPayCode(e.target.value.replace(/[^0-9]/g, ''))}
                     placeholder="เช่น 0994000160097 หรือ 0812345678"
-                    className="w-full px-3 py-2 bg-white border border-neutral-300 focus:border-amber-500 rounded-lg text-xs font-mono font-bold focus:outline-none focus:ring-1 focus:ring-amber-500"
+                    className="w-full px-3 py-2 bg-[#ffffff] border border-[#999ca3]/55 focus:border-[#e16236] rounded-lg text-xs font-mono font-bold text-[#000000] focus:outline-none focus:ring-1 focus:ring-[#e16236]"
                   />
-                  <div className="text-[10.5px] text-neutral-600 flex items-center justify-between">
+                  <div className="text-[10.5px] text-[#31393b] flex items-center justify-between">
                     <span>
-                      ยอดเงินในเอกสาร: <b>{formatCurrency(totalAmount)} บาท</b>
+                      ยอดเงินในเอกสาร: <b className="text-[#000000] tabular-nums">{formatCurrency(totalAmount)} บาท</b>
                     </span>
                     <button
                       type="button"
                       onClick={() => setEditQrPromptPayCode('0994000160097')}
-                      className="text-amber-800 hover:underline font-medium cursor-pointer"
+                      className="text-[#e16236] hover:underline font-medium cursor-pointer"
                     >
                       ใช้เลขเคเอกซ์ (0994000160097)
                     </button>
@@ -858,8 +857,8 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
 
               {/* Mode 2: Image Upload */}
               {editQrType === 'image' && (
-                <div className="space-y-2.5 bg-neutral-50 p-3.5 rounded-xl border border-neutral-200">
-                  <label className="block text-[11px] font-semibold text-neutral-800">
+                <div className="space-y-2.5 bg-[#f8f9fa] p-3.5 rounded-xl border border-[#999ca3]/35">
+                  <label className="block text-[11px] font-semibold text-[#000000]">
                     อัปโหลดรูปภาพ QR Code (ภาพจากแอปธนาคาร):
                   </label>
                   <div className="flex flex-wrap items-center gap-2">
@@ -872,7 +871,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
                     />
                     <label
                       htmlFor="modal-quick-qr-upload"
-                      className="px-3.5 py-1.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg text-xs font-semibold cursor-pointer flex items-center gap-1.5 shadow-2xs transition-colors"
+                      className="px-3.5 py-1.5 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] rounded-lg text-xs font-semibold cursor-pointer flex items-center gap-1.5 shadow-xs transition-colors"
                     >
                       <Upload className="w-3.5 h-3.5" />
                       <span>{editQrImageUrl ? 'เปลี่ยนภาพ QR' : 'เลือกไฟล์ภาพ QR Code'}</span>
@@ -884,14 +883,14 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
                           setEditQrImageUrl('');
                           setEditQrType('promptpay');
                         }}
-                        className="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg text-xs font-semibold flex items-center gap-1 border border-red-200 transition-colors cursor-pointer"
+                        className="px-2.5 py-1.5 bg-[#ffffff] hover:bg-[#e16236]/10 text-[#e16236] rounded-lg text-xs font-semibold flex items-center gap-1 border border-[#e16236]/40 transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>ลบรูปภาพ</span>
                       </button>
                     )}
                   </div>
-                  <p className="text-[10.5px] text-neutral-500">
+                  <p className="text-[10.5px] text-[#31393b]">
                     รองรับไฟล์ภาพ PNG, JPG, WebP ขนาดไม่เกิน 5 MB
                   </p>
                 </div>
@@ -899,8 +898,8 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
 
               {/* Mode 3: Custom payload */}
               {editQrType === 'custom_payload' && (
-                <div className="space-y-1.5 bg-neutral-50 p-3.5 rounded-xl border border-neutral-200">
-                  <label className="block text-[11px] font-semibold text-neutral-800">
+                <div className="space-y-1.5 bg-[#f8f9fa] p-3.5 rounded-xl border border-[#999ca3]/35">
+                  <label className="block text-[11px] font-semibold text-[#000000]">
                     ข้อความหรือลิงก์ Payment URL:
                   </label>
                   <textarea
@@ -908,14 +907,14 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
                     value={editQrCustomPayload}
                     onChange={(e) => setEditQrCustomPayload(e.target.value)}
                     placeholder="วางลิงก์หน้าชำระเงิน หรือโค้ด QR..."
-                    className="w-full px-3 py-1.5 bg-white border border-neutral-300 focus:border-amber-500 rounded-lg text-xs font-mono focus:outline-none focus:ring-1 focus:ring-amber-500"
+                    className="w-full px-3 py-1.5 bg-[#ffffff] border border-[#999ca3]/55 focus:border-[#e16236] rounded-lg text-xs font-mono text-[#000000] focus:outline-none focus:ring-1 focus:ring-[#e16236]"
                   />
                 </div>
               )}
 
               {/* Live Preview of QR */}
-              <div className="flex items-center gap-4 p-3 bg-neutral-50 rounded-xl border border-neutral-200">
-                <div className="p-1 bg-white border border-neutral-300 rounded-xs shadow-2xs shrink-0">
+              <div className="flex items-center gap-4 p-3 bg-[#f8f9fa] rounded-xl border border-[#999ca3]/35">
+                <div className="p-1 bg-[#ffffff] border border-[#999ca3]/45 rounded-xs shadow-2xs shrink-0">
                   {editQrType === 'image' && editQrImageUrl ? (
                     <img
                       src={editQrImageUrl}
@@ -933,59 +932,59 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
                     />
                   )}
                 </div>
-                <div className="space-y-0.5 text-neutral-700 min-w-0 flex-1">
-                  <div className="font-bold text-neutral-900 text-xs">
+                <div className="space-y-0.5 text-[#31393b] min-w-0 flex-1">
+                  <div className="font-bold text-[#000000] text-xs">
                     {editBankName} ({editBankBranch})
                   </div>
-                  <div className="text-[11px] text-neutral-600 truncate">
+                  <div className="text-[11px] text-[#31393b] truncate">
                     ชื่อบัญชี: {editBankAccountName}
                   </div>
-                  <div className="font-mono font-bold text-xs text-neutral-900">
+                  <div className="font-mono font-bold text-xs text-[#000000]">
                     เลขที่บัญชี: {editBankAccountNumber}
                   </div>
                 </div>
               </div>
 
               {/* Bank Account Details Inputs */}
-              <div className="space-y-2 pt-2 border-t border-neutral-200">
-                <span className="font-semibold text-neutral-800 text-[11px] block">
+              <div className="space-y-2 pt-2 border-t border-[#999ca3]/30">
+                <span className="font-semibold text-[#000000] text-[11px] block">
                   แก้ไขข้อความบัญชีธนาคาร (ทางซ้ายของ QR Code):
                 </span>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="text-[10px] text-neutral-500 block mb-0.5">ชื่อธนาคาร:</label>
+                    <label className="text-[10px] text-[#31393b] block mb-0.5">ชื่อธนาคาร:</label>
                     <input
                       type="text"
                       value={editBankName}
                       onChange={(e) => setEditBankName(e.target.value)}
-                      className="w-full px-2 py-1 border border-neutral-300 rounded text-xs"
+                      className="w-full px-2.5 py-1.5 bg-[#ffffff] border border-[#999ca3]/55 focus:border-[#e16236] focus:outline-none rounded-lg text-xs text-[#000000]"
                     />
                   </div>
                   <div>
-                    <label className="text-[10px] text-neutral-500 block mb-0.5">สาขา:</label>
+                    <label className="text-[10px] text-[#31393b] block mb-0.5">สาขา:</label>
                     <input
                       type="text"
                       value={editBankBranch}
                       onChange={(e) => setEditBankBranch(e.target.value)}
-                      className="w-full px-2 py-1 border border-neutral-300 rounded text-xs"
+                      className="w-full px-2.5 py-1.5 bg-[#ffffff] border border-[#999ca3]/55 focus:border-[#e16236] focus:outline-none rounded-lg text-xs text-[#000000]"
                     />
                   </div>
                   <div>
-                    <label className="text-[10px] text-neutral-500 block mb-0.5">ชื่อบัญชี:</label>
+                    <label className="text-[10px] text-[#31393b] block mb-0.5">ชื่อบัญชี:</label>
                     <input
                       type="text"
                       value={editBankAccountName}
                       onChange={(e) => setEditBankAccountName(e.target.value)}
-                      className="w-full px-2 py-1 border border-neutral-300 rounded text-xs"
+                      className="w-full px-2.5 py-1.5 bg-[#ffffff] border border-[#999ca3]/55 focus:border-[#e16236] focus:outline-none rounded-lg text-xs text-[#000000]"
                     />
                   </div>
                   <div>
-                    <label className="text-[10px] text-neutral-500 block mb-0.5">เลขที่บัญชี:</label>
+                    <label className="text-[10px] text-[#31393b] block mb-0.5">เลขที่บัญชี:</label>
                     <input
                       type="text"
                       value={editBankAccountNumber}
                       onChange={(e) => setEditBankAccountNumber(e.target.value)}
-                      className="w-full px-2 py-1 border border-neutral-300 rounded font-mono font-bold text-xs"
+                      className="w-full px-2.5 py-1.5 bg-[#ffffff] border border-[#999ca3]/55 focus:border-[#e16236] focus:outline-none rounded-lg font-mono font-bold text-xs text-[#000000]"
                     />
                   </div>
                 </div>
@@ -993,11 +992,11 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
             </div>
 
             {/* Modal Footer */}
-            <div className="px-5 py-3.5 bg-neutral-100 border-t border-neutral-200 flex items-center justify-between">
+            <div className="px-5 py-3.5 bg-[#f8f9fa] border-t border-[#999ca3]/30 flex items-center justify-between">
               <div>
                 {qrSaveSuccess && (
-                  <span className="text-emerald-700 font-semibold flex items-center gap-1 text-xs animate-in fade-in">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  <span className="text-[#000000] font-semibold flex items-center gap-1 text-xs animate-in fade-in">
+                    <CheckCircle2 className="w-4 h-4 text-[#e16236]" />
                     <span>บันทึกข้อมูล QR สำเร็จ!</span>
                   </span>
                 )}
@@ -1006,14 +1005,14 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsQREditModalOpen(false)}
-                  className="px-3.5 py-1.5 bg-white hover:bg-neutral-200 text-neutral-700 font-medium rounded-lg text-xs border border-neutral-300 transition-colors cursor-pointer"
+                  className="px-3.5 py-1.5 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] font-medium rounded-lg text-xs border border-[#999ca3]/50 transition-colors cursor-pointer"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="button"
                   onClick={handleSaveQR}
-                  className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold rounded-lg text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+                  className="px-4 py-1.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] font-bold rounded-lg text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
                 >
                   <Check className="w-3.5 h-3.5" />
                   <span>บันทึกข้อมูล QR</span>
@@ -1027,14 +1026,14 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
       {/* Main Document Scroll Viewport (On-screen Preview) */}
       <div id="printable-modal-content" className="w-full max-w-4xl pt-4 sm:pt-6 pb-16 px-2 sm:px-3 flex flex-col items-center space-y-5 print:p-0 print:m-0 print:max-w-none print:space-y-0">
         {/* Compact Linked Quotation URL Bar */}
-        <div className="w-full max-w-[820px] bg-neutral-900/90 border border-neutral-700/80 text-neutral-100 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center gap-2.5 shadow-md no-print">
-          <div className="flex items-start sm:items-center gap-2 min-w-0 flex-1">
-            <Link2 className="w-4 h-4 text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
+        <div className="w-full max-w-[820px] bg-[#ffffff] border border-[#999ca3]/40 text-[#000000] rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2.5 shadow-xs no-print">
+          <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
+            <Link2 className="w-4 h-4 text-[#e16236] shrink-0 mt-0.5 sm:mt-0" />
             <div className="min-w-0 flex-1">
-              <div className="text-[11px] font-semibold text-neutral-300 mb-0.5">
+              <div className="text-[11px] font-semibold text-[#31393b] mb-0.5">
                 ลิงก์ที่เชื่อมกับใบเสนอราคานี้:
               </div>
-              <div className="font-mono text-[11px] sm:text-xs text-amber-300 break-all leading-relaxed select-all">
+              <div className="font-mono text-[11px] sm:text-xs text-[#000000] break-all leading-relaxed select-all">
                 {shortDocumentUrl}
               </div>
             </div>
@@ -1043,12 +1042,12 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
             <button
               type="button"
               onClick={handleCopyShortLink}
-              className="px-2.5 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-100 border border-neutral-700 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+              className="px-2.5 py-1.5 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] border border-[#999ca3]/50 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
             >
               {copiedLink ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  <span className="text-emerald-300">คัดลอกแล้ว</span>
+                  <Check className="w-3.5 h-3.5 text-[#e16236]" />
+                  <span>คัดลอกแล้ว</span>
                 </>
               ) : (
                 <>
@@ -1061,7 +1060,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
               href={versionedShortDocumentUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-neutral-950 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors no-underline whitespace-nowrap"
+              className="px-2.5 py-1.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors no-underline whitespace-nowrap"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               <span>เปิดดูใบเสนอราคา</span>
@@ -1071,7 +1070,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
                 href={versionedDrivePdfUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors no-underline whitespace-nowrap"
+                className="px-2.5 py-1.5 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors no-underline whitespace-nowrap"
               >
                 <FileText className="w-3.5 h-3.5" />
                 <span>เปิด PDF (Google Drive)</span>

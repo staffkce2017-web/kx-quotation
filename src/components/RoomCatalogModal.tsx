@@ -237,24 +237,24 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
   });
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-150">
-      <div className="bg-white rounded-2xl shadow-2xl border border-neutral-300 w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-[#000000]/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-150">
+      <div className="bg-[#ffffff] rounded-2xl shadow-2xl border border-[#999ca3]/40 w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="p-5 border-b border-neutral-200 flex items-center justify-between bg-neutral-900 text-white shrink-0">
+        <div className="p-5 border-b border-[#999ca3]/25 flex items-center justify-between bg-[#31393b] text-[#ffffff] shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-500 text-neutral-950 flex items-center justify-center font-bold">
+            <div className="w-10 h-10 rounded-xl bg-[#e16236] text-[#ffffff] flex items-center justify-center font-bold shadow-xs">
               <Building2 className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold text-white tracking-tight">
+                <h2 className="text-base font-bold text-[#ffffff] tracking-tight">
                   ระบบจัดการห้อง ชั้น และอัตราค่าเช่า (Admin Catalog)
                 </h2>
-                <span className="text-[10px] font-semibold bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full border border-amber-500/30">
+                <span className="text-[10px] font-semibold bg-[#ffffff]/10 text-[#ffffff] px-2 py-0.5 rounded-full border border-[#ffffff]/20">
                   วันธรรมดา & เสาร์-อาทิตย์
                 </span>
               </div>
-              <p className="text-xs text-neutral-400 mt-0.5">
+              <p className="text-xs text-[#999ca3] mt-0.5">
                 กำหนดราคาเต็มวัน (8-10 ชม.), ครึ่งวัน (3-5 ชม.), และรายชั่วโมง สำหรับคำนวณอัตโนมัติ
               </p>
             </div>
@@ -264,15 +264,15 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
             <button
               type="button"
               onClick={handleOpenAdd}
-              className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-neutral-950 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs"
+              className="px-3.5 py-2 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              <span>+ เพิ่มห้อง/บริการใหม่</span>
+              <span>เพิ่มห้อง/บริการใหม่</span>
             </button>
             <button
               type="button"
               onClick={() => setShowResetConfirm(true)}
-              className="p-1.5 text-neutral-400 hover:text-white rounded-lg hover:bg-neutral-800 transition-colors"
+              className="p-2 text-[#999ca3] hover:text-[#ffffff] rounded-lg hover:bg-[#ffffff]/10 transition-colors cursor-pointer"
               title="รีเซ็ตค่าเริ่มต้นมาตรฐาน KX"
             >
               <RotateCcw className="w-4 h-4" />
@@ -280,7 +280,7 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 text-neutral-400 hover:text-white rounded-lg hover:bg-neutral-800 transition-colors"
+              className="p-2 text-[#999ca3] hover:text-[#ffffff] rounded-lg hover:bg-[#ffffff]/10 transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -289,27 +289,27 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
 
         {/* Notification Toast */}
         {notification && (
-          <div className="bg-emerald-600 text-white px-6 py-2.5 text-xs font-medium flex items-center gap-2 animate-in slide-in-from-top duration-150">
-            <Check className="w-4 h-4" />
+          <div className="bg-[#31393b] border-b border-[#e16236]/40 text-[#ffffff] px-6 py-2.5 text-xs font-medium flex items-center gap-2 animate-in slide-in-from-top duration-150">
+            <Check className="w-4 h-4 text-[#e16236]" />
             <span>{notification}</span>
           </div>
         )}
 
         {/* Controls / Filter Bar */}
-        <div className="px-6 py-3 bg-neutral-50 border-b border-neutral-200 space-y-2.5">
+        <div className="px-6 py-3.5 bg-[#f8f9fa] border-b border-[#999ca3]/30 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             {/* Category Tabs */}
-            <div className="flex items-center gap-1.5 bg-neutral-200/70 p-1 rounded-xl text-xs font-medium">
+            <div className="flex flex-wrap items-center gap-1 bg-[#ffffff] border border-[#999ca3]/40 p-1 rounded-xl text-xs font-medium">
               <button
                 type="button"
                 onClick={() => {
                   setCategoryFilter('all');
                   setFloorFilter('all');
                 }}
-                className={`px-3 py-1.5 rounded-lg transition-all ${
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
                   categoryFilter === 'all'
-                    ? 'bg-white text-neutral-900 shadow-2xs font-bold'
-                    : 'text-neutral-600 hover:text-neutral-900'
+                    ? 'bg-[#31393b] text-[#ffffff] shadow-2xs font-bold'
+                    : 'text-[#31393b] hover:bg-[#f8f9fa]'
                 }`}
               >
                 ทั้งหมด ({catalog.length})
@@ -317,13 +317,13 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
               <button
                 type="button"
                 onClick={() => setCategoryFilter('room')}
-                className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
                   categoryFilter === 'room'
-                    ? 'bg-white text-neutral-900 shadow-2xs font-bold'
-                    : 'text-neutral-600 hover:text-neutral-900'
+                    ? 'bg-[#31393b] text-[#ffffff] shadow-2xs font-bold'
+                    : 'text-[#31393b] hover:bg-[#f8f9fa]'
                 }`}
               >
-                <Building2 className="w-3.5 h-3.5 text-indigo-600" />
+                <Building2 className={`w-3.5 h-3.5 ${categoryFilter === 'room' ? 'text-[#e16236]' : 'text-[#999ca3]'}`} />
                 ห้องสัมมนา/ประชุม ({catalog.filter((c) => c.category === 'room').length})
               </button>
               <button
@@ -332,13 +332,13 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
                   setCategoryFilter('equipment');
                   setFloorFilter('all');
                 }}
-                className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
                   categoryFilter === 'equipment'
-                    ? 'bg-white text-neutral-900 shadow-2xs font-bold'
-                    : 'text-neutral-600 hover:text-neutral-900'
+                    ? 'bg-[#31393b] text-[#ffffff] shadow-2xs font-bold'
+                    : 'text-[#31393b] hover:bg-[#f8f9fa]'
                 }`}
               >
-                <Tv className="w-3.5 h-3.5 text-emerald-600" />
+                <Tv className={`w-3.5 h-3.5 ${categoryFilter === 'equipment' ? 'text-[#e16236]' : 'text-[#999ca3]'}`} />
                 อุปกรณ์ ({catalog.filter((c) => c.category === 'equipment').length})
               </button>
               <button
@@ -347,31 +347,31 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
                   setCategoryFilter('service');
                   setFloorFilter('all');
                 }}
-                className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
                   categoryFilter === 'service'
-                    ? 'bg-white text-neutral-900 shadow-2xs font-bold'
-                    : 'text-neutral-600 hover:text-neutral-900'
+                    ? 'bg-[#31393b] text-[#ffffff] shadow-2xs font-bold'
+                    : 'text-[#31393b] hover:bg-[#f8f9fa]'
                 }`}
               >
-                <Coffee className="w-3.5 h-3.5 text-amber-600" />
+                <Coffee className={`w-3.5 h-3.5 ${categoryFilter === 'service' ? 'text-[#e16236]' : 'text-[#999ca3]'}`} />
                 บริการ & ค่านำเข้าอาหาร ({catalog.filter((c) => c.category === 'service').length})
               </button>
             </div>
 
             {/* Search Box */}
             <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
-              <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#999ca3] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="ค้นหาชื่อห้อง, ชั้น, หรือราคา..."
-                className="w-full pl-9 pr-7 py-1.5 bg-white border border-neutral-300 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-neutral-800"
+                className="w-full pl-9 pr-7 py-2 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-xs text-[#000000] placeholder:text-[#999ca3] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
               />
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#999ca3] hover:text-[#000000]"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -382,17 +382,17 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
           {/* Floor Sub-Filter (Visible when 'room' or 'all') */}
           {(categoryFilter === 'room' || categoryFilter === 'all') && (
             <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs">
-              <span className="text-neutral-500 font-semibold flex items-center gap-1 mr-1 text-[11px]">
-                <Layers className="w-3 h-3 text-neutral-400" />
+              <span className="text-[#31393b] font-semibold flex items-center gap-1 mr-1 text-[11px]">
+                <Layers className="w-3 h-3 text-[#e16236]" />
                 กรองตามชั้น:
               </span>
               <button
                 type="button"
                 onClick={() => setFloorFilter('all')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-all ${
+                className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer ${
                   floorFilter === 'all'
-                    ? 'bg-neutral-800 text-white font-bold shadow-2xs'
-                    : 'bg-white text-neutral-600 border border-neutral-200 hover:bg-neutral-100'
+                    ? 'bg-[#31393b] text-[#ffffff] font-bold shadow-2xs'
+                    : 'bg-[#ffffff] text-[#31393b] border border-[#999ca3]/45 hover:border-[#31393b]'
                 }`}
               >
                 ทุกชั้น
@@ -404,14 +404,14 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
                     type="button"
                     key={fl}
                     onClick={() => setFloorFilter(fl)}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-all flex items-center gap-1 ${
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-all flex items-center gap-1 cursor-pointer ${
                       floorFilter === fl
-                        ? 'bg-amber-600 text-white font-bold shadow-2xs'
-                        : 'bg-white text-neutral-700 border border-neutral-200 hover:bg-amber-50'
+                        ? 'bg-[#e16236] text-[#ffffff] font-bold shadow-2xs'
+                        : 'bg-[#ffffff] text-[#31393b] border border-[#999ca3]/45 hover:border-[#e16236]'
                     }`}
                   >
                     <span>{fl}</span>
-                    <span className="opacity-75 font-mono text-[10px]">({count})</span>
+                    <span className="opacity-80 font-mono text-[10px]">({count})</span>
                   </button>
                 );
               })}
@@ -423,11 +423,11 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
         {(isAddingNew || editingId) && (
           <form
             onSubmit={handleSaveItem}
-            className="p-5 bg-gradient-to-r from-amber-50/90 to-amber-100/40 border-b border-amber-200 text-xs space-y-3 animate-in slide-in-from-top duration-150"
+            className="p-5 bg-[#f8f9fa] border-b border-[#e16236]/40 text-xs space-y-3 animate-in slide-in-from-top duration-150 overflow-y-auto max-h-[55vh]"
           >
             <div className="flex items-center justify-between">
-              <h3 className="font-bold text-neutral-900 text-sm flex items-center gap-2">
-                <Building2 className="w-4 h-4 text-amber-600" />
+              <h3 className="font-bold text-[#000000] text-sm flex items-center gap-2">
+                <Building2 className="w-4 h-4 text-[#e16236]" />
                 <span>{editingId ? 'แก้ไขข้อมูลห้องและอัตราค่าเช่า (วันธรรมดา & เสาร์-อาทิตย์)' : 'เพิ่มห้องหรือบริการใหม่เข้าระบบ'}</span>
               </h3>
               <button
@@ -437,14 +437,14 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
                   setEditingId(null);
                   setErrorMessage(null);
                 }}
-                className="text-neutral-400 hover:text-neutral-600 p-1"
+                className="text-[#999ca3] hover:text-[#000000] p-1 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {errorMessage && (
-              <div className="p-2 bg-rose-100 border border-rose-300 rounded text-rose-800 font-semibold flex items-center gap-1.5">
+              <div className="p-2.5 bg-[#ffffff] border border-[#e16236] rounded-lg text-[#e16236] font-semibold flex items-center gap-1.5">
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                 <span>{errorMessage}</span>
               </div>
@@ -453,8 +453,8 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
               {/* Category */}
               <div>
-                <label className="block font-semibold text-neutral-700 mb-1">
-                  หมวดหมู่ <span className="text-rose-500">*</span>
+                <label className="block font-semibold text-[#31393b] mb-1">
+                  หมวดหมู่ <span className="text-[#e16236]">*</span>
                 </label>
                 <select
                   value={formData.category}
@@ -465,18 +465,18 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
                     if (cat === 'service') defaultUnit = 'รายการ';
                     setFormData({ ...formData, category: cat, unit: defaultUnit });
                   }}
-                  className="w-full px-3 py-2 bg-white border border-neutral-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-neutral-800 font-medium"
+                  className="w-full px-3 py-2 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] font-medium"
                 >
-                  <option value="room">🏢 ห้องสัมมนา/ห้องประชุม</option>
-                  <option value="equipment">📺 อุปกรณ์เสริม/เครื่องฉาย</option>
-                  <option value="service">🍱 บริการเสริม/ค่านำเข้าอาหาร & เครื่องดื่ม</option>
+                  <option value="room">ห้องสัมมนา/ห้องประชุม</option>
+                  <option value="equipment">อุปกรณ์เสริม/เครื่องฉาย</option>
+                  <option value="service">บริการเสริม/ค่านำเข้าอาหาร & เครื่องดื่ม</option>
                 </select>
               </div>
 
               {/* Name */}
               <div className="sm:col-span-2">
-                <label className="block font-semibold text-neutral-700 mb-1">
-                  ชื่อห้อง / รายการ <span className="text-rose-500">*</span>
+                <label className="block font-semibold text-[#31393b] mb-1">
+                  ชื่อห้อง / รายการ <span className="text-[#e16236]">*</span>
                 </label>
                 <input
                   type="text"
@@ -484,13 +484,13 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   placeholder="เช่น ห้องสัมมนา X11.2 หรือ Auditorium"
-                  className="w-full px-3 py-2 bg-white border border-neutral-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-neutral-800 font-medium"
+                  className="w-full px-3 py-2 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] font-medium"
                 />
               </div>
 
               {/* Floor */}
               <div>
-                <label className="block font-semibold text-neutral-700 mb-1">
+                <label className="block font-semibold text-[#31393b] mb-1">
                   ชั้น (Floor)
                 </label>
                 <input
@@ -499,7 +499,7 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
                   onChange={(e) => setFormData({ ...formData, floor: e.target.value })}
                   placeholder="เช่น ชั้น 1, ชั้น 7, ชั้น 11"
                   list="floors-datalist"
-                  className="w-full px-3 py-2 bg-white border border-neutral-300 rounded-lg focus:outline-none font-medium"
+                  className="w-full px-3 py-2 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] font-medium"
                 />
                 <datalist id="floors-datalist">
                   {floors.map((f) => (
@@ -510,13 +510,13 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
             </div>
 
             {/* Pricing Section: 1. วันธรรมดา (จันทร์-ศุกร์) */}
-            <div className="p-3 bg-white/95 border border-emerald-300/80 rounded-xl space-y-2">
-              <div className="flex items-center justify-between text-emerald-950 font-bold">
+            <div className="p-3.5 bg-[#ffffff] border border-[#999ca3]/40 rounded-xl space-y-2">
+              <div className="flex items-center justify-between text-[#000000] font-bold">
                 <span className="flex items-center gap-1.5 text-xs">
-                  <Clock className="w-3.5 h-3.5 text-emerald-600" />
+                  <Clock className="w-3.5 h-3.5 text-[#31393b]" />
                   <span>1. อัตราค่าเช่า "วันธรรมดา จันทร์ - ศุกร์" (Weekday)</span>
                 </span>
-                <span className="text-[10px] text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                <span className="text-[10px] text-[#31393b] font-semibold bg-[#f8f9fa] px-2 py-0.5 rounded border border-[#999ca3]/40">
                   จันทร์ - ศุกร์
                 </span>
               </div>
@@ -524,8 +524,8 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 {/* Full day Weekday */}
                 <div>
-                  <label className="block text-[11px] font-semibold text-blue-900 mb-0.5">
-                    เต็มวัน (8-10 ชม.) <span className="text-rose-500">*</span>
+                  <label className="block text-[11px] font-semibold text-[#31393b] mb-0.5">
+                    เต็มวัน (8-10 ชม.) <span className="text-[#e16236]">*</span>
                   </label>
                   <div className="relative">
                     <input
@@ -547,16 +547,16 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
                           hourlyWeekendPrice: formData.hourlyWeekendPrice || Math.round(val / 7),
                         });
                       }}
-                      className="w-full px-2.5 py-1.5 bg-blue-50/40 border border-blue-200 rounded-lg font-mono text-right font-bold text-blue-900 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      className="w-full px-2.5 py-1.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg font-mono tabular-nums text-right font-bold text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                     />
-                    <span className="text-[10px] text-neutral-400 absolute left-2 top-2">฿</span>
+                    <span className="text-[10px] text-[#999ca3] absolute left-2 top-2">฿</span>
                   </div>
                 </div>
 
                 {/* Half day Weekday */}
                 <div>
-                  <label className="block text-[11px] font-semibold text-emerald-900 mb-0.5">
-                    ครึ่งวัน (3-5 ชม.) <span className="text-rose-500">*</span>
+                  <label className="block text-[11px] font-semibold text-[#31393b] mb-0.5">
+                    ครึ่งวัน (3-5 ชม.) <span className="text-[#e16236]">*</span>
                   </label>
                   <div className="relative">
                     <input
@@ -566,16 +566,16 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
                       required
                       value={formData.halfDayPrice}
                       onChange={(e) => setFormData({ ...formData, halfDayPrice: Number(e.target.value) })}
-                      className="w-full px-2.5 py-1.5 bg-emerald-50/40 border border-emerald-200 rounded-lg font-mono text-right font-bold text-emerald-900 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      className="w-full px-2.5 py-1.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg font-mono tabular-nums text-right font-bold text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                     />
-                    <span className="text-[10px] text-neutral-400 absolute left-2 top-2">฿</span>
+                    <span className="text-[10px] text-[#999ca3] absolute left-2 top-2">฿</span>
                   </div>
                 </div>
 
                 {/* Hourly Weekday */}
                 <div>
-                  <label className="block text-[11px] font-semibold text-purple-900 mb-0.5">
-                    รายชั่วโมง <span className="text-rose-500">*</span>
+                  <label className="block text-[11px] font-semibold text-[#31393b] mb-0.5">
+                    รายชั่วโมง <span className="text-[#e16236]">*</span>
                   </label>
                   <div className="relative">
                     <input
@@ -585,15 +585,15 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
                       required
                       value={formData.hourlyPrice}
                       onChange={(e) => setFormData({ ...formData, hourlyPrice: Number(e.target.value) })}
-                      className="w-full px-2.5 py-1.5 bg-purple-50/40 border border-purple-200 rounded-lg font-mono text-right font-bold text-purple-900 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full px-2.5 py-1.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg font-mono tabular-nums text-right font-bold text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                     />
-                    <span className="text-[10px] text-neutral-400 absolute left-2 top-2">฿</span>
+                    <span className="text-[10px] text-[#999ca3] absolute left-2 top-2">฿</span>
                   </div>
                 </div>
 
                 {/* Unit label */}
                 <div>
-                  <label className="block text-[11px] font-semibold text-neutral-700 mb-0.5">
+                  <label className="block text-[11px] font-semibold text-[#31393b] mb-0.5">
                     หน่วยนับ
                   </label>
                   <input
@@ -601,20 +601,20 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
                     value={formData.unit}
                     onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
                     placeholder="วัน, ห้อง, เครื่อง/วัน"
-                    className="w-full px-2.5 py-1.5 bg-neutral-50 border border-neutral-300 rounded-lg text-center font-medium"
+                    className="w-full px-2.5 py-1.5 bg-[#f8f9fa] border border-[#999ca3]/55 rounded-lg text-center font-medium text-[#000000] focus:outline-none focus:border-[#e16236]"
                   />
                 </div>
               </div>
             </div>
 
             {/* Pricing Section: 2. วันเสาร์ - อาทิตย์ (Weekend) */}
-            <div className="p-3 bg-white/95 border border-orange-300/80 rounded-xl space-y-2">
-              <div className="flex items-center justify-between text-orange-950 font-bold">
+            <div className="p-3.5 bg-[#ffffff] border border-[#e16236]/40 rounded-xl space-y-2">
+              <div className="flex items-center justify-between text-[#000000] font-bold">
                 <span className="flex items-center gap-1.5 text-xs">
-                  <Calendar className="w-3.5 h-3.5 text-orange-600" />
+                  <Calendar className="w-3.5 h-3.5 text-[#e16236]" />
                   <span>2. อัตราค่าเช่า "วันเสาร์ - อาทิตย์" (Weekend)</span>
                 </span>
-                <span className="text-[10px] text-orange-700 font-semibold bg-orange-50 px-2 py-0.5 rounded border border-orange-200">
+                <span className="text-[10px] text-[#e16236] font-semibold bg-[#e16236]/10 px-2 py-0.5 rounded border border-[#e16236]/30">
                   เสาร์ - อาทิตย์
                 </span>
               </div>
@@ -622,8 +622,8 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {/* Full day Weekend */}
                 <div>
-                  <label className="block text-[11px] font-semibold text-orange-950 mb-0.5">
-                    เต็มวัน เสาร์-อาทิตย์ (8-10 ชม.) <span className="text-rose-500">*</span>
+                  <label className="block text-[11px] font-semibold text-[#31393b] mb-0.5">
+                    เต็มวัน เสาร์-อาทิตย์ (8-10 ชม.) <span className="text-[#e16236]">*</span>
                   </label>
                   <div className="relative">
                     <input
@@ -633,16 +633,16 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
                       required
                       value={formData.fullDayWeekendPrice}
                       onChange={(e) => setFormData({ ...formData, fullDayWeekendPrice: Number(e.target.value) })}
-                      className="w-full px-2.5 py-1.5 bg-orange-50/40 border border-orange-200 rounded-lg font-mono text-right font-bold text-orange-950 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                      className="w-full px-2.5 py-1.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg font-mono tabular-nums text-right font-bold text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                     />
-                    <span className="text-[10px] text-neutral-400 absolute left-2 top-2">฿</span>
+                    <span className="text-[10px] text-[#999ca3] absolute left-2 top-2">฿</span>
                   </div>
                 </div>
 
                 {/* Half day Weekend */}
                 <div>
-                  <label className="block text-[11px] font-semibold text-orange-950 mb-0.5">
-                    ครึ่งวัน เสาร์-อาทิตย์ (3-5 ชม.) <span className="text-rose-500">*</span>
+                  <label className="block text-[11px] font-semibold text-[#31393b] mb-0.5">
+                    ครึ่งวัน เสาร์-อาทิตย์ (3-5 ชม.) <span className="text-[#e16236]">*</span>
                   </label>
                   <div className="relative">
                     <input
@@ -652,16 +652,16 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
                       required
                       value={formData.halfDayWeekendPrice}
                       onChange={(e) => setFormData({ ...formData, halfDayWeekendPrice: Number(e.target.value) })}
-                      className="w-full px-2.5 py-1.5 bg-orange-50/40 border border-orange-200 rounded-lg font-mono text-right font-bold text-orange-950 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                      className="w-full px-2.5 py-1.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg font-mono tabular-nums text-right font-bold text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                     />
-                    <span className="text-[10px] text-neutral-400 absolute left-2 top-2">฿</span>
+                    <span className="text-[10px] text-[#999ca3] absolute left-2 top-2">฿</span>
                   </div>
                 </div>
 
                 {/* Hourly Weekend */}
                 <div>
-                  <label className="block text-[11px] font-semibold text-orange-950 mb-0.5">
-                    รายชั่วโมง เสาร์-อาทิตย์ <span className="text-rose-500">*</span>
+                  <label className="block text-[11px] font-semibold text-[#31393b] mb-0.5">
+                    รายชั่วโมง เสาร์-อาทิตย์ <span className="text-[#e16236]">*</span>
                   </label>
                   <div className="relative">
                     <input
@@ -671,9 +671,9 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
                       required
                       value={formData.hourlyWeekendPrice}
                       onChange={(e) => setFormData({ ...formData, hourlyWeekendPrice: Number(e.target.value) })}
-                      className="w-full px-2.5 py-1.5 bg-orange-50/40 border border-orange-200 rounded-lg font-mono text-right font-bold text-orange-950 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                      className="w-full px-2.5 py-1.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg font-mono tabular-nums text-right font-bold text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                     />
-                    <span className="text-[10px] text-neutral-400 absolute left-2 top-2">฿</span>
+                    <span className="text-[10px] text-[#999ca3] absolute left-2 top-2">฿</span>
                   </div>
                 </div>
               </div>
@@ -681,7 +681,7 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block font-semibold text-neutral-700 mb-1">
+                <label className="block font-semibold text-[#31393b] mb-1">
                   ความจุ (Capacity)
                 </label>
                 <input
@@ -689,12 +689,12 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
                   value={formData.capacity}
                   onChange={(e) => setFormData({ ...formData, capacity: e.target.value })}
                   placeholder="เช่น 30-40 ท่าน, 100-150 ท่าน"
-                  className="w-full px-3 py-1.5 bg-white border border-neutral-300 rounded-lg focus:outline-none font-medium"
+                  className="w-full px-3 py-1.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-[#000000] focus:outline-none focus:border-[#e16236] font-medium"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-neutral-700 mb-1">
+                <label className="block font-semibold text-[#31393b] mb-1">
                   คำอธิบายเพิ่มเติม
                 </label>
                 <input
@@ -702,13 +702,13 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   placeholder="เช่น พร้อมโปรเจคเตอร์ เครื่องเสียง และไวท์บอร์ด"
-                  className="w-full px-3 py-1.5 bg-white border border-neutral-300 rounded-lg focus:outline-none font-medium"
+                  className="w-full px-3 py-1.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-[#000000] focus:outline-none focus:border-[#e16236] font-medium"
                 />
               </div>
             </div>
 
             {/* Buttons */}
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-amber-200/80">
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#999ca3]/30">
               <button
                 type="button"
                 onClick={() => {
@@ -716,13 +716,13 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
                   setEditingId(null);
                   setErrorMessage(null);
                 }}
-                className="px-3.5 py-1.5 bg-white border border-neutral-300 text-neutral-700 rounded-lg font-semibold hover:bg-neutral-50 transition-colors"
+                className="px-3.5 py-1.5 bg-[#ffffff] border border-[#999ca3]/50 text-[#31393b] rounded-lg font-semibold hover:bg-[#f8f9fa] transition-colors cursor-pointer"
               >
                 ยกเลิก
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold flex items-center gap-1.5 transition-colors shadow-xs"
+                className="px-4 py-1.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-lg font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
               >
                 <Check className="w-4 h-4" />
                 <span>บันทึกข้อมูลห้องและอัตราค่าเช่า</span>
@@ -733,9 +733,9 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
 
         {/* In-app Delete Confirmation Box */}
         {deleteConfirmTarget && (
-          <div className="p-4 bg-rose-50 border-b border-rose-200 flex items-center justify-between text-xs animate-in slide-in-from-top duration-150">
-            <div className="flex items-center gap-2 text-rose-900 font-medium">
-              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+          <div className="p-4 bg-[#f8f9fa] border-b border-[#e16236]/40 flex items-center justify-between text-xs animate-in slide-in-from-top duration-150">
+            <div className="flex items-center gap-2 text-[#000000] font-medium">
+              <AlertTriangle className="w-4 h-4 text-[#e16236] shrink-0" />
               <span>
                 คุณแน่ใจหรือไม่ว่าต้องการลบ <strong className="font-bold">"{deleteConfirmTarget.name}"</strong> ออกจากระบบ?
               </span>
@@ -744,14 +744,14 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
               <button
                 type="button"
                 onClick={() => setDeleteConfirmTarget(null)}
-                className="px-3 py-1 bg-white border border-neutral-300 text-neutral-700 rounded-md font-semibold hover:bg-neutral-50"
+                className="px-3 py-1 bg-[#ffffff] border border-[#999ca3]/50 text-[#31393b] rounded-md font-semibold hover:bg-[#f8f9fa] cursor-pointer"
               >
                 ยกเลิก
               </button>
               <button
                 type="button"
                 onClick={handleConfirmDelete}
-                className="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-md font-semibold flex items-center gap-1 shadow-xs"
+                className="px-3 py-1 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-md font-semibold flex items-center gap-1 shadow-xs cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>ยืนยันการลบ</span>
@@ -762,9 +762,9 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
 
         {/* In-app Reset Defaults Confirmation Box */}
         {showResetConfirm && (
-          <div className="p-4 bg-amber-50 border-b border-amber-200 flex items-center justify-between text-xs animate-in slide-in-from-top duration-150">
-            <div className="flex items-center gap-2 text-amber-950 font-medium">
-              <Info className="w-4 h-4 text-amber-700 shrink-0" />
+          <div className="p-4 bg-[#f8f9fa] border-b border-[#999ca3]/35 flex items-center justify-between text-xs animate-in slide-in-from-top duration-150">
+            <div className="flex items-center gap-2 text-[#000000] font-medium">
+              <Info className="w-4 h-4 text-[#e16236] shrink-0" />
               <span>
                 ต้องการรีเซ็ตข้อมูลห้องและอัตราค่าเช่ากลับเป็นค่าเริ่มต้นมาตรฐานของอาคาร KX (ชั้น 1, 7, 9, 10, 11, 14) หรือไม่?
               </span>
@@ -773,14 +773,14 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
               <button
                 type="button"
                 onClick={() => setShowResetConfirm(false)}
-                className="px-3 py-1 bg-white border border-neutral-300 text-neutral-700 rounded-md font-semibold hover:bg-neutral-50"
+                className="px-3 py-1 bg-[#ffffff] border border-[#999ca3]/50 text-[#31393b] rounded-md font-semibold hover:bg-[#f8f9fa] cursor-pointer"
               >
                 ยกเลิก
               </button>
               <button
                 type="button"
                 onClick={handleConfirmResetDefaults}
-                className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-md font-semibold flex items-center gap-1 shadow-xs"
+                className="px-3 py-1 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-md font-semibold flex items-center gap-1 shadow-xs cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>ยืนยันการรีเซ็ต</span>
@@ -792,16 +792,16 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
         {/* Catalog Items List Table */}
         <div className="flex-1 overflow-y-auto p-6 space-y-3">
           {filteredItems.length === 0 ? (
-            <div className="text-center py-12 text-neutral-400">
-              <Building2 className="w-12 h-12 mx-auto mb-3 opacity-30" />
-              <p className="font-semibold text-sm text-neutral-600">ไม่พบรายการห้องหรือบริการที่ค้นหา</p>
-              <p className="text-xs text-neutral-400 mt-1">ลองเปลี่ยนคำค้นหา หรือกดปุ่ม "เพิ่มห้อง/บริการใหม่"</p>
+            <div className="text-center py-12 text-[#999ca3]">
+              <Building2 className="w-12 h-12 mx-auto mb-3 opacity-40" />
+              <p className="font-semibold text-sm text-[#31393b]">ไม่พบรายการห้องหรือบริการที่ค้นหา</p>
+              <p className="text-xs text-[#999ca3] mt-1">ลองเปลี่ยนคำค้นหา หรือกดปุ่ม "เพิ่มห้อง/บริการใหม่"</p>
             </div>
           ) : (
-            <div className="border border-neutral-200 rounded-xl overflow-hidden shadow-2xs">
+            <div className="border border-[#999ca3]/35 rounded-xl overflow-hidden shadow-2xs">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr className="bg-neutral-100/90 text-neutral-700 font-semibold border-b border-neutral-200">
+                  <tr className="bg-[#f8f9fa] text-[#31393b] font-semibold border-b border-[#999ca3]/35">
                     <th className="p-3">ชั้น / หมวด</th>
                     <th className="p-3">ชื่อห้อง / รายการ</th>
                     <th className="p-3 text-right">วันธรรมดา (จ.-ศ.)</th>
@@ -809,7 +809,7 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
                     <th className="p-3 text-center">จัดการ</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-200 bg-white">
+                <tbody className="divide-y divide-[#999ca3]/25 bg-[#ffffff]">
                   {filteredItems.map((item) => {
                     const fullWeekday = item.fullDayPrice || item.unitPrice || 0;
                     const halfWeekday = item.halfDayPrice || Math.round(fullWeekday * 0.6);
@@ -820,63 +820,63 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
                     const hourWeekend = item.hourlyWeekendPrice || Math.round(hourWeekday * 1.2);
 
                     return (
-                      <tr key={item.id} className="hover:bg-amber-50/40 transition-colors group">
+                      <tr key={item.id} className="hover:bg-[#f8f9fa] transition-colors group">
                         <td className="p-3 whitespace-nowrap">
                           {item.floor ? (
-                            <span className="font-bold text-amber-900 bg-amber-100/70 px-2 py-0.5 rounded border border-amber-200">
+                            <span className="font-bold text-[#31393b] bg-[#f8f9fa] px-2 py-0.5 rounded border border-[#999ca3]/40">
                               {item.floor}
                             </span>
                           ) : (
-                            <span className="text-neutral-400 text-[11px]">-</span>
+                            <span className="text-[#999ca3] text-[11px]">-</span>
                           )}
-                          <span className="block text-[10px] text-neutral-400 mt-0.5 capitalize">
+                          <span className="block text-[10px] text-[#999ca3] mt-1 capitalize">
                             {item.category === 'room' ? 'ห้องสัมมนา' : item.category === 'equipment' ? 'อุปกรณ์' : 'บริการ'}
                           </span>
                         </td>
 
                         <td className="p-3">
-                          <div className="font-bold text-neutral-900 flex items-center gap-1.5">
+                          <div className="font-bold text-[#000000] flex items-center gap-1.5">
                             <span>{item.name}</span>
                             {item.isCustom && (
-                              <span className="text-[10px] bg-neutral-100 text-neutral-600 px-1.5 py-0.2 rounded font-normal">
+                              <span className="text-[10px] bg-[#f8f9fa] text-[#31393b] border border-[#999ca3]/30 px-1.5 py-0.2 rounded font-normal">
                                 กำหนดเอง
                               </span>
                             )}
                           </div>
                           {item.capacity && (
-                            <span className="text-[11px] text-neutral-500 block">
+                            <span className="text-[11px] text-[#31393b] block mt-0.5">
                               ความจุ: {item.capacity}
                             </span>
                           )}
                           {item.description && (
-                            <p className="text-[11px] text-neutral-500 line-clamp-1 mt-0.5">
+                            <p className="text-[11px] text-[#999ca3] line-clamp-1 mt-0.5">
                               {item.description}
                             </p>
                           )}
                         </td>
 
                         {/* Weekday Rates */}
-                        <td className="p-3 text-right font-mono whitespace-nowrap">
-                          <div className="font-bold text-emerald-900 text-xs">
+                        <td className="p-3 text-right font-mono tabular-nums whitespace-nowrap">
+                          <div className="font-bold text-[#000000] text-xs">
                             เต็มวัน: ฿{formatCurrency(fullWeekday)}
                           </div>
-                          <div className="text-[11px] text-emerald-700">
+                          <div className="text-[11px] text-[#31393b]">
                             ครึ่งวัน: ฿{formatCurrency(halfWeekday)}
                           </div>
-                          <div className="text-[10px] text-neutral-500">
+                          <div className="text-[10px] text-[#999ca3]">
                             ราย ชม.: ฿{formatCurrency(hourWeekday)}
                           </div>
                         </td>
 
                         {/* Weekend Rates */}
-                        <td className="p-3 text-right font-mono whitespace-nowrap">
-                          <div className="font-bold text-orange-950 text-xs">
+                        <td className="p-3 text-right font-mono tabular-nums whitespace-nowrap">
+                          <div className="font-bold text-[#e16236] text-xs">
                             เต็มวัน: ฿{formatCurrency(fullWeekend)}
                           </div>
-                          <div className="text-[11px] text-orange-800">
+                          <div className="text-[11px] text-[#31393b]">
                             ครึ่งวัน: ฿{formatCurrency(halfWeekend)}
                           </div>
-                          <div className="text-[10px] text-neutral-500">
+                          <div className="text-[10px] text-[#999ca3]">
                             ราย ชม.: ฿{formatCurrency(hourWeekend)}
                           </div>
                         </td>
@@ -891,7 +891,7 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
                                   onSelectItem(item);
                                   onClose();
                                 }}
-                                className="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 rounded font-semibold text-[11px] transition-colors"
+                                className="px-2.5 py-1 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded font-semibold text-[11px] transition-colors cursor-pointer"
                               >
                                 เลือก
                               </button>
@@ -900,7 +900,7 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
                             <button
                               type="button"
                               onClick={() => handleOpenEdit(item)}
-                              className="p-1.5 text-neutral-500 hover:text-amber-800 hover:bg-amber-100/50 rounded transition-colors"
+                              className="p-1.5 text-[#31393b] hover:text-[#e16236] hover:bg-[#e16236]/10 rounded transition-colors cursor-pointer"
                               title="แก้ไขห้องและราคา"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
@@ -909,7 +909,7 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
                             <button
                               type="button"
                               onClick={() => setDeleteConfirmTarget({ id: item.id, name: item.name })}
-                              className="p-1.5 text-neutral-400 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors"
+                              className="p-1.5 text-[#999ca3] hover:text-[#e16236] hover:bg-[#e16236]/10 rounded transition-colors cursor-pointer"
                               title="ลบห้องนี้"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -926,14 +926,14 @@ export const RoomCatalogModal: React.FC<RoomCatalogModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="p-4 bg-neutral-50 border-t border-neutral-200 flex items-center justify-between text-xs text-neutral-500 shrink-0">
+        <div className="p-4 bg-[#f8f9fa] border-t border-[#999ca3]/30 flex items-center justify-between text-xs text-[#31393b] shrink-0">
           <div>
-            รวมทั้งสิ้น <strong>{catalog.length}</strong> รายการ (ห้องประชุม {catalog.filter((c) => c.category === 'room').length} ห้อง)
+            รวมทั้งสิ้น <strong className="text-[#000000] tabular-nums">{catalog.length}</strong> รายการ (ห้องประชุม <span className="tabular-nums">{catalog.filter((c) => c.category === 'room').length}</span> ห้อง)
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg font-semibold transition-colors"
+            className="px-4 py-1.5 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] rounded-lg font-semibold transition-colors cursor-pointer"
           >
             ปิดหน้าต่าง
           </button>

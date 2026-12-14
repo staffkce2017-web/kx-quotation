@@ -128,14 +128,14 @@ export const PrintView: React.FC<PrintViewProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-neutral-100 flex flex-col items-center print:bg-white print:m-0 print:p-0">
+    <div className="min-h-screen bg-[#e9ecef] flex flex-col items-center print:bg-[#ffffff] print:m-0 print:p-0">
       {/* Sticky Control Bar - Never overlaps document and hidden on print */}
-      <div className="sticky top-0 left-0 right-0 w-full z-50 bg-neutral-900/95 backdrop-blur-md text-white px-3 sm:px-4 py-2.5 shadow-md flex flex-wrap items-center justify-between gap-2.5 no-print">
+      <div className="sticky top-0 left-0 right-0 w-full z-50 bg-[#31393b] text-[#ffffff] border-b border-[#999ca3]/25 px-3 sm:px-5 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2.5 no-print">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="font-mono font-bold text-sm text-amber-300 shrink-0">
+          <div className="font-mono font-bold text-sm text-[#ffffff] shrink-0 tabular-nums">
             {quotation.quoteNumber}
           </div>
-          <div className="text-xs text-neutral-300 truncate max-w-[160px] sm:max-w-xs">
+          <div className="text-xs text-[#ffffff]/75 truncate max-w-[160px] sm:max-w-xs">
             {quotation.jobTitle || quotation.customer.name}
           </div>
         </div>
@@ -144,7 +144,7 @@ export const PrintView: React.FC<PrintViewProps> = ({
           <button
             type="button"
             onClick={handleManualPrint}
-            className="px-3.5 sm:px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold rounded-lg text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer active:scale-95"
+            className="px-3.5 sm:px-4 py-1.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] font-bold rounded-lg text-xs flex items-center gap-1.5 shadow-xs transition-all cursor-pointer active:scale-95"
             title="เปิดหน้าต่างพิมพ์ของเบราว์เซอร์ เพื่อเลือกเครื่องพิมพ์ หรือ Save as PDF"
           >
             <Printer className="w-4 h-4" />
@@ -156,10 +156,10 @@ export const PrintView: React.FC<PrintViewProps> = ({
               href={drivePdfUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors no-underline"
+              className="px-3 py-1.5 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors no-underline"
               title="เปิดดูไฟล์ PDF จาก Google Drive โดยตรง"
             >
-              <FileText className="w-3.5 h-3.5" />
+              <FileText className="w-3.5 h-3.5 text-[#e16236]" />
               <span>เปิด PDF (Drive)</span>
             </a>
           )}
@@ -168,11 +168,11 @@ export const PrintView: React.FC<PrintViewProps> = ({
             type="button"
             onClick={handleDownloadPDF}
             disabled={isDownloading}
-            className="px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+            className="px-3 py-1.5 bg-[#ffffff]/10 hover:bg-[#ffffff]/20 border border-[#999ca3]/25 text-[#ffffff] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
             title="ดาวน์โหลดเป็นไฟล์ PDF ลงเครื่อง"
           >
             {isDownloading ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-400" />
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#e16236]" />
             ) : (
               <Download className="w-3.5 h-3.5" />
             )}
@@ -190,7 +190,7 @@ export const PrintView: React.FC<PrintViewProps> = ({
                 window.history.back();
               }
             }}
-            className="p-1.5 text-neutral-400 hover:text-white rounded-md transition-colors cursor-pointer"
+            className="p-1.5 text-[#ffffff]/70 hover:text-[#ffffff] rounded-md transition-colors cursor-pointer"
             title="ปิดหน้าต่าง"
           >
             <X className="w-5 h-5" />
@@ -201,12 +201,12 @@ export const PrintView: React.FC<PrintViewProps> = ({
       {/* Main Printable Document Area */}
       <div className="w-full max-w-4xl pt-4 sm:pt-6 pb-12 px-2 sm:px-4 flex flex-col items-center space-y-6 print:p-0 print:m-0 print:max-w-none print:space-y-0">
         {pdfError && (
-          <div className="w-full max-w-[820px] bg-red-50 border border-red-200 text-red-700 rounded-xl px-3.5 py-2.5 text-xs flex items-center justify-between gap-2 no-print">
+          <div className="w-full max-w-[820px] bg-[#ffffff] border border-[#e16236]/45 text-[#000000] rounded-xl px-4 py-2.5 text-xs flex items-center justify-between gap-2 no-print shadow-xs">
             <span>{pdfError}</span>
             <button
               type="button"
               onClick={() => setPdfError('')}
-              className="underline shrink-0 cursor-pointer"
+              className="text-[#e16236] hover:underline shrink-0 cursor-pointer font-semibold"
             >
               ปิด
             </button>

@@ -26,26 +26,26 @@ export const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = (
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-      <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-neutral-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-[#000000]/60 backdrop-blur-xs">
+      <div className="bg-[#ffffff] rounded-2xl max-w-md w-full shadow-2xl border border-[#999ca3]/40 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
-        <div className="p-5 border-b border-neutral-100 flex items-center justify-between bg-rose-50/60">
+        <div className="p-5 border-b border-[#999ca3]/25 flex items-center justify-between bg-[#31393b] text-[#ffffff]">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#e16236] text-[#ffffff] flex items-center justify-center shrink-0">
               <Trash2 className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-neutral-900">
+              <h3 className="text-base font-bold text-[#ffffff]">
                 ยืนยันการลบใบเสนอราคา
               </h3>
-              <p className="text-xs text-rose-700 font-medium">
+              <p className="text-xs text-[#ffffff]/75 font-medium">
                 การดำเนินการนี้ไม่สามารถเรียกคืนได้
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="text-neutral-400 hover:text-neutral-700 p-1.5 rounded-lg hover:bg-white/80 transition-colors"
+            className="text-[#ffffff]/70 hover:text-[#ffffff] p-1.5 rounded-lg hover:bg-[#ffffff]/10 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -53,53 +53,53 @@ export const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = (
 
         {/* Content */}
         <div className="p-5 space-y-4">
-          <div className="p-4 bg-neutral-50 rounded-xl border border-neutral-200 space-y-2 text-xs">
+          <div className="p-4 bg-[#f8f9fa] rounded-xl border border-[#999ca3]/35 space-y-2 text-xs">
             <div className="flex items-center justify-between">
-              <span className="text-neutral-500">เลขที่ใบเสนอราคา:</span>
-              <span className="font-mono font-bold text-neutral-900 text-sm bg-neutral-200/70 px-2 py-0.5 rounded">
+              <span className="text-[#31393b]">เลขที่ใบเสนอราคา:</span>
+              <span className="font-mono font-bold text-[#000000] text-sm bg-[#ffffff] border border-[#999ca3]/40 px-2.5 py-0.5 rounded tabular-nums">
                 {quotation.quoteNumber}
               </span>
             </div>
             <div className="flex items-start justify-between gap-2">
-              <span className="text-neutral-500 shrink-0">ลูกค้า/บริษัท:</span>
-              <span className="font-semibold text-neutral-900 text-right">
+              <span className="text-[#31393b] shrink-0">ลูกค้า/บริษัท:</span>
+              <span className="font-semibold text-[#000000] text-right">
                 {quotation.customer.name}
               </span>
             </div>
             {quotation.jobTitle && (
               <div className="flex items-start justify-between gap-2">
-                <span className="text-neutral-500 shrink-0">ชื่องาน:</span>
-                <span className="text-neutral-700 text-right">
+                <span className="text-[#31393b] shrink-0">ชื่องาน:</span>
+                <span className="text-[#31393b] text-right">
                   {quotation.jobTitle}
                 </span>
               </div>
             )}
-            <div className="flex items-center justify-between pt-1 border-t border-neutral-200/60">
-              <span className="text-neutral-500">ยอดรวมสุทธิ:</span>
-              <span className="font-mono font-bold text-emerald-700 text-sm">
+            <div className="flex items-center justify-between pt-2 border-t border-[#999ca3]/30">
+              <span className="text-[#31393b]">ยอดรวมสุทธิ:</span>
+              <span className="font-mono font-bold text-[#000000] text-sm tabular-nums">
                 ฿{formatCurrency(totalAmount)}
               </span>
             </div>
           </div>
 
-          <p className="text-xs text-neutral-600 leading-relaxed">
+          <p className="text-xs text-[#31393b] leading-relaxed">
             คุณต้องการลบใบเสนอราคาฉบับนี้ออกจากระบบอย่างถาวรใช่หรือไม่? ข้อมูลทั้งหมดที่เกี่ยวข้องจะถูกลบออกจากระบบ
           </p>
         </div>
 
         {/* Actions */}
-        <div className="p-4 bg-neutral-50 border-t border-neutral-100 flex items-center justify-end gap-2.5">
+        <div className="p-4 bg-[#f8f9fa] border-t border-[#999ca3]/30 flex items-center justify-end gap-2.5">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 bg-white hover:bg-neutral-100 text-neutral-700 border border-neutral-300 rounded-xl text-xs font-semibold transition-colors"
+            className="px-4 py-2 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] border border-[#999ca3]/50 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
           >
             ยกเลิก
           </button>
           <button
             type="button"
             onClick={handleConfirm}
-            className="px-4 py-2 bg-rose-600 hover:bg-rose-700 active:scale-95 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-all"
+            className="px-4 py-2 bg-[#e16236] hover:bg-[#c95128] active:scale-95 text-[#ffffff] rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>ยืนยันการลบ</span>

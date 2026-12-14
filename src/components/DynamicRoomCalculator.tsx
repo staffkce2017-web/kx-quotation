@@ -460,39 +460,39 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
   };
 
   return (
-    <div className="bg-gradient-to-br from-amber-50/70 via-white to-orange-50/40 border-2 border-amber-300/80 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
+    <div className="bg-[#f8f9fa] border border-[#999ca3]/40 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
       {/* Top Banner: Title & Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200/60 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#999ca3]/30 pb-3">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs">
-            <Zap className="w-5 h-5 text-amber-100" />
+          <div className="w-9 h-9 rounded-xl bg-[#e16236] text-[#ffffff] flex items-center justify-center shrink-0 shadow-xs">
+            <Zap className="w-5 h-5 text-[#ffffff]" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h4 className="text-sm font-extrabold text-neutral-900 tracking-tight">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h4 className="text-sm font-extrabold text-[#000000] tracking-tight">
                 ระบบคำนวณและเลือกห้องใช้งาน (Room & Event Date Calculator)
               </h4>
-              <span className="text-[10px] font-bold bg-amber-500 text-white px-2 py-0.5 rounded-full shadow-2xs flex items-center gap-1">
-                <Sparkles className="w-3 h-3" />
+              <span className="text-[10px] font-bold bg-[#31393b] text-[#ffffff] px-2 py-0.5 rounded-full shadow-2xs flex items-center gap-1">
+                <Sparkles className="w-3 h-3 text-[#e16236]" />
                 Real-time
               </span>
             </div>
-            <p className="text-[11px] text-neutral-600 mt-0.5">
-              เลือก <strong>วันจัดงาน + ห้อง + ชั่วโมง</strong> รองรับทั้งการคำนวณห้องเดี่ยว และการเลือกใช้งาน <strong>หลายวันหลายห้อง</strong> พร้อมกัน
+            <p className="text-[11px] text-[#31393b] mt-0.5">
+              เลือก <strong className="text-[#000000]">วันจัดงาน + ห้อง + ชั่วโมง</strong> รองรับทั้งการคำนวณห้องเดี่ยว และการเลือกใช้งาน <strong className="text-[#000000]">หลายวันหลายห้อง</strong> พร้อมกัน
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           {/* Mode Switcher Buttons */}
-          <div className="flex items-center p-1 bg-amber-100/70 rounded-xl border border-amber-300 text-xs font-bold">
+          <div className="flex items-center p-1 bg-[#ffffff] rounded-xl border border-[#999ca3]/40 text-xs font-bold">
             <button
               type="button"
               onClick={() => setMode('single')}
               className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
                 mode === 'single'
-                  ? 'bg-neutral-900 text-white shadow-xs'
-                  : 'text-neutral-700 hover:text-neutral-900'
+                  ? 'bg-[#31393b] text-[#ffffff] shadow-xs'
+                  : 'text-[#31393b] hover:text-[#000000]'
               }`}
             >
               <Building2 className="w-3.5 h-3.5" />
@@ -508,14 +508,16 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
               }}
               className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
                 mode === 'multi'
-                  ? 'bg-amber-600 text-white shadow-xs'
-                  : 'text-neutral-700 hover:text-neutral-900'
+                  ? 'bg-[#e16236] text-[#ffffff] shadow-xs'
+                  : 'text-[#31393b] hover:text-[#000000]'
               }`}
             >
               <CalendarDays className="w-3.5 h-3.5" />
               <span>หลายวันหลายห้อง (Multi-Room & Days)</span>
               {multiSelectedRoomIds.length > 0 && (
-                <span className="w-4 h-4 rounded-full bg-white text-amber-800 text-[10px] flex items-center justify-center font-bold">
+                <span className={`w-4 h-4 rounded-full text-[10px] flex items-center justify-center font-bold tabular-nums ${
+                  mode === 'multi' ? 'bg-[#ffffff] text-[#e16236]' : 'bg-[#e16236] text-[#ffffff]'
+                }`}>
                   {multiSelectedRoomIds.length}
                 </span>
               )}
@@ -526,10 +528,10 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
           <button
             type="button"
             onClick={onOpenCatalogAdmin}
-            className="px-2.5 py-1.5 bg-white hover:bg-neutral-50 text-neutral-800 border border-neutral-300 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
+            className="px-2.5 py-1.5 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] border border-[#999ca3]/50 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
             title="จัดการรายชื่อห้อง ชั้น และอัตราค่าเช่าวันธรรมดา / วันเสาร์-อาทิตย์"
           >
-            <Settings className="w-3.5 h-3.5 text-neutral-600" />
+            <Settings className="w-3.5 h-3.5 text-[#31393b]" />
             <span className="hidden sm:inline">จัดการฐานข้อมูลห้อง</span>
           </button>
         </div>
@@ -537,15 +539,15 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
 
       {/* Success Toast */}
       {addedSuccessToast && (
-        <div className="p-3 bg-emerald-50 border border-emerald-300 rounded-xl text-xs text-emerald-900 flex items-center justify-between gap-2 animate-in fade-in duration-200">
+        <div className="p-3 bg-[#ffffff] border border-[#e16236] rounded-xl text-xs text-[#000000] flex items-center justify-between gap-2 animate-in fade-in duration-200">
           <div className="flex items-center gap-2 font-semibold">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-[#e16236] shrink-0" />
             <span>{addedSuccessToast}</span>
           </div>
           <button
             type="button"
             onClick={() => setAddedSuccessToast(null)}
-            className="text-emerald-700 hover:text-emerald-950 font-bold px-1"
+            className="text-[#999ca3] hover:text-[#000000] font-bold px-1 cursor-pointer"
           >
             ✕
           </button>
@@ -558,29 +560,28 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
       {mode === 'single' && (
         <div className="space-y-4">
           {/* Inputs Bar: Event Date (Day Detection), Floor, Duration */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center bg-white p-3 rounded-xl border border-amber-200/70 shadow-2xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center bg-[#ffffff] p-3.5 rounded-xl border border-[#999ca3]/35 shadow-2xs">
             {/* 1. วันที่ใช้งาน (Event Date) with Day Type Detection */}
             <div className="lg:col-span-4 space-y-1">
-              <label className="block text-xs font-bold text-neutral-700 flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5 text-amber-600" />
+              <label className="block text-xs font-bold text-[#31393b] flex items-center gap-1">
+                <Calendar className="w-3.5 h-3.5 text-[#e16236]" />
                 <span>1. วันที่ใช้งาน (Event Date)</span>
               </label>
               <input
                 type="date"
                 value={eventDate}
                 onChange={(e) => onEventDateChange && onEventDateChange(e.target.value)}
-                className="w-full px-2.5 py-1.5 border border-neutral-300 rounded-lg font-mono text-xs font-bold text-neutral-900 focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                className="w-full px-2.5 py-1.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg font-mono text-xs font-bold text-[#000000] focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none"
               />
               {/* Day Type Badge */}
               <div className="flex items-center gap-1.5 mt-1">
                 <span
                   className={`text-[10px] font-bold px-2 py-0.5 rounded-md border flex items-center gap-1 ${
                     dayInfo.isWeekend
-                      ? 'bg-orange-100 text-orange-900 border-orange-300'
-                      : 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                      ? 'bg-[#e16236]/10 text-[#e16236] border-[#e16236]/40'
+                      : 'bg-[#f8f9fa] text-[#31393b] border-[#999ca3]/40'
                   }`}
                 >
-                  <span>{dayInfo.isWeekend ? '🌴' : '🏢'}</span>
                   <span>{dayInfo.label}</span>
                   <span className="font-normal opacity-75">({dayInfo.dayName})</span>
                 </span>
@@ -589,8 +590,8 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
 
             {/* 2. ชั้น (Floor) Quick Switch */}
             <div className="lg:col-span-4 space-y-1">
-              <label className="block text-xs font-bold text-neutral-700 flex items-center gap-1">
-                <Layers className="w-3.5 h-3.5 text-amber-600" />
+              <label className="block text-xs font-bold text-[#31393b] flex items-center gap-1">
+                <Layers className="w-3.5 h-3.5 text-[#e16236]" />
                 <span>2. ชั้น (Floor)</span>
               </label>
               <div className="flex flex-wrap gap-1">
@@ -601,13 +602,13 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
                       type="button"
                       key={floor}
                       onClick={() => setSelectedFloor(floor)}
-                      className={`px-2 py-1 rounded-md text-xs font-bold transition-all ${
+                      className={`px-2 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
                         selectedFloor === floor
-                          ? 'bg-amber-600 text-white shadow-2xs'
-                          : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                          ? 'bg-[#e16236] text-[#ffffff] shadow-2xs'
+                          : 'bg-[#f8f9fa] text-[#31393b] border border-[#999ca3]/35 hover:border-[#31393b]'
                       }`}
                     >
-                      {floor} <span className="text-[10px] font-normal opacity-80">({count})</span>
+                      {floor} <span className="text-[10px] font-normal opacity-80 tabular-nums">({count})</span>
                     </button>
                   );
                 })}
@@ -617,22 +618,22 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
             {/* 3. จำนวนชั่วโมงใช้งาน (Hours) */}
             <div className="lg:col-span-4 space-y-1">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-bold text-neutral-700 flex items-center gap-1">
-                  <Clock className="w-3.5 h-3.5 text-amber-600" />
+                <label className="text-xs font-bold text-[#31393b] flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5 text-[#e16236]" />
                   <span>3. จำนวนชั่วโมง (Hours)</span>
                 </label>
-                <div className="flex items-center bg-neutral-100 p-0.5 rounded text-[10px] font-medium">
+                <div className="flex items-center bg-[#f8f9fa] border border-[#999ca3]/30 p-0.5 rounded text-[10px] font-medium">
                   <button
                     type="button"
                     onClick={() => setTimeMode('hours')}
-                    className={`px-1.5 py-0.5 rounded ${timeMode === 'hours' ? 'bg-white font-bold text-neutral-900 shadow-2xs' : 'text-neutral-500'}`}
+                    className={`px-1.5 py-0.5 rounded cursor-pointer ${timeMode === 'hours' ? 'bg-[#31393b] font-bold text-[#ffffff] shadow-2xs' : 'text-[#31393b]'}`}
                   >
                     ระบุ ชม.
                   </button>
                   <button
                     type="button"
                     onClick={() => setTimeMode('timerange')}
-                    className={`px-1.5 py-0.5 rounded ${timeMode === 'timerange' ? 'bg-white font-bold text-neutral-900 shadow-2xs' : 'text-neutral-500'}`}
+                    className={`px-1.5 py-0.5 rounded cursor-pointer ${timeMode === 'timerange' ? 'bg-[#31393b] font-bold text-[#ffffff] shadow-2xs' : 'text-[#31393b]'}`}
                   >
                     เวลาเริ่ม-เลิก
                   </button>
@@ -646,12 +647,10 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
                       key={h}
                       type="button"
                       onClick={() => handleQuickHours(h)}
-                      className={`px-2 py-1 rounded-lg text-xs font-bold transition-all ${
+                      className={`px-2 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                         durationHours === h
-                          ? h === 4
-                            ? 'bg-emerald-600 text-white shadow-2xs'
-                            : 'bg-blue-600 text-white shadow-2xs'
-                          : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                          ? 'bg-[#31393b] text-[#ffffff] shadow-2xs'
+                          : 'bg-[#f8f9fa] text-[#31393b] border border-[#999ca3]/35 hover:border-[#31393b]'
                       }`}
                     >
                       {h} ชม. {h === 4 ? '(ครึ่งวัน)' : '(เต็มวัน)'}
@@ -666,9 +665,9 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
                       step="0.5"
                       value={durationHours}
                       onChange={(e) => setDurationHours(Math.max(1, Number(e.target.value) || 1))}
-                      className="w-14 px-1.5 py-1 border border-neutral-300 rounded text-center font-bold text-xs"
+                      className="w-14 px-1.5 py-1 bg-[#ffffff] border border-[#999ca3]/55 rounded text-center font-bold text-xs text-[#000000] tabular-nums focus:outline-none focus:border-[#e16236]"
                     />
-                    <span className="text-xs text-neutral-600">ชม.</span>
+                    <span className="text-xs text-[#31393b]">ชม.</span>
                   </div>
                 </div>
               ) : (
@@ -677,22 +676,22 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
                     type="time"
                     value={startTime}
                     onChange={(e) => handleTimeChange(e.target.value, endTime)}
-                    className="px-1.5 py-1 border border-neutral-300 rounded font-mono text-xs"
+                    className="px-1.5 py-1 bg-[#ffffff] border border-[#999ca3]/55 rounded font-mono text-xs text-[#000000] focus:outline-none focus:border-[#e16236]"
                   />
                   <input
                     type="time"
                     value={endTime}
                     onChange={(e) => handleTimeChange(startTime, e.target.value)}
-                    className="px-1.5 py-1 border border-neutral-300 rounded font-mono text-xs"
+                    className="px-1.5 py-1 bg-[#ffffff] border border-[#999ca3]/55 rounded font-mono text-xs text-[#000000] focus:outline-none focus:border-[#e16236]"
                   />
                 </div>
               )}
             </div>
 
             {/* 3.1 ชื่องานสำหรับห้องนี้ (Job Title per Room) */}
-            <div className="lg:col-span-12 pt-2 border-t border-amber-200/60 flex flex-wrap items-center gap-2">
-              <label className="text-xs font-bold text-neutral-700 flex items-center gap-1.5 shrink-0">
-                <span className="text-base">🏷️</span>
+            <div className="lg:col-span-12 pt-2 border-t border-[#999ca3]/25 flex flex-wrap items-center gap-2">
+              <label className="text-xs font-bold text-[#31393b] flex items-center gap-1.5 shrink-0">
+                <Tag className="w-3.5 h-3.5 text-[#e16236]" />
                 <span>ชื่องานสำหรับห้องนี้ (Job Title):</span>
               </label>
               <input
@@ -700,13 +699,13 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
                 value={roomJobTitle}
                 onChange={(e) => setRoomJobTitle(e.target.value)}
                 placeholder="ระบุชื่องานสำหรับห้องนี้ (เช่น สัมมนา AI for Business, อบรมบุคลากร...)"
-                className="flex-1 min-w-[240px] px-2.5 py-1.5 border border-neutral-300 rounded-lg text-xs font-medium text-neutral-900 bg-amber-50/20 focus:bg-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                className="flex-1 min-w-[240px] px-2.5 py-1.5 border border-[#999ca3]/55 rounded-lg text-xs font-medium text-[#000000] bg-[#ffffff] focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none"
               />
               {roomJobTitle && (
                 <button
                   type="button"
                   onClick={() => setRoomJobTitle('')}
-                  className="text-neutral-400 hover:text-neutral-700 text-xs px-1.5 py-0.5 rounded cursor-pointer"
+                  className="text-[#999ca3] hover:text-[#000000] text-xs px-1.5 py-0.5 rounded cursor-pointer"
                   title="ล้างข้อความชื่องาน"
                 >
                   ✕ ล้าง
@@ -717,13 +716,13 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
 
           {/* Room Selection Cards for the selected Floor */}
           <div>
-            <label className="block text-xs font-bold text-neutral-700 mb-1.5 flex items-center justify-between">
+            <label className="block text-xs font-bold text-[#31393b] mb-1.5 flex items-center justify-between flex-wrap gap-1">
               <span className="flex items-center gap-1">
-                <Building2 className="w-3.5 h-3.5 text-amber-600" />
+                <Building2 className="w-3.5 h-3.5 text-[#e16236]" />
                 <span>4. เลือกห้อง (Room) ใน {selectedFloor}</span>
               </span>
-              <span className="text-[11px] text-neutral-500 font-normal">
-                อัตราค่าเช่าจะสลับระหว่าง <span className="font-semibold text-emerald-800">วันธรรมดา</span> และ <span className="font-semibold text-orange-800">วันเสาร์-อาทิตย์</span> อัตโนมัติ
+              <span className="text-[11px] text-[#31393b] font-normal">
+                อัตราค่าเช่าจะสลับระหว่าง <span className="font-semibold text-[#000000]">วันธรรมดา</span> และ <span className="font-semibold text-[#e16236]">วันเสาร์-อาทิตย์</span> อัตโนมัติ
               </span>
             </label>
 
@@ -746,54 +745,50 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
                     onClick={() => setSelectedRoomId(room.id)}
                     className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
                       isSelected
-                        ? 'bg-amber-50/90 border-amber-500 ring-2 ring-amber-400/40 shadow-xs'
-                        : 'bg-white border-neutral-200 hover:border-amber-300 hover:bg-neutral-50/80'
+                        ? 'bg-[#e16236]/5 border-[#e16236] ring-1 ring-[#e16236] shadow-xs'
+                        : 'bg-[#ffffff] border-[#999ca3]/40 hover:border-[#31393b]'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-1 mb-1">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-bold text-xs text-neutral-900 line-clamp-1">
+                        <span className="font-bold text-xs text-[#000000] line-clamp-1">
                           {room.name}
                         </span>
                         {room.sizeSqM && (
-                          <span className="text-[10px] text-neutral-500 font-medium px-1 rounded bg-neutral-100">
+                          <span className="text-[10px] text-[#31393b] font-medium px-1 rounded bg-[#f8f9fa] border border-[#999ca3]/30">
                             {room.sizeSqM} ตร.ม.
                           </span>
                         )}
                         {room.hasNaturalLight !== undefined && (
                           <span
-                            className={`text-[9px] font-medium px-1 py-0.2 rounded border ${
-                              room.hasNaturalLight
-                                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                : 'bg-neutral-50 text-neutral-600 border-neutral-200'
-                            }`}
+                            className="text-[9px] font-medium px-1 py-0.2 rounded border bg-[#f8f9fa] text-[#31393b] border-[#999ca3]/30"
                             title={room.hasNaturalLight ? 'มีแสงธรรมชาติ (Natural Light)' : 'ไม่มีแสงธรรมชาติ'}
                           >
-                            {room.hasNaturalLight ? '☀️ แสงธรรมชาติ' : '💡 แสงประดิษฐ์'}
+                            {room.hasNaturalLight ? 'แสงธรรมชาติ' : 'แสงประดิษฐ์'}
                           </span>
                         )}
                       </div>
                       {isSelected && (
-                        <span className="text-[10px] font-bold bg-amber-600 text-white px-1.5 py-0.2 rounded shrink-0">
-                          ✓ เลือกอยู่
+                        <span className="text-[10px] font-bold bg-[#e16236] text-[#ffffff] px-1.5 py-0.2 rounded shrink-0">
+                          เลือกอยู่
                         </span>
                       )}
                     </div>
 
                     {room.capacity && (
-                      <p className="text-[11px] text-neutral-500 mb-1.5 line-clamp-1">
+                      <p className="text-[11px] text-[#31393b] mb-1.5 line-clamp-1">
                         ความจุ: {room.capacity}
                       </p>
                     )}
 
-                    <div className="flex flex-wrap items-center gap-1 text-[10px] font-mono font-medium">
-                      <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-900 border border-blue-200">
+                    <div className="flex flex-wrap items-center gap-1 text-[10px] font-mono tabular-nums font-medium">
+                      <span className="px-1.5 py-0.5 rounded bg-[#f8f9fa] text-[#000000] border border-[#999ca3]/35">
                         เต็มวัน: ฿{formatCurrency(fullPrice)}
                       </span>
-                      <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-900 border border-emerald-200">
+                      <span className="px-1.5 py-0.5 rounded bg-[#f8f9fa] text-[#31393b] border border-[#999ca3]/35">
                         ครึ่งวัน: ฿{formatCurrency(halfPrice)}
                       </span>
-                      <span className="px-1.5 py-0.5 rounded bg-purple-50 text-purple-900 border border-purple-200">
+                      <span className="px-1.5 py-0.5 rounded bg-[#f8f9fa] text-[#31393b] border border-[#999ca3]/35">
                         ราย ชม.: {hourPrice > 0 ? `฿${formatCurrency(hourPrice)}` : 'N/A'}
                       </span>
                     </div>
@@ -805,43 +800,43 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
 
           {/* Live Calculation Result Summary Card with Action Buttons */}
           {calculation && (
-            <div className={`p-4 rounded-xl border ${calculation.badgeColor} space-y-3 shadow-2xs`}>
+            <div className="p-4 rounded-xl border border-[#31393b]/30 bg-[#ffffff] space-y-3 shadow-2xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="font-black text-sm flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4" />
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-extrabold text-sm text-[#000000] flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4 text-[#e16236]" />
                     <span>สรุปผลการคำนวณ: {calculation.categoryName}</span>
                   </span>
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-white/80 border border-current/30">
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#f8f9fa] text-[#31393b] border border-[#999ca3]/40">
                     {dayInfo.label} ({eventDate})
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2 font-mono">
-                  <span className="text-xs opacity-75">อัตรา:</span>
-                  <span className="font-black text-base">
-                    ฿{formatCurrency(unitPrice)} <span className="text-xs font-normal font-sans">/{calculation.unit}</span>
+                <div className="flex items-center gap-2 font-mono tabular-nums text-[#000000]">
+                  <span className="text-xs text-[#999ca3] font-sans">อัตรา:</span>
+                  <span className="font-extrabold text-base text-[#e16236]">
+                    ฿{formatCurrency(unitPrice)} <span className="text-xs font-normal font-sans text-[#31393b]">/{calculation.unit}</span>
                   </span>
                 </div>
               </div>
 
-              <div className="text-xs text-neutral-800 bg-white/80 p-3 rounded-lg border border-current/20 flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs text-[#31393b] bg-[#f8f9fa] p-3 rounded-lg border border-[#999ca3]/30 flex flex-wrap items-center justify-between gap-3">
                 <div className="space-y-1">
-                  <div className="font-bold text-neutral-900 text-sm">
+                  <div className="font-bold text-[#000000] text-sm">
                     {calculation.formattedDescription}
                   </div>
-                  <div className="text-[11px] text-neutral-600">
-                    {calculation.ruleExplanation} • วันที่ใช้งาน: <strong className="text-neutral-900">{eventDate}</strong>
+                  <div className="text-[11px] text-[#31393b]">
+                    {calculation.ruleExplanation} • วันที่ใช้งาน: <strong className="text-[#000000]">{eventDate}</strong>
                   </div>
                 </div>
 
                 <div className="text-right shrink-0">
-                  <div className="text-[10px] text-neutral-500">ราคารวม ({calculation.quantity} {calculation.unit})</div>
-                  <div className="text-base font-black font-mono text-neutral-900">
+                  <div className="text-[10px] text-[#999ca3]">ราคารวม ({calculation.quantity} {calculation.unit})</div>
+                  <div className="text-base font-extrabold font-mono tabular-nums text-[#000000]">
                     ฿{formatCurrency(grossAmount)}
                   </div>
                   {discountRate > 0 && (
-                    <div className="text-[11px] font-bold text-amber-800">
+                    <div className="text-[11px] font-bold text-[#e16236] tabular-nums">
                       ส่วนลด {discountRate}%: -฿{formatCurrency(grossAmount - netAmount)} (สุทธิ ฿{formatCurrency(netAmount)})
                     </div>
                   )}
@@ -849,20 +844,20 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
               </div>
 
               {/* Action Buttons for Single Mode */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-current/20">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#999ca3]/25">
                 <div className="flex items-center gap-2">
-                  <label className="flex items-center gap-1.5 px-2.5 py-1 bg-white/80 border border-amber-300 rounded-lg text-xs font-semibold text-neutral-700 cursor-pointer shadow-2xs select-none hover:bg-white">
+                  <label className="flex items-center gap-1.5 px-2.5 py-1 bg-[#f8f9fa] border border-[#999ca3]/45 rounded-lg text-xs font-semibold text-[#31393b] cursor-pointer shadow-2xs select-none hover:border-[#31393b]">
                     <input
                       type="checkbox"
                       checked={autoSyncEnabled}
                       onChange={(e) => setAutoSyncEnabled(e.target.checked)}
-                      className="rounded text-amber-600 focus:ring-amber-500 w-3.5 h-3.5"
+                      className="rounded accent-[#e16236] w-3.5 h-3.5"
                     />
                     <span className="text-[11px]">ซิงค์อัปเดตห้องหลักอัตโนมัติ</span>
                   </label>
                   {autoSyncEnabled && (
-                    <span className="text-[11px] text-emerald-800 font-semibold flex items-center gap-1">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> เชื่อมต่อกับตารางแล้ว
+                    <span className="text-[11px] text-[#31393b] font-semibold flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#e16236]" /> เชื่อมต่อกับตารางแล้ว
                     </span>
                   )}
                 </div>
@@ -870,11 +865,11 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
                 <button
                   type="button"
                   onClick={handleAddSingleRoomAsNewItem}
-                  className="px-4 py-2 bg-neutral-900 hover:bg-neutral-800 active:scale-95 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
+                  className="px-4 py-2 bg-[#e16236] hover:bg-[#c95128] active:scale-95 text-[#ffffff] rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
                   title="คลิกเพื่อเพิ่มห้องนี้เป็นรายการใหม่ในตารางใบเสนอราคา โดยไม่เขียนทับรายการเดิม"
                 >
-                  <PlusCircle className="w-4 h-4 text-amber-400" />
-                  <span>+ เพิ่มห้องนี้เป็นรายการใหม่ในตาราง</span>
+                  <PlusCircle className="w-4 h-4 text-[#ffffff]" />
+                  <span>เพิ่มห้องนี้เป็นรายการใหม่ในตาราง</span>
                 </button>
               </div>
             </div>
@@ -887,30 +882,30 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
       {/* ============================================================ */}
       {mode === 'multi' && (
         <div className="space-y-4">
-          <div className="bg-amber-100/50 p-3 rounded-xl border border-amber-300 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="text-lg">🗓️</span>
+          <div className="bg-[#ffffff] p-3.5 rounded-xl border border-[#e16236]/40 text-xs text-[#000000] flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <CalendarDays className="w-5 h-5 text-[#e16236] shrink-0" />
               <div>
-                <strong className="block font-bold">โหมดเลือกใช้งานหลายวันและหลายห้องพร้อมกัน</strong>
-                <span className="text-[11px] text-amber-800">
+                <strong className="block font-bold text-[#000000]">โหมดเลือกใช้งานหลายวันและหลายห้องพร้อมกัน</strong>
+                <span className="text-[11px] text-[#31393b]">
                   เลือกวันจัดงานหลายวัน และเลือกห้องประชุมที่ต้องการ ระบบจะคำนวณประเภทวัน (วันธรรมดา / เสาร์-อาทิตย์) และสร้างรายการเข้าตารางให้อัตโนมัติ
                 </span>
               </div>
             </div>
-            <div className="text-right">
-              <span className="font-bold text-neutral-800">
+            <div className="text-right tabular-nums">
+              <span className="font-bold text-[#000000]">
                 เลือกแล้ว: {multiDates.length} วัน × {multiSelectedRoomIds.length} ห้อง
               </span>
-              <span className="block text-[11px] text-amber-800 font-semibold font-mono">
+              <span className="block text-[11px] text-[#e16236] font-semibold font-mono">
                 = รวม {generatedMultiItems.length} รายการ
               </span>
             </div>
           </div>
 
           {/* ชื่องานสำหรับห้องและวันที่จัดงาน (Job Title per Room/Event) */}
-          <div className="bg-white p-3 rounded-xl border border-amber-200/80 shadow-2xs flex flex-wrap items-center gap-2 text-xs">
-            <label className="font-bold text-neutral-800 flex items-center gap-1.5 shrink-0">
-              <span className="text-base">🏷️</span>
+          <div className="bg-[#ffffff] p-3 rounded-xl border border-[#999ca3]/35 shadow-2xs flex flex-wrap items-center gap-2 text-xs">
+            <label className="font-bold text-[#31393b] flex items-center gap-1.5 shrink-0">
+              <Tag className="w-3.5 h-3.5 text-[#e16236]" />
               <span>ชื่องานสำหรับห้องที่เลือก (Job Title):</span>
             </label>
             <input
@@ -918,13 +913,13 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
               value={roomJobTitle}
               onChange={(e) => setRoomJobTitle(e.target.value)}
               placeholder="ระบุชื่องานสำหรับห้องเหล่านี้ (เช่น สัมมนาผู้บริหาร, อบรมวิชาการ...)"
-              className="flex-1 min-w-[240px] px-2.5 py-1.5 border border-neutral-300 rounded-lg text-xs font-medium text-neutral-900 bg-amber-50/20 focus:bg-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
+              className="flex-1 min-w-[240px] px-2.5 py-1.5 border border-[#999ca3]/55 rounded-lg text-xs font-medium text-[#000000] bg-[#ffffff] focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none"
             />
             {roomJobTitle && (
               <button
                 type="button"
                 onClick={() => setRoomJobTitle('')}
-                className="text-neutral-400 hover:text-neutral-700 text-xs px-1.5 py-0.5 rounded cursor-pointer"
+                className="text-[#999ca3] hover:text-[#000000] text-xs px-1.5 py-0.5 rounded cursor-pointer"
                 title="ล้างข้อความชื่องาน"
               >
                 ✕ ล้าง
@@ -934,17 +929,17 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             {/* Left Column (5 cols): 1. เลือกวันที่ใช้งานหลายวัน (Multi Dates) */}
-            <div className="lg:col-span-5 bg-white p-3.5 rounded-xl border border-neutral-200 shadow-2xs space-y-3">
-              <div className="flex items-center justify-between border-b border-neutral-100 pb-2">
-                <label className="text-xs font-bold text-neutral-800 flex items-center gap-1.5">
-                  <Calendar className="w-4 h-4 text-amber-600" />
+            <div className="lg:col-span-5 bg-[#ffffff] p-3.5 rounded-xl border border-[#999ca3]/35 shadow-2xs space-y-3">
+              <div className="flex items-center justify-between border-b border-[#999ca3]/25 pb-2">
+                <label className="text-xs font-bold text-[#000000] flex items-center gap-1.5">
+                  <Calendar className="w-4 h-4 text-[#e16236]" />
                   <span>1. วันที่ใช้งาน ({multiDates.length} วัน)</span>
                 </label>
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
                     onClick={addNextDay}
-                    className="px-2 py-0.5 rounded bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-[10.5px] font-bold transition-colors cursor-pointer"
+                    className="px-2 py-0.5 rounded bg-[#f8f9fa] hover:bg-[#e16236] hover:text-[#ffffff] border border-[#999ca3]/45 hover:border-[#e16236] text-[#31393b] text-[10.5px] font-bold transition-colors cursor-pointer"
                     title="เพิ่มวันถัดไปทันที"
                   >
                     + วันถัดไป
@@ -953,14 +948,14 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
               </div>
 
               {/* Quick consecutive days buttons */}
-              <div className="flex items-center gap-1 text-[10px] text-neutral-500">
+              <div className="flex flex-wrap items-center gap-1 text-[10px] text-[#31393b]">
                 <span>เลือกช่วงวันด่วน:</span>
                 {[2, 3, 4, 5].map((cnt) => (
                   <button
                     key={cnt}
                     type="button"
                     onClick={() => addConsecutiveDays(cnt)}
-                    className="px-1.5 py-0.5 rounded bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-medium"
+                    className="px-1.5 py-0.5 rounded bg-[#f8f9fa] hover:bg-[#31393b] hover:text-[#ffffff] border border-[#999ca3]/35 text-[#31393b] font-medium transition-colors cursor-pointer"
                   >
                     {cnt} วันติดกัน
                   </button>
@@ -977,20 +972,20 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
                   return (
                     <div
                       key={dateStr}
-                      className="p-2.5 rounded-lg border border-neutral-200 bg-neutral-50/80 text-xs text-neutral-900 space-y-1.5 shadow-2xs hover:border-amber-300 transition-colors"
+                      className="p-2.5 rounded-lg border border-[#999ca3]/35 bg-[#f8f9fa] text-xs text-[#000000] space-y-1.5 shadow-2xs hover:border-[#e16236]/55 transition-colors"
                     >
                       <div className="flex items-center justify-between gap-1.5">
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="font-bold text-neutral-400 w-5 text-[11px]">#{idx + 1}</span>
-                          <span className="font-mono font-bold text-neutral-900 text-xs">{dateStr}</span>
+                          <span className="font-bold text-[#999ca3] w-5 text-[11px] tabular-nums">#{idx + 1}</span>
+                          <span className="font-mono font-bold text-[#000000] text-xs tabular-nums">{dateStr}</span>
                           <span
                             className={`text-[9px] font-bold px-1.5 py-0.2 rounded border shrink-0 ${
                               dType.isWeekend
-                                ? 'bg-orange-100 text-orange-900 border-orange-300'
-                                : 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                                ? 'bg-[#e16236]/10 text-[#e16236] border-[#e16236]/40'
+                                : 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/40'
                             }`}
                           >
-                            {dType.isWeekend ? '🌴 เสาร์-อาทิตย์' : '🏢 วันธรรมดา'} ({dType.dayName})
+                            {dType.isWeekend ? 'เสาร์-อาทิตย์' : 'วันธรรมดา'} ({dType.dayName})
                           </span>
                         </div>
 
@@ -998,7 +993,7 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
                           <button
                             type="button"
                             onClick={() => removeDate(dateStr)}
-                            className="text-neutral-400 hover:text-rose-600 p-1 cursor-pointer shrink-0"
+                            className="text-[#999ca3] hover:text-[#e16236] p-1 cursor-pointer shrink-0"
                             title="ลบวันนี้ออก"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1007,9 +1002,9 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
                       </div>
 
                       {/* Time selector for this specific day */}
-                      <div className="flex flex-wrap items-center justify-between gap-1.5 bg-white p-1.5 rounded-md border border-neutral-200/90">
-                        <div className="flex items-center gap-1 text-[10.5px] font-bold text-neutral-700 shrink-0">
-                          <Clock className="w-3 h-3 text-amber-600" />
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 bg-[#ffffff] p-1.5 rounded-md border border-[#999ca3]/30">
+                        <div className="flex items-center gap-1 text-[10.5px] font-bold text-[#31393b] shrink-0">
+                          <Clock className="w-3 h-3 text-[#e16236]" />
                           <span>เวลาใช้งาน:</span>
                         </div>
 
@@ -1030,12 +1025,12 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
                                 }
                               }
                             }}
-                            className="flex-1 bg-neutral-50 border border-neutral-300 rounded px-1.5 py-0.5 text-[11px] font-medium text-neutral-900 cursor-pointer focus:ring-1 focus:ring-amber-500 focus:outline-none"
+                            className="flex-1 bg-[#f8f9fa] border border-[#999ca3]/50 rounded px-1.5 py-0.5 text-[11px] font-medium text-[#000000] cursor-pointer focus:border-[#e16236] focus:outline-none"
                           >
-                            <option value="08:00 - 12:00">🕒 ครึ่งวันเช้า (08:00 - 12:00 / 4 ชม.)</option>
-                            <option value="13:00 - 17:00">🕒 ครึ่งวันบ่าย (13:00 - 17:00 / 4 ชม.)</option>
-                            <option value="08:00 - 17:00">☀️ เต็มวัน (08:00 - 17:00 / 8 ชม.)</option>
-                            <option value="custom">✏️ พิมพ์เวลาเอง (เช่น 12.00 - 18.00)</option>
+                            <option value="08:00 - 12:00">ครึ่งวันเช้า (08:00 - 12:00 / 4 ชม.)</option>
+                            <option value="13:00 - 17:00">ครึ่งวันบ่าย (13:00 - 17:00 / 4 ชม.)</option>
+                            <option value="08:00 - 17:00">เต็มวัน (08:00 - 17:00 / 8 ชม.)</option>
+                            <option value="custom">พิมพ์เวลาเอง (เช่น 12.00 - 18.00)</option>
                           </select>
 
                           {/* Custom Time Input if chosen */}
@@ -1053,9 +1048,9 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
                                   }
                                 }}
                                 placeholder="เช่น 12.00 - 18.00"
-                                className="w-28 px-1.5 py-0.5 border border-amber-400 bg-amber-50/50 rounded text-[11px] font-mono font-bold text-neutral-900 focus:outline-none"
+                                className="w-28 px-1.5 py-0.5 border border-[#e16236]/55 bg-[#ffffff] rounded text-[11px] font-mono font-bold text-[#000000] focus:outline-none"
                               />
-                              <span className="text-[10px] font-bold bg-amber-200 text-amber-900 px-1 py-0.5 rounded whitespace-nowrap">
+                              <span className="text-[10px] font-bold bg-[#e16236]/10 text-[#e16236] px-1 py-0.5 rounded whitespace-nowrap tabular-nums">
                                 {multiDateHours[dateStr] || parseTimeRangeStringToHours(currentTime) || 4} ชม.
                               </span>
                             </div>
@@ -1077,7 +1072,7 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
                                 setMultiDateTimes(newMap);
                                 setMultiDateHours(newHrsMap);
                               }}
-                              className="px-1.5 py-0.5 text-[9.5px] bg-neutral-100 hover:bg-amber-100 text-neutral-700 hover:text-amber-900 rounded border border-neutral-300 hover:border-amber-400 font-medium whitespace-nowrap transition-colors cursor-pointer"
+                              className="px-1.5 py-0.5 text-[9.5px] bg-[#f8f9fa] hover:bg-[#31393b] text-[#31393b] hover:text-[#ffffff] rounded border border-[#999ca3]/40 font-medium whitespace-nowrap transition-colors cursor-pointer"
                               title="นำเวลาของวันนี้ไปตั้งให้ทุกวันในรายการทันที"
                             >
                               ใช้กับทุกวัน
@@ -1091,28 +1086,28 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
               </div>
 
               {/* Add custom date */}
-              <div className="flex items-center gap-1.5 pt-1 border-t border-neutral-100">
+              <div className="flex items-center gap-1.5 pt-1 border-t border-[#999ca3]/25">
                 <input
                   type="date"
                   value={newDateInput}
                   onChange={(e) => setNewDateInput(e.target.value)}
-                  className="flex-1 px-2.5 py-1 border border-neutral-300 rounded text-xs font-mono"
+                  className="flex-1 px-2.5 py-1 bg-[#ffffff] border border-[#999ca3]/55 rounded text-xs font-mono text-[#000000] focus:outline-none focus:border-[#e16236]"
                   placeholder="เลือกวันที่เพื่อเพิ่ม"
                 />
                 <button
                   type="button"
                   onClick={() => addCustomDate(newDateInput)}
                   disabled={!newDateInput}
-                  className="px-2.5 py-1 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-40 text-white rounded text-xs font-bold"
+                  className="px-2.5 py-1 bg-[#31393b] hover:bg-[#000000] disabled:opacity-40 text-[#ffffff] rounded text-xs font-bold cursor-pointer"
                 >
                   + เพิ่มวันที่
                 </button>
               </div>
 
               {/* Duration selector for all days */}
-              <div className="pt-2 border-t border-neutral-100 space-y-1.5">
-                <label className="text-xs font-bold text-neutral-700 flex items-center gap-1">
-                  <Clock className="w-3.5 h-3.5 text-amber-600" />
+              <div className="pt-2 border-t border-[#999ca3]/25 space-y-1.5">
+                <label className="text-xs font-bold text-[#31393b] flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5 text-[#e16236]" />
                   <span>ระยะเวลาใช้งานต่อวัน</span>
                 </label>
                 <div className="flex items-center gap-1.5">
@@ -1121,10 +1116,10 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
                       key={h}
                       type="button"
                       onClick={() => handleQuickHours(h)}
-                      className={`flex-1 py-1 rounded text-xs font-bold transition-all ${
+                      className={`flex-1 py-1 rounded text-xs font-bold transition-all cursor-pointer ${
                         durationHours === h
-                          ? 'bg-amber-600 text-white shadow-2xs'
-                          : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                          ? 'bg-[#e16236] text-[#ffffff] shadow-2xs'
+                          : 'bg-[#f8f9fa] text-[#31393b] border border-[#999ca3]/35 hover:border-[#31393b]'
                       }`}
                     >
                       {h} ชม. {h === 4 ? '(ครึ่งวัน)' : '(เต็มวัน)'}
@@ -1137,34 +1132,34 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
                       max="24"
                       value={durationHours}
                       onChange={(e) => setDurationHours(Math.max(1, Number(e.target.value) || 1))}
-                      className="w-12 px-1 py-1 border border-neutral-300 rounded text-center text-xs font-bold"
+                      className="w-12 px-1 py-1 bg-[#ffffff] border border-[#999ca3]/55 rounded text-center text-xs font-bold text-[#000000] tabular-nums focus:outline-none focus:border-[#e16236]"
                     />
-                    <span className="text-[11px] text-neutral-500">ชม.</span>
+                    <span className="text-[11px] text-[#31393b]">ชม.</span>
                   </div>
                 </div>
               </div>
             </div>
 
             {/* Right Column (7 cols): 2. เลือกห้องที่ต้องการใช้งาน (Multi Room Selection) */}
-            <div className="lg:col-span-7 bg-white p-3.5 rounded-xl border border-neutral-200 shadow-2xs space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 pb-2">
-                <label className="text-xs font-bold text-neutral-800 flex items-center gap-1.5">
-                  <Building2 className="w-4 h-4 text-amber-600" />
+            <div className="lg:col-span-7 bg-[#ffffff] p-3.5 rounded-xl border border-[#999ca3]/35 shadow-2xs space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#999ca3]/25 pb-2">
+                <label className="text-xs font-bold text-[#000000] flex items-center gap-1.5">
+                  <Building2 className="w-4 h-4 text-[#e16236]" />
                   <span>2. เลือกห้องประชุม (เลือกแล้ว {multiSelectedRoomIds.length} ห้อง)</span>
                 </label>
                 <div className="flex items-center gap-1 text-[11px]">
                   <button
                     type="button"
                     onClick={selectAllRoomsInFloor}
-                    className="px-2 py-0.5 rounded bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-semibold"
+                    className="px-2 py-0.5 rounded bg-[#f8f9fa] hover:bg-[#31393b] hover:text-[#ffffff] border border-[#999ca3]/35 text-[#31393b] font-semibold transition-colors cursor-pointer"
                   >
-                    ✓ เลือกทุกห้องใน {multiFloor}
+                    เลือกทุกห้องใน {multiFloor}
                   </button>
                   {multiSelectedRoomIds.length > 0 && (
                     <button
                       type="button"
                       onClick={clearSelectedRooms}
-                      className="px-2 py-0.5 rounded text-neutral-500 hover:text-rose-600 font-medium"
+                      className="px-2 py-0.5 rounded text-[#999ca3] hover:text-[#e16236] font-medium cursor-pointer"
                     >
                       ล้างการเลือก
                     </button>
@@ -1184,19 +1179,21 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
                       type="button"
                       key={floor}
                       onClick={() => setMultiFloor(floor)}
-                      className={`px-2 py-1 rounded-md text-xs font-bold transition-all flex items-center gap-1 ${
+                      className={`px-2 py-1 rounded-md text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
                         multiFloor === floor
-                          ? 'bg-amber-600 text-white shadow-2xs'
-                          : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                          ? 'bg-[#e16236] text-[#ffffff] shadow-2xs'
+                          : 'bg-[#f8f9fa] text-[#31393b] border border-[#999ca3]/35 hover:border-[#31393b]'
                       }`}
                     >
                       <span>{floor}</span>
                       {selectedInFloor > 0 ? (
-                        <span className="w-4 h-4 rounded-full bg-white text-amber-800 text-[10px] flex items-center justify-center font-bold">
+                        <span className={`w-4 h-4 rounded-full text-[10px] flex items-center justify-center font-bold tabular-nums ${
+                          multiFloor === floor ? 'bg-[#ffffff] text-[#e16236]' : 'bg-[#e16236] text-[#ffffff]'
+                        }`}>
                           {selectedInFloor}
                         </span>
                       ) : (
-                        <span className="text-[10px] font-normal opacity-70">({count})</span>
+                        <span className="text-[10px] font-normal opacity-75 tabular-nums">({count})</span>
                       )}
                     </button>
                   );
@@ -1213,35 +1210,35 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
                       onClick={() => toggleRoomSelection(room.id)}
                       className={`p-2.5 rounded-lg border text-left cursor-pointer transition-all flex items-start gap-2.5 ${
                         isChecked
-                          ? 'bg-amber-50/90 border-amber-500 shadow-2xs'
-                          : 'bg-white border-neutral-200 hover:border-amber-300'
+                          ? 'bg-[#e16236]/5 border-[#e16236] shadow-2xs'
+                          : 'bg-[#ffffff] border-[#999ca3]/35 hover:border-[#31393b]'
                       }`}
                     >
-                      <div className="pt-0.5 shrink-0 text-amber-600">
+                      <div className="pt-0.5 shrink-0">
                         {isChecked ? (
-                          <CheckSquare className="w-4 h-4 text-amber-600 fill-amber-100" />
+                          <CheckSquare className="w-4 h-4 text-[#e16236]" />
                         ) : (
-                          <Square className="w-4 h-4 text-neutral-400" />
+                          <Square className="w-4 h-4 text-[#999ca3]" />
                         )}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-1">
-                          <span className="font-bold text-xs text-neutral-900 truncate">
+                          <span className="font-bold text-xs text-[#000000] truncate">
                             {room.name}
                           </span>
-                          <span className="font-mono text-[10px] font-bold text-neutral-700 shrink-0">
+                          <span className="font-mono text-[10px] font-bold text-[#31393b] shrink-0 tabular-nums">
                             ฿{formatCurrency(room.unitPrice)}
                           </span>
                         </div>
                         {room.capacity && (
-                          <div className="text-[10.5px] text-neutral-500 truncate mt-0.5">
+                          <div className="text-[10.5px] text-[#31393b] truncate mt-0.5">
                             {room.capacity}
                           </div>
                         )}
-                        <div className="flex items-center gap-1.5 mt-1 text-[10px] text-neutral-400">
+                        <div className="flex items-center gap-1.5 mt-1 text-[10px] text-[#999ca3]">
                           <span>{room.floor}</span>
                           {room.sizeSqM && <span>• {room.sizeSqM} ตร.ม.</span>}
-                          {room.hasNaturalLight && <span className="text-emerald-700">• แสงธรรมชาติ</span>}
+                          {room.hasNaturalLight && <span className="text-[#31393b]">• แสงธรรมชาติ</span>}
                         </div>
                       </div>
                     </div>
@@ -1253,27 +1250,27 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
 
           {/* Step 4: Summary of Items to be Created & Batch Add Button */}
           {generatedMultiItems.length > 0 && (
-            <div className="p-4 bg-gradient-to-r from-amber-500/10 via-amber-100/40 to-orange-100/20 border-2 border-amber-400 rounded-xl space-y-3">
+            <div className="p-4 bg-[#ffffff] border-2 border-[#e16236] rounded-xl space-y-3 shadow-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h5 className="font-extrabold text-neutral-900 text-sm flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-amber-600" />
+                  <h5 className="font-extrabold text-[#000000] text-sm flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#e16236]" />
                     <span>
                       พร้อมสร้าง {generatedMultiItems.length} รายการ (จาก {multiDates.length} วัน × {multiSelectedRoomIds.length} ห้อง)
                     </span>
                   </h5>
-                  <p className="text-[11px] text-neutral-600 mt-0.5">
-                    แต่ละรายการจะมีข้อมูล <strong>ชื่อห้อง, วันที่ใช้งาน, และราคา (ตามวันธรรมดา/วันหยุด)</strong> กำกับไว้อย่างแม่นยำ
+                  <p className="text-[11px] text-[#31393b] mt-0.5">
+                    แต่ละรายการจะมีข้อมูล <strong className="text-[#000000]">ชื่อห้อง, วันที่ใช้งาน, และราคา (ตามวันธรรมดา/วันหยุด)</strong> กำกับไว้อย่างแม่นยำ
                   </p>
                 </div>
 
                 <div className="text-right">
-                  <div className="text-[10.5px] text-neutral-500">ราคาสุทธิรวมทั้งหมด:</div>
-                  <div className="text-lg font-black font-mono text-neutral-900">
-                    ฿{formatCurrency(multiNetTotal)} <span className="text-xs font-normal">บาท</span>
+                  <div className="text-[10.5px] text-[#999ca3]">ราคาสุทธิรวมทั้งหมด:</div>
+                  <div className="text-lg font-extrabold font-mono text-[#000000] tabular-nums">
+                    ฿{formatCurrency(multiNetTotal)} <span className="text-xs font-normal font-sans text-[#31393b]">บาท</span>
                   </div>
                   {discountRate > 0 && (
-                    <div className="text-[11px] font-bold text-amber-800">
+                    <div className="text-[11px] font-bold text-[#e16236] tabular-nums">
                       ใช้ส่วนลด {discountRate}% (ประหยัด ฿{formatCurrency(multiGrossTotal - multiNetTotal)})
                     </div>
                   )}
@@ -1281,18 +1278,18 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
               </div>
 
               {/* Preview items sample list */}
-              <div className="bg-white/90 p-2.5 rounded-lg border border-amber-300 max-h-36 overflow-y-auto divide-y divide-neutral-100 text-xs">
+              <div className="bg-[#f8f9fa] p-2.5 rounded-lg border border-[#999ca3]/35 max-h-36 overflow-y-auto divide-y divide-[#999ca3]/20 text-xs">
                 {generatedMultiItems.map((item, idx) => (
                   <div key={item.id} className="py-1.5 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="font-bold text-neutral-400 text-[10px]">#{idx + 1}</span>
-                      <span className="font-medium text-neutral-900 truncate">{item.description}</span>
+                      <span className="font-bold text-[#999ca3] text-[10px] tabular-nums">#{idx + 1}</span>
+                      <span className="font-medium text-[#000000] truncate">{item.description}</span>
                     </div>
-                    <div className="flex items-center gap-2 font-mono shrink-0">
-                      <span className="text-[10px] text-neutral-500">
+                    <div className="flex items-center gap-2 font-mono shrink-0 tabular-nums">
+                      <span className="text-[10px] text-[#31393b]">
                         {item.quantity} {item.unit}
                       </span>
-                      <span className="font-bold text-neutral-900">
+                      <span className="font-bold text-[#000000]">
                         ฿{formatCurrency(item.amount)}
                       </span>
                     </div>
@@ -1305,19 +1302,19 @@ export const DynamicRoomCalculator: React.FC<DynamicRoomCalculatorProps> = ({
                 <button
                   type="button"
                   onClick={handleAddAllMultiItems}
-                  className="w-full sm:w-auto px-6 py-2.5 bg-neutral-900 hover:bg-neutral-800 active:scale-95 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer"
+                  className="w-full sm:w-auto px-6 py-2.5 bg-[#e16236] hover:bg-[#c95128] active:scale-95 text-[#ffffff] rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
                 >
-                  <PlusCircle className="w-4 h-4 text-amber-400" />
-                  <span>+ เพิ่มทั้ง {generatedMultiItems.length} รายการลงในตารางใบเสนอราคา</span>
+                  <PlusCircle className="w-4 h-4 text-[#ffffff]" />
+                  <span>เพิ่มทั้ง {generatedMultiItems.length} รายการลงในตารางใบเสนอราคา</span>
                 </button>
               </div>
             </div>
           )}
 
           {generatedMultiItems.length === 0 && (
-            <div className="p-6 bg-white border border-neutral-200 rounded-xl text-center text-xs text-neutral-500">
-              <p className="font-semibold text-neutral-700">กรุณาเลือกอย่างน้อย 1 ห้อง และ 1 วันที่ใช้งาน เพื่อสร้างรายการ</p>
-              <p className="text-[11px] text-neutral-400 mt-1">
+            <div className="p-6 bg-[#ffffff] border border-[#999ca3]/35 rounded-xl text-center text-xs text-[#31393b]">
+              <p className="font-semibold text-[#000000]">กรุณาเลือกอย่างน้อย 1 ห้อง และ 1 วันที่ใช้งาน เพื่อสร้างรายการ</p>
+              <p className="text-[11px] text-[#999ca3] mt-1">
                 ติ๊กเลือกห้องจากรายการด้านขวา และเพิ่มวันที่จัดงานจากรายการด้านซ้าย
               </p>
             </div>
