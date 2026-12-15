@@ -354,7 +354,7 @@ export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
       itemsTable: 'mb-2 print:mb-1',
       termsBox: 'mb-1.5 print:mb-1',
       bankBox: 'mb-2.5 print:mb-1.5',
-      tableCellPy: 'py-1.5 print:py-1',
+      tableCellPy: 'py-2 print:py-1.5',
       signaturesPy: 'p-2 min-h-[90px] print:p-1.5 print:min-h-[75px]',
     },
     relaxed: {
@@ -364,32 +364,16 @@ export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
       itemsTable: 'mb-3',
       termsBox: 'mb-3',
       bankBox: 'mb-4',
-      tableCellPy: 'py-2',
+      tableCellPy: 'py-2.5',
       signaturesPy: 'p-2.5 min-h-[105px]',
     },
   }[settings.sectionSpacing || 'normal'];
 
-  // Dynamic Font Size classes - 100% Harmonized to 11px uniform size in normal mode
+  // Dynamic Font Size classes - Enlarged to crisp 12px uniform size in normal mode for effortless reading
   const fontClass = {
     compact: {
-      page: 'text-[10px]',
-      headerTitle: 'text-[14px]',
-      headerSubtitle: 'text-[10px]',
-      headerCenter: 'text-[10px]',
-      headerRight: 'text-[10px]',
-      meta: 'text-[10px]',
-      customer: 'text-[10px]',
-      table: 'text-[10px]',
-      totalWord: 'text-[10px]',
-      totalNum: 'text-[10px]',
-      terms: 'text-[10px]',
-      termsList: 'text-[10px]',
-      bank: 'text-[10px]',
-      signatures: 'text-[10px]',
-    },
-    normal: {
       page: 'text-[11px]',
-      headerTitle: 'text-[16px]',
+      headerTitle: 'text-[15px]',
       headerSubtitle: 'text-[11px]',
       headerCenter: 'text-[11px]',
       headerRight: 'text-[11px]',
@@ -403,7 +387,7 @@ export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
       bank: 'text-[11px]',
       signatures: 'text-[11px]',
     },
-    large: {
+    normal: {
       page: 'text-[12px]',
       headerTitle: 'text-[18px]',
       headerSubtitle: 'text-[12px]',
@@ -419,6 +403,22 @@ export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
       bank: 'text-[12px]',
       signatures: 'text-[12px]',
     },
+    large: {
+      page: 'text-[13px]',
+      headerTitle: 'text-[20px]',
+      headerSubtitle: 'text-[13px]',
+      headerCenter: 'text-[13px]',
+      headerRight: 'text-[13px]',
+      meta: 'text-[13px]',
+      customer: 'text-[13px]',
+      table: 'text-[13px]',
+      totalWord: 'text-[13px]',
+      totalNum: 'text-[13px]',
+      terms: 'text-[13px]',
+      termsList: 'text-[13px]',
+      bank: 'text-[13px]',
+      signatures: 'text-[13px]',
+    },
   }[settings.fontSize || 'normal'];
 
   // Maintain exactly all requested empty reserve rows (default 10)
@@ -427,7 +427,7 @@ export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
   return (
     <div
       id={id || undefined}
-      className={`quotation-page bg-white text-neutral-900 mx-auto ${fontClass.page} leading-snug select-text print:p-0 print:m-0`}
+      className={`quotation-page bg-white text-neutral-900 mx-auto ${fontClass.page} leading-[1.45] print:leading-[1.35] select-text print:p-0 print:m-0`}
       style={{
         fontFamily: headerFontFamilyStyle,
         fontFeatureSettings: '"tnum" 1, "lnum" 1',
@@ -771,7 +771,7 @@ export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
                   <td className={`${spacingClass.tableCellPy} px-1.5 text-center align-top font-normal w-10`}>{index + 1}</td>
                   <td className={`${spacingClass.tableCellPy} px-2.5 align-top w-[360px]`}>
                     {item.jobTitle && (
-                      <div className="text-[11.5px] font-normal text-neutral-900 mb-0.5 flex items-baseline gap-1.5 leading-snug">
+                      <div className="text-[12.5px] font-normal text-neutral-900 mb-0.5 flex items-baseline gap-1.5 leading-snug">
                         <span className="font-normal text-neutral-800">{isEn ? 'Job Title :' : 'ชื่องาน :'}</span>
                         <span className="text-neutral-950 font-normal">{isEn ? translatePhrase(item.jobTitle) : restorePhraseToThai(item.jobTitle)}</span>
                       </div>
@@ -780,7 +780,7 @@ export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
                       {cleanItemDescription(isEn ? translatePhrase(cleanDescription) : restorePhraseToThai(cleanDescription))}
                     </div>
                     {(hasDate || hasTime) && (
-                      <div className="text-[11px] text-neutral-800 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-tight">
+                      <div className="text-[11.5px] text-neutral-800 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-tight">
                         {hasDate && (
                           <span>
                             <span className="font-normal text-neutral-800">{isEn ? 'Event Date : ' : 'วันที่ใช้งาน : '}</span>
@@ -819,7 +819,7 @@ export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
 
             {/* Empty Spacer Rows to guarantee minimum 10 empty rows and consistent document layout */}
             {Array.from({ length: targetFillerRows }).map((_, idx) => (
-              <tr key={`filler-${idx}`} className="divide-x divide-neutral-800 h-[19px] min-h-[19px] print:h-[13.5px] print:min-h-[13.5px]">
+              <tr key={`filler-${idx}`} className="divide-x divide-neutral-800 h-[16px] min-h-[16px] print:h-[12.5px] print:min-h-[12.5px]">
                 <td className="py-0.5 print:py-0 px-1.5 text-center leading-none select-none w-10">&nbsp;</td>
                 <td className="py-0.5 print:py-0 px-2.5 leading-none w-[360px]">&nbsp;</td>
                 <td className="py-0.5 print:py-0 px-1.5 leading-none w-20">&nbsp;</td>
@@ -875,7 +875,7 @@ export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
                 })()}
               </td>
               <td colSpan={2} className="p-2 text-right align-bottom bg-neutral-50/30">
-                <div className="text-[10px] text-neutral-500 mb-0.5">{isEn ? 'Grand Total' : 'รวมเงินทั้งสิ้น / Total'}</div>
+                <div className="text-[11.5px] text-neutral-500 mb-0.5">{isEn ? 'Grand Total' : 'รวมเงินทั้งสิ้น / Total'}</div>
               </td>
             </tr>
 
@@ -953,7 +953,7 @@ export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
                   })}
                 </div>
               ) : (
-                <ul className={`list-disc list-inside space-y-0.5 pl-1 ${fontClass.termsList} text-neutral-700`}>
+                <ul className={`list-disc list-inside space-y-1 print:space-y-0.5 pl-1 ${fontClass.termsList} text-neutral-700`}>
                   {quotation.paymentTermType === 'GOVERNMENT_30_DAYS' ? (
                     <li>
                       {paymentIsEn
@@ -1006,7 +1006,7 @@ export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
         const qrCardSize = qrCanvasSize + 6;
 
         // Base uniform font size
-        const bankBaseSize = settings.bankFontSize ?? 11;
+        const bankBaseSize = settings.bankFontSize ?? 12;
 
         // Specific sizes for each block (default to bankBaseSize so everything is 100% uniform!)
         const titleFontSize = settings.bankTitleFontSize ?? bankBaseSize;
@@ -1104,7 +1104,7 @@ export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
             <div className="flex items-center gap-2 pl-3 shrink-0 h-full overflow-hidden">
               <div
                 className="text-right leading-tight text-neutral-600"
-                style={{ fontSize: `${Math.max(8, bankBaseSize - 1.5)}px` }}
+                style={{ fontSize: `${Math.max(9.5, bankBaseSize - 1.5)}px` }}
               >
                 <span className="font-normal text-neutral-900 block">{paymentIsEn ? 'Pay via' : 'ชำระผ่าน'}</span>
                 <span>QR code</span>
@@ -1255,7 +1255,7 @@ export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
                               ) : isHandwrite ? (
                                 <div className="w-full flex flex-col items-center justify-end">
                                   <div className="w-28 sm:w-34 border-b border-neutral-400 border-dotted mb-1"></div>
-                                  <span className="font-medium text-neutral-800 text-[11px]">
+                                  <span className="font-medium text-neutral-800 text-[12px]">
                                     ( {sig.name ? sig.name : '................................................'} )
                                   </span>
                                 </div>
@@ -1265,7 +1265,7 @@ export const QuotationDocument: React.FC<QuotationDocumentProps> = ({
                                 </span>
                               )}
                             </div>
-                            <div className="text-[10px] text-neutral-600 mt-1">
+                            <div className="text-[11px] text-neutral-600 mt-1">
                               {sig.date
                                 ? `${isEn ? 'Date ' : 'วันที่/Date '}${isEn ? formatEnglishDate(sig.date, 'short') : formatThaiDate(sig.date, 'short')}`
                                 : isEn ? 'Date ……/……/…….' : 'วันที่/Date……/……/…….'}

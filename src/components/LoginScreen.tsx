@@ -86,23 +86,23 @@ export const LoginScreen: React.FC = () => {
               <KXLogo size="md" />
             </div>
           </div>
-          <h1 className="text-lg font-bold text-[#000000] tracking-tight">
+          <h1 className="text-xl font-bold text-[#000000] tracking-tight">
             ระบบใบเสนอราคาและติดตามสถานะงาน
           </h1>
-          <p className="text-xs text-[#31393b] mt-1">
+          <p className="text-sm text-[#31393b] mt-1">
             Knowledge Xchange (KX) · เข้าสู่ระบบเพื่อเริ่มใช้งาน
           </p>
         </div>
 
         {/* Tab Switcher */}
-        <div className="flex border-b border-[#999ca3]/30 bg-[#f8f9fa] text-xs font-semibold">
+        <div className="flex border-b border-[#999ca3]/30 bg-[#f8f9fa] text-sm font-semibold">
           <button
             type="button"
             onClick={() => {
               setTab('signin');
               setErrorMsg('');
             }}
-            className={`flex-1 py-3 text-center transition-colors cursor-pointer ${
+            className={`flex-1 py-3.5 text-center transition-colors cursor-pointer ${
               tab === 'signin'
                 ? 'text-[#e16236] border-b-2 border-[#e16236] bg-[#ffffff]'
                 : 'text-[#31393b]/75 hover:text-[#000000]'
@@ -116,7 +116,7 @@ export const LoginScreen: React.FC = () => {
               setTab('signup');
               setErrorMsg('');
             }}
-            className={`flex-1 py-3 text-center transition-colors cursor-pointer ${
+            className={`flex-1 py-3.5 text-center transition-colors cursor-pointer ${
               tab === 'signup'
                 ? 'text-[#e16236] border-b-2 border-[#e16236] bg-[#ffffff]'
                 : 'text-[#31393b]/75 hover:text-[#000000]'
@@ -128,8 +128,8 @@ export const LoginScreen: React.FC = () => {
 
         <div className="p-6 space-y-5 bg-[#ffffff]">
           {errorMsg && (
-            <div className="p-3 bg-[#e16236]/8 border border-[#e16236]/40 text-[#000000] text-xs rounded-xl flex items-start gap-2">
-              <Shield className="w-4 h-4 text-[#e16236] shrink-0 mt-0.5" />
+            <div className="p-3.5 bg-[#e16236]/8 border border-[#e16236]/40 text-[#000000] text-sm rounded-xl flex items-start gap-2.5 leading-relaxed">
+              <Shield className="w-4 h-4 text-[#e16236] shrink-0 mt-1" />
               <span>{errorMsg}</span>
             </div>
           )}
@@ -138,40 +138,40 @@ export const LoginScreen: React.FC = () => {
           {tab === 'signin' ? (
             <form onSubmit={handleSignIn} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-[#31393b] mb-1.5">
+                <label className="block text-sm font-semibold text-[#31393b] mb-1.5">
                   อีเมล (Email)
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-[#999ca3] absolute left-3.5 top-3" />
+                  <Mail className="w-4 h-4 text-[#999ca3] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="sale@kxinnovation.com"
                     required
-                    className="w-full pl-10 pr-3.5 py-2.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-xs text-[#000000] placeholder-[#999ca3] focus:outline-none focus:border-[#e16236] focus:ring-2 focus:ring-[#e16236]/15 transition-colors"
+                    className="w-full pl-10 pr-3.5 py-2.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-sm text-[#000000] placeholder-[#999ca3] focus:outline-none focus:border-[#e16236] focus:ring-2 focus:ring-[#e16236]/15 transition-colors"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#31393b] mb-1.5">
+                <label className="block text-sm font-semibold text-[#31393b] mb-1.5">
                   รหัสผ่าน (Password)
                 </label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-[#999ca3] absolute left-3.5 top-3" />
+                  <Lock className="w-4 h-4 text-[#999ca3] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
                     required
-                    className="w-full pl-10 pr-10 py-2.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-xs text-[#000000] placeholder-[#999ca3] focus:outline-none focus:border-[#e16236] focus:ring-2 focus:ring-[#e16236]/15 transition-colors"
+                    className="w-full pl-10 pr-10 py-2.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-sm text-[#000000] placeholder-[#999ca3] focus:outline-none focus:border-[#e16236] focus:ring-2 focus:ring-[#e16236]/15 transition-colors"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-2.5 p-0.5 text-[#999ca3] hover:text-[#31393b] cursor-pointer"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#999ca3] hover:text-[#31393b] cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -181,7 +181,7 @@ export const LoginScreen: React.FC = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 px-4 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] font-semibold rounded-lg text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 min-h-[42px]"
+                className="w-full py-2.5 px-4 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] font-semibold rounded-lg text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 min-h-[44px]"
               >
                 {loading ? (
                   <span>กำลังเข้าสู่ระบบ...</span>
@@ -196,47 +196,47 @@ export const LoginScreen: React.FC = () => {
           ) : (
             <form onSubmit={handleSignUp} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-[#31393b] mb-1.5">
+                <label className="block text-sm font-semibold text-[#31393b] mb-1.5">
                   ชื่อ - นามสกุล หรือชื่อเล่น
                 </label>
                 <div className="relative">
-                  <User className="w-4 h-4 text-[#999ca3] absolute left-3.5 top-3" />
+                  <User className="w-4 h-4 text-[#999ca3] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="พจนา (ฝ่ายขาย)"
                     required
-                    className="w-full pl-10 pr-3.5 py-2.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-xs text-[#000000] placeholder-[#999ca3] focus:outline-none focus:border-[#e16236] focus:ring-2 focus:ring-[#e16236]/15 transition-colors"
+                    className="w-full pl-10 pr-3.5 py-2.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-sm text-[#000000] placeholder-[#999ca3] focus:outline-none focus:border-[#e16236] focus:ring-2 focus:ring-[#e16236]/15 transition-colors"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#31393b] mb-1.5">
+                <label className="block text-sm font-semibold text-[#31393b] mb-1.5">
                   อีเมลองค์กร / ส่วนตัว
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-[#999ca3] absolute left-3.5 top-3" />
+                  <Mail className="w-4 h-4 text-[#999ca3] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="your.email@kxinnovation.com"
                     required
-                    className="w-full pl-10 pr-3.5 py-2.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-xs text-[#000000] placeholder-[#999ca3] focus:outline-none focus:border-[#e16236] focus:ring-2 focus:ring-[#e16236]/15 transition-colors"
+                    className="w-full pl-10 pr-3.5 py-2.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-sm text-[#000000] placeholder-[#999ca3] focus:outline-none focus:border-[#e16236] focus:ring-2 focus:ring-[#e16236]/15 transition-colors"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#31393b] mb-1.5">
+                <label className="block text-sm font-semibold text-[#31393b] mb-1.5">
                   ตำแหน่ง / สิทธิ์การใช้งาน (Role)
                 </label>
                 <select
                   value={role}
                   onChange={(e) => setRole(e.target.value as UserRole)}
-                  className="w-full px-3.5 py-2.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-xs text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-2 focus:ring-[#e16236]/15 transition-colors cursor-pointer"
+                  className="w-full px-3.5 py-2.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-sm text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-2 focus:ring-[#e16236]/15 transition-colors cursor-pointer"
                 >
                   <option value="SALES">ฝ่ายขายและประสานงาน (Sales)</option>
                   <option value="ACCOUNTING">ฝ่ายการเงินและบัญชี (Accounting)</option>
@@ -245,11 +245,11 @@ export const LoginScreen: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#31393b] mb-1.5">
+                <label className="block text-sm font-semibold text-[#31393b] mb-1.5">
                   ตั้งรหัสผ่าน (อย่างน้อย 6 ตัวอักษร)
                 </label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-[#999ca3] absolute left-3.5 top-3" />
+                  <Lock className="w-4 h-4 text-[#999ca3] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type={showPassword ? 'text' : 'password'}
                     value={password}
@@ -257,12 +257,12 @@ export const LoginScreen: React.FC = () => {
                     placeholder="••••••••"
                     required
                     minLength={6}
-                    className="w-full pl-10 pr-10 py-2.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-xs text-[#000000] placeholder-[#999ca3] focus:outline-none focus:border-[#e16236] focus:ring-2 focus:ring-[#e16236]/15 transition-colors"
+                    className="w-full pl-10 pr-10 py-2.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-sm text-[#000000] placeholder-[#999ca3] focus:outline-none focus:border-[#e16236] focus:ring-2 focus:ring-[#e16236]/15 transition-colors"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-2.5 p-0.5 text-[#999ca3] hover:text-[#31393b] cursor-pointer"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#999ca3] hover:text-[#31393b] cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -272,7 +272,7 @@ export const LoginScreen: React.FC = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 px-4 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] font-semibold rounded-lg text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 min-h-[42px]"
+                className="w-full py-2.5 px-4 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] font-semibold rounded-lg text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 min-h-[44px]"
               >
                 {loading ? (
                   <span>กำลังสร้างบัญชี...</span>
@@ -290,7 +290,7 @@ export const LoginScreen: React.FC = () => {
           <div className="pt-1">
             <div className="relative flex py-2 items-center">
               <div className="flex-grow border-t border-[#999ca3]/30"></div>
-              <span className="flex-shrink mx-3 text-[11px] text-[#31393b]/70">
+              <span className="flex-shrink mx-3 text-xs text-[#31393b]/75">
                 หรือเข้าสู่ระบบด้วย
               </span>
               <div className="flex-grow border-t border-[#999ca3]/30"></div>
@@ -300,7 +300,7 @@ export const LoginScreen: React.FC = () => {
               type="button"
               onClick={handleGoogleSignIn}
               disabled={loading}
-              className="w-full py-2.5 px-4 bg-[#ffffff] hover:bg-[#f8f9fa] border border-[#999ca3]/55 text-[#31393b] rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 min-h-[40px]"
+              className="w-full py-2.5 px-4 bg-[#ffffff] hover:bg-[#f8f9fa] border border-[#999ca3]/55 text-[#31393b] rounded-lg text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 min-h-[44px]"
             >
               <svg className="w-4 h-4" viewBox="0 0 24 24">
                 <path
@@ -326,30 +326,30 @@ export const LoginScreen: React.FC = () => {
 
           {/* Quick Team Sign-In (One-click login for KX roles) */}
           <div className="pt-3 border-t border-[#999ca3]/30 space-y-2.5">
-            <div className="flex items-center justify-between text-[11px]">
+            <div className="flex items-center justify-between text-xs gap-2 flex-wrap">
               <span className="flex items-center gap-1.5 font-semibold text-[#31393b]">
-                <KeyRound className="w-3.5 h-3.5 text-[#e16236]" />
+                <KeyRound className="w-4 h-4 text-[#e16236]" />
                 <span>เข้าสู่ระบบด่วนสำหรับทีมงาน KX</span>
               </span>
-              <span className="text-[10.5px] text-[#31393b]/70">คลิกเดียวเข้าได้ทันที</span>
+              <span className="text-xs text-[#31393b]/70">คลิกเดียวเข้าได้ทันที</span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {PRESET_USERS.map((preset) => (
                 <button
                   key={preset.id}
                   type="button"
                   onClick={() => loginWithPreset(preset)}
-                  className="flex items-center gap-2.5 p-2.5 bg-[#ffffff] hover:bg-[#f8f9fa] border border-[#999ca3]/40 hover:border-[#e16236] rounded-xl text-left transition-colors cursor-pointer group"
+                  className="flex items-center gap-2.5 p-3 bg-[#ffffff] hover:bg-[#f8f9fa] border border-[#999ca3]/40 hover:border-[#e16236] rounded-xl text-left transition-colors cursor-pointer group"
                 >
-                  <div className="w-7 h-7 rounded-full bg-[#31393b] group-hover:bg-[#e16236] text-[#ffffff] flex items-center justify-center font-bold text-xs shrink-0 transition-colors">
+                  <div className="w-8 h-8 rounded-full bg-[#31393b] group-hover:bg-[#e16236] text-[#ffffff] flex items-center justify-center font-bold text-sm shrink-0 transition-colors">
                     {preset.name.charAt(0)}
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold text-[#000000] truncate">
+                    <div className="text-[13px] font-semibold text-[#000000] truncate">
                       {preset.name}
                     </div>
-                    <div className="text-[10px] text-[#31393b]/75 truncate">
+                    <div className="text-xs text-[#31393b]/75 truncate">
                       {preset.roleLabel.split('/')[0]}
                     </div>
                   </div>
@@ -360,8 +360,8 @@ export const LoginScreen: React.FC = () => {
         </div>
 
         {/* Footer Security Badge */}
-        <div className="px-6 py-3 bg-[#f8f9fa] border-t border-[#999ca3]/30 text-center text-[10.5px] text-[#31393b]/80 flex items-center justify-center gap-1.5">
-          <Shield className="w-3.5 h-3.5 text-[#31393b]" />
+        <div className="px-6 py-3.5 bg-[#f8f9fa] border-t border-[#999ca3]/30 text-center text-xs text-[#31393b]/80 flex items-center justify-center gap-1.5">
+          <Shield className="w-4 h-4 text-[#31393b] shrink-0" />
           <span>ระบบรักษาความปลอดภัยมาตรฐาน KMUTT & Knowledge Xchange</span>
         </div>
       </div>

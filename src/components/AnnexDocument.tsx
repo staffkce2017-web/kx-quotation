@@ -126,13 +126,13 @@ export const AnnexDocument: React.FC<AnnexDocumentProps> = ({ customerName, conf
     : rawFinesList;
   
   const fontFamily = config?.fontFamily || 'Trirong';
-  const baseFontSize = config?.fontSize || 11;
+  const baseFontSize = config?.fontSize || 12;
   const paddingTop = config?.paddingTop ?? 57;
   const paddingBottom = config?.paddingBottom ?? 57;
   const paddingLeft = config?.paddingLeft ?? 57;
   const paddingRight = config?.paddingRight ?? 57;
   const showLogo = config?.showLogo ?? true;
-  const lineHeight = config?.lineHeight === 'tight' ? 1.25 : config?.lineHeight === 'relaxed' ? 1.6 : 1.4;
+  const lineHeight = config?.lineHeight === 'tight' ? 1.3 : config?.lineHeight === 'relaxed' ? 1.65 : 1.48;
 
   const getFontFamilyStyle = (font?: string) => {
     switch (font) {
@@ -156,7 +156,7 @@ export const AnnexDocument: React.FC<AnnexDocumentProps> = ({ customerName, conf
   const logoAlign = config?.logoAlign || 'center';
   const logoHeight = config?.logoHeight || 56;
   const logoMaxWidth = config?.logoMaxWidth ? `${config.logoMaxWidth}px` : `${Math.round(logoHeight * 3.5)}px`;
-  const titleFontSize = config?.headerTitleFontSize || (baseFontSize + 3.5);
+  const titleFontSize = config?.headerTitleFontSize || (baseFontSize + 4);
 
   return (
     <div
@@ -237,7 +237,7 @@ export const AnnexDocument: React.FC<AnnexDocumentProps> = ({ customerName, conf
           </div>
 
           {config?.headerSubtitle && (
-            <div className="text-neutral-500 font-medium text-xs mt-1">
+            <div className="text-neutral-500 font-medium text-[13px] mt-1">
               {config.headerSubtitle}
             </div>
           )}
@@ -268,21 +268,21 @@ export const AnnexDocument: React.FC<AnnexDocumentProps> = ({ customerName, conf
         <table className="w-full border border-neutral-700 text-left border-collapse">
           <thead>
             <tr className="border-b border-neutral-700 bg-neutral-100 font-bold text-neutral-900">
-              <th className="py-1 px-3 border-r border-neutral-700 w-3/5 text-center">{isEn ? 'Equipment / Service' : 'รายการ'}</th>
-              <th className="py-1 px-3 text-center">{isEn ? 'Rental Fee' : 'ค่าบริการ'}</th>
+              <th className="py-1.5 px-3 border-r border-neutral-700 w-3/5 text-center">{isEn ? 'Equipment / Service' : 'รายการ'}</th>
+              <th className="py-1.5 px-3 text-center">{isEn ? 'Rental Fee' : 'ค่าบริการ'}</th>
             </tr>
           </thead>
           <tbody>
             {equipmentList.map((item) => (
               <tr key={item.id}>
-                <td className="py-1 px-3 border-r border-neutral-700">{item.name}</td>
-                <td className="py-1 px-3">{item.price}</td>
+                <td className="py-1.5 px-3 border-r border-neutral-700">{item.name}</td>
+                <td className="py-1.5 px-3">{item.price}</td>
               </tr>
             ))}
           </tbody>
         </table>
         {equipmentNote && (
-          <div className="text-[11px] text-neutral-600 mt-1">
+          <div className="text-[11.5px] text-neutral-600 mt-1.5">
             {equipmentNote}
           </div>
         )}
@@ -299,17 +299,17 @@ export const AnnexDocument: React.FC<AnnexDocumentProps> = ({ customerName, conf
         <table className="w-full border border-neutral-700 text-left border-collapse">
           <thead>
             <tr className="border-b border-neutral-700 bg-neutral-100 font-bold text-neutral-900">
-              <th className="py-1 px-3 border-r border-neutral-700 w-3/5 text-center">{isEn ? 'Description / Infraction' : 'รายการ'}</th>
-              <th className="py-1 px-3 text-center">{isEn ? 'Fine / Penalty' : 'ค่าปรับ'}</th>
+              <th className="py-1.5 px-3 border-r border-neutral-700 w-3/5 text-center">{isEn ? 'Description / Infraction' : 'รายการ'}</th>
+              <th className="py-1.5 px-3 text-center">{isEn ? 'Fine / Penalty' : 'ค่าปรับ'}</th>
             </tr>
           </thead>
           <tbody>
             {finesList.map((fine) => (
               <tr key={fine.id}>
-                <td className="py-1 px-3 border-r border-neutral-700 whitespace-pre-line leading-tight">
+                <td className="py-1.5 px-3 border-r border-neutral-700 whitespace-pre-line leading-snug">
                   {fine.description}
                 </td>
-                <td className="py-1 px-3 text-center whitespace-nowrap">
+                <td className="py-1.5 px-3 text-center whitespace-nowrap">
                   {fine.fine}
                 </td>
               </tr>
@@ -342,11 +342,11 @@ export const AnnexDocument: React.FC<AnnexDocumentProps> = ({ customerName, conf
                     <div className="w-44 border-b border-neutral-700 border-dotted"></div>
                   )}
                 </div>
-                <div className="text-neutral-800 text-[11px] font-medium mb-2">
+                <div className="text-neutral-800 text-[12px] font-medium mb-2">
                   ( {sig.id === 'primary' ? '...................................................' : (sig.name || '...................................................')} )
                 </div>
-                <div className="font-semibold text-neutral-900 text-[11px] mb-2">{sig.title || (isEn ? 'Customer / Client' : 'ผู้รับบริการ')}</div>
-                <div className="text-[10.5px] text-neutral-500">
+                <div className="font-semibold text-neutral-900 text-[12px] mb-2">{sig.title || (isEn ? 'Customer / Client' : 'ผู้รับบริการ')}</div>
+                <div className="text-[11.5px] text-neutral-500">
                   {sig.date ? `${isEn ? 'Date: ' : 'วันที่: '}${sig.date}` : isEn ? 'Date …… / …… / …………' : 'วันที่ …… / …… / …………'}
                 </div>
               </div>

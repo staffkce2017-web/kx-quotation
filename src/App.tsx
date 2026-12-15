@@ -1503,7 +1503,7 @@ function AppContent() {
         <div className="min-h-screen bg-[#ffffff] flex items-center justify-center text-[#000000]">
           <div className="text-center space-y-3">
             <div className="w-10 h-10 border-3 border-[#e16236] border-t-transparent rounded-full animate-spin mx-auto"></div>
-            <p className="text-xs text-[#31393b] font-medium tracking-wide">
+            <p className="text-sm text-[#31393b] font-medium tracking-wide">
               กำลังโหลดเอกสารสำหรับการพิมพ์...
             </p>
           </div>
@@ -1540,13 +1540,13 @@ function AppContent() {
     return (
       <div className="min-h-screen bg-[#f8f9fa] flex flex-col items-center justify-center p-4">
         <div className="bg-[#ffffff] p-6 rounded-xl shadow-sm border border-[#999ca3]/40 text-center max-w-md w-full space-y-4">
-          <p className="text-sm font-semibold text-[#000000]">ไม่พบเอกสารใบเสนอราคาที่ต้องการพิมพ์</p>
+          <p className="text-base font-semibold text-[#000000]">ไม่พบเอกสารใบเสนอราคาที่ต้องการพิมพ์</p>
           <button
             onClick={() => {
               window.history.replaceState({}, '', window.location.pathname);
               window.location.reload();
             }}
-            className="px-4 py-2 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-lg text-xs font-semibold cursor-pointer transition-colors"
+            className="px-5 py-2.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-lg text-sm font-semibold cursor-pointer transition-colors"
           >
             กลับสู่หน้าหลัก
           </button>
@@ -1616,7 +1616,7 @@ function AppContent() {
       <div className="min-h-screen bg-[#ffffff] flex items-center justify-center text-[#000000]">
         <div className="text-center space-y-3">
           <div className="w-10 h-10 border-3 border-[#e16236] border-t-transparent rounded-full animate-spin mx-auto"></div>
-          <p className="text-xs text-[#31393b] font-medium tracking-wide">
+          <p className="text-sm text-[#31393b] font-medium tracking-wide">
             กำลังตรวจสอบสิทธิ์การใช้งาน Knowledge Xchange...
           </p>
         </div>
@@ -1860,8 +1860,8 @@ function AppContent() {
 
       {/* Non-blocking Confirmation Toast */}
       {statusToast && (
-        <div className="fixed bottom-5 right-5 z-[90] bg-[#31393b] text-[#ffffff] px-4 py-2.5 rounded-xl shadow-lg border border-[#999ca3]/30 text-xs font-semibold flex items-center gap-2 no-print">
-          <span className="w-2 h-2 rounded-full bg-[#e16236]" />
+        <div className="fixed bottom-5 right-5 z-[90] bg-[#31393b] text-[#ffffff] px-5 py-3 rounded-xl shadow-lg border border-[#999ca3]/30 text-sm font-semibold flex items-center gap-2.5 no-print max-w-md">
+          <span className="w-2.5 h-2.5 rounded-full bg-[#e16236] shrink-0" />
           <span>{statusToast}</span>
         </div>
       )}

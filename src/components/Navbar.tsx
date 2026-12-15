@@ -42,11 +42,11 @@ export const Navbar: React.FC<NavbarProps> = ({
   const getRoleLabel = (role?: string) => {
     switch (role) {
       case 'ADMIN':
-        return <span className="text-[10.5px] font-semibold text-[#e16236]">Admin</span>;
+        return <span className="text-xs font-semibold text-[#e16236]">Admin</span>;
       case 'ACCOUNTING':
-        return <span className="text-[10.5px] font-semibold text-[#31393b]">การเงิน</span>;
+        return <span className="text-xs font-semibold text-[#31393b]">การเงิน</span>;
       default:
-        return <span className="text-[10.5px] font-semibold text-[#31393b]">ฝ่ายขาย</span>;
+        return <span className="text-xs font-semibold text-[#31393b]">ฝ่ายขาย</span>;
     }
   };
 
@@ -54,13 +54,13 @@ export const Navbar: React.FC<NavbarProps> = ({
     <>
       <header className="bg-[#ffffff] border-b border-[#999ca3]/35 sticky top-0 z-40 no-print">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16 gap-4">
+          <div className="flex flex-wrap items-center justify-between min-h-[72px] py-2.5 gap-x-4 gap-y-2.5">
             {/* Brand Logo & Title with Change Logo Trigger */}
             <div className="flex items-center gap-3 min-w-0">
               {onToggleSidebar && (
                 <button
                   onClick={onToggleSidebar}
-                  className="p-2 -ml-2 text-[#31393b] hover:text-[#000000] hover:bg-[#31393b]/5 rounded-lg transition-colors cursor-pointer"
+                  className="p-2 -ml-1.5 text-[#31393b] hover:text-[#000000] hover:bg-[#31393b]/5 rounded-lg transition-colors cursor-pointer shrink-0"
                   title="เปิด/ปิดแถบเมนูด้านข้าง (Toggle Apps Sidebar)"
                 >
                   <Menu className="w-5 h-5" />
@@ -69,18 +69,20 @@ export const Navbar: React.FC<NavbarProps> = ({
 
               <div
                 onClick={() => setIsLogoModalOpen(true)}
-                className="relative group cursor-pointer shrink-0 transition-transform active:scale-95 p-1 -m-1 rounded-lg hover:bg-[#31393b]/5 flex items-center gap-2.5"
+                className="relative group cursor-pointer min-w-0 transition-transform active:scale-95 px-1.5 py-1 -m-1 rounded-lg hover:bg-[#31393b]/5 flex items-center gap-2.5"
                 title="คลิกเพื่อเปลี่ยนหรือดูการตั้งค่ารูปโลโก้ (Change Logo)"
               >
-                <KXLogo size="sm" />
-                <span className="font-bold text-[#000000] text-sm leading-tight tracking-tight whitespace-nowrap">
+                <div className="shrink-0">
+                  <KXLogo size="sm" />
+                </div>
+                <span className="font-bold text-[#000000] text-base sm:text-[17px] leading-snug tracking-tight truncate">
                   Knowledge Xchange
                 </span>
               </div>
 
-              <div className="hidden sm:flex items-center gap-2 whitespace-nowrap">
+              <div className="hidden lg:flex items-center gap-2.5 shrink-0">
                 <span className="text-[#999ca3]" aria-hidden="true">·</span>
-                <span className="text-xs font-semibold text-[#31393b]">Quotation</span>
+                <span className="text-sm font-semibold text-[#31393b] whitespace-nowrap">Quotation</span>
                 <span className="text-[#999ca3]" aria-hidden="true">·</span>
                 <button
                   type="button"
@@ -89,7 +91,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       onOpenSyncModal?.();
                     }
                   }}
-                  className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-lg border transition-colors ${
+                  className={`inline-flex items-center gap-2 text-[13px] font-medium px-3 py-1 rounded-lg border transition-colors max-w-[210px] ${
                     effectiveStatusMode === 'realtime'
                       ? 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/40 cursor-default'
                       : effectiveStatusMode === 'connecting'
@@ -113,7 +115,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   }
                 >
                   <span
-                    className={`w-1.5 h-1.5 rounded-full ${
+                    className={`w-2 h-2 rounded-full shrink-0 ${
                       isSyncing || effectiveStatusMode === 'connecting'
                         ? 'bg-[#e16236] animate-ping'
                         : effectiveStatusMode === 'realtime'
@@ -123,7 +125,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         : 'bg-[#999ca3]'
                     }`}
                   ></span>
-                  <span>
+                  <span className="truncate">
                     {isSyncing
                       ? 'กำลังบันทึก...'
                       : effectiveStatusMode === 'realtime'
@@ -143,20 +145,20 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
 
             {/* Navigation Tabs & User Profile */}
-            <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-              <nav className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center justify-end gap-2.5 sm:gap-3 max-w-full ml-auto">
+              <nav className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => onSelectTab('list')}
-                  className={`px-3 sm:px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`px-3.5 sm:px-4 py-2 rounded-lg text-sm sm:text-[15px] font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     currentTab === 'list'
                       ? 'bg-[#31393b] text-[#ffffff]'
                       : 'text-[#31393b] hover:text-[#000000] hover:bg-[#31393b]/5'
                   }`}
                 >
-                  <FileText className="w-4 h-4" />
-                  <span className="hidden sm:inline">ใบเสนอราคา</span>
+                  <FileText className="w-4 h-4 shrink-0" />
+                  <span>ใบเสนอราคา</span>
                   <span
-                    className={`text-[10px] px-1.5 py-0.2 rounded font-mono tabular-nums ${
+                    className={`text-[13px] px-2.5 py-0.5 rounded-md font-mono font-bold tabular-nums leading-tight ${
                       currentTab === 'list'
                         ? 'bg-[#ffffff]/20 text-[#ffffff]'
                         : 'bg-[#999ca3]/20 text-[#31393b]'
@@ -168,51 +170,50 @@ export const Navbar: React.FC<NavbarProps> = ({
 
                 <button
                   onClick={() => onSelectTab('analytics')}
-                  className={`px-3 sm:px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`px-3.5 sm:px-4 py-2 rounded-lg text-sm sm:text-[15px] font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     currentTab === 'analytics'
                       ? 'bg-[#31393b] text-[#ffffff]'
                       : 'text-[#31393b] hover:text-[#000000] hover:bg-[#31393b]/5'
                   }`}
                 >
-                  <BarChart3 className="w-4 h-4" />
-                  <span className="hidden sm:inline">สรุป & ข้อมูล</span>
+                  <BarChart3 className="w-4 h-4 shrink-0" />
+                  <span>สรุป & ข้อมูล</span>
                 </button>
 
                 <button
                   onClick={() => onSelectTab('create')}
-                  className={`px-3.5 sm:px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`px-4 sm:px-4.5 py-2 rounded-lg text-sm sm:text-[15px] font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     currentTab === 'create'
                       ? 'bg-[#c95128] text-[#ffffff] ring-2 ring-[#e16236]/25'
                       : 'bg-[#e16236] hover:bg-[#c95128] text-[#ffffff]'
                   }`}
                 >
-                  <Plus className="w-4 h-4" />
-                  <span className="hidden md:inline">สร้างใบเสนอราคา</span>
-                  <span className="md:hidden">สร้าง</span>
+                  <Plus className="w-4 h-4 shrink-0" />
+                  <span>สร้างใบเสนอราคา</span>
                 </button>
               </nav>
 
               {/* User Profile & Logout */}
               {userProfile && (
-                <div className="relative pl-2.5 sm:pl-3 border-l border-[#999ca3]/35">
+                <div className="relative pl-2.5 sm:pl-3 border-l border-[#999ca3]/35 shrink-0">
                   <div
                     onClick={() => setShowUserMenu(!showUserMenu)}
-                    className="flex items-center gap-2 p-1 sm:p-1.5 rounded-lg hover:bg-[#31393b]/5 transition-colors cursor-pointer select-none"
+                    className="flex items-center gap-2.5 px-1.5 py-1 rounded-lg hover:bg-[#31393b]/5 transition-colors cursor-pointer select-none"
                   >
-                    <div className="w-8 h-8 rounded-full bg-[#31393b] text-[#ffffff] flex items-center justify-center font-bold text-xs shrink-0">
+                    <div className="w-9 h-9 rounded-full bg-[#31393b] text-[#ffffff] flex items-center justify-center font-bold text-sm shrink-0">
                       {userProfile.displayName ? userProfile.displayName.charAt(0).toUpperCase() : 'U'}
                     </div>
-                    <div className="hidden lg:block text-left">
-                      <div className="text-xs font-semibold text-[#000000] leading-tight flex items-center gap-1.5">
-                        <span>{userProfile.displayName}</span>
+                    <div className="hidden xl:block text-left">
+                      <div className="text-sm font-semibold text-[#000000] leading-snug flex items-center gap-1.5 whitespace-nowrap">
+                        <span className="max-w-[130px] truncate">{userProfile.displayName}</span>
                         <span className="text-[#999ca3]" aria-hidden="true">·</span>
                         {getRoleLabel(userProfile.role)}
                       </div>
-                      <div className="text-[10.5px] text-[#31393b]/75 leading-tight truncate max-w-[140px]">
+                      <div className="text-xs text-[#31393b]/80 leading-snug truncate max-w-[160px]">
                         {userProfile.email}
                       </div>
                     </div>
-                    <ChevronDown className="w-3.5 h-3.5 text-[#999ca3] hidden sm:block" />
+                    <ChevronDown className="w-4 h-4 text-[#999ca3] hidden sm:block shrink-0" />
                   </div>
 
                   {/* Dropdown Menu */}
@@ -222,12 +223,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                         className="fixed inset-0 z-30"
                         onClick={() => setShowUserMenu(false)}
                       ></div>
-                      <div className="absolute right-0 mt-2 w-60 bg-[#ffffff] border border-[#999ca3]/45 rounded-xl shadow-lg z-40 py-2 text-xs">
-                        <div className="px-3.5 py-2.5 border-b border-[#999ca3]/25">
-                          <div className="font-bold text-[#000000]">{userProfile.displayName}</div>
-                          <div className="text-[11px] text-[#31393b]/75 truncate">{userProfile.email}</div>
-                          <div className="mt-1 flex items-center gap-1.5">
-                            <span className="text-[10.5px] text-[#31393b]/70">สิทธิ์:</span>
+                      <div className="absolute right-0 mt-2 w-72 bg-[#ffffff] border border-[#999ca3]/45 rounded-xl shadow-lg z-40 py-2 text-sm">
+                        <div className="px-4 py-3 border-b border-[#999ca3]/25 space-y-1">
+                          <div className="font-bold text-[15px] text-[#000000]">{userProfile.displayName}</div>
+                          <div className="text-[13px] text-[#31393b]/80 truncate">{userProfile.email}</div>
+                          <div className="pt-0.5 flex items-center gap-1.5">
+                            <span className="text-[13px] text-[#31393b]/75">สิทธิ์:</span>
                             {getRoleLabel(userProfile.role)}
                           </div>
                         </div>
@@ -239,9 +240,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                             setShowUserMenu(false);
                             setIsLogoModalOpen(true);
                           }}
-                          className="w-full text-left px-3.5 py-2 text-[#31393b] hover:text-[#000000] hover:bg-[#31393b]/5 flex items-center gap-2 font-medium cursor-pointer transition-colors"
+                          className="w-full text-left px-4 py-3 text-[#31393b] hover:text-[#000000] hover:bg-[#31393b]/5 flex items-center gap-2.5 font-medium cursor-pointer transition-colors"
                         >
-                          <ImageIcon className="w-4 h-4 text-[#e16236]" />
+                          <ImageIcon className="w-4 h-4 text-[#e16236] shrink-0" />
                           <span>เปลี่ยน / อัปโหลดรูปโลโก้</span>
                         </button>
 
@@ -252,9 +253,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                             setShowUserMenu(false);
                             onOpenSyncModal?.();
                           }}
-                          className="w-full text-left px-3.5 py-2 text-[#31393b] hover:text-[#000000] hover:bg-[#31393b]/5 flex items-center gap-2 font-medium cursor-pointer transition-colors"
+                          className="w-full text-left px-4 py-3 text-[#31393b] hover:text-[#000000] hover:bg-[#31393b]/5 flex items-center gap-2.5 font-medium cursor-pointer transition-colors"
                         >
-                          <CloudUpload className="w-4 h-4 text-[#e16236]" />
+                          <CloudUpload className="w-4 h-4 text-[#e16236] shrink-0" />
                           <span>Sync Data to Cloud (ส่งข้อมูลขึ้นคลาวด์)</span>
                         </button>
 
@@ -266,9 +267,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                             setShowUserMenu(false);
                             logout();
                           }}
-                          className="w-full text-left px-3.5 py-2 text-[#e16236] hover:bg-[#e16236]/8 flex items-center gap-2 font-semibold cursor-pointer transition-colors"
+                          className="w-full text-left px-4 py-3 text-[#e16236] hover:bg-[#e16236]/8 flex items-center gap-2.5 font-semibold cursor-pointer transition-colors"
                         >
-                          <LogOut className="w-4 h-4 text-[#e16236]" />
+                          <LogOut className="w-4 h-4 text-[#e16236] shrink-0" />
                           <span>ออกจากระบบ (Logout)</span>
                         </button>
                       </div>

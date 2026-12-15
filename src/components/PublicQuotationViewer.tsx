@@ -612,11 +612,11 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
       <div className="min-h-screen bg-[#ffffff] flex items-center justify-center text-[#000000] p-4">
         <div className="text-center space-y-3">
           <div className="w-10 h-10 border-3 border-[#e16236] border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-xs text-[#31393b] font-medium">
+          <p className="text-sm text-[#31393b] font-medium">
             กำลังเปิดเอกสารใบเสนอราคา...
           </p>
           {(bookingId || bookingCode || confirmationNumber || quotationNumber || quoteId) && (
-            <p className="text-[11px] font-mono text-[#e16236] font-semibold">
+            <p className="text-xs font-mono text-[#e16236] font-semibold">
               {bookingId || bookingCode || confirmationNumber || quotationNumber || quoteId}
             </p>
           )}
@@ -640,8 +640,8 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
           <div className="w-12 h-12 rounded-xl bg-[#e16236]/10 border border-[#e16236]/25 text-[#e16236] flex items-center justify-center mx-auto">
             <FileText className="w-6 h-6" />
           </div>
-          <div className="space-y-1.5">
-            <h2 className="text-base font-bold text-[#000000]">
+          <div className="space-y-2">
+            <h2 className="text-lg font-bold text-[#000000]">
               ยังไม่พบใบเสนอราคาสำหรับรายการนี้
             </h2>
             {requestedTags.length > 0 && (
@@ -649,43 +649,43 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
                 {requestedTags.map((tag) => (
                   <span
                     key={tag}
-                    className="text-xs font-mono text-[#31393b] bg-[#f8f9fa] border border-[#999ca3]/40 px-2.5 py-0.5 rounded-md inline-block"
+                    className="text-xs font-mono text-[#31393b] bg-[#f8f9fa] border border-[#999ca3]/40 px-2.5 py-1 rounded-md inline-block"
                   >
                     {tag}
                   </span>
                 ))}
               </div>
             )}
-            <p className="text-xs text-[#31393b] pt-1">
+            <p className="text-sm text-[#31393b] pt-1 leading-relaxed">
               ยังไม่พบใบเสนอราคาที่ตรงกับรหัสการจองนี้ หรือเอกสารยังไม่ได้ถูกบันทึกเชื่อมโยงเข้าระบบ
             </p>
           </div>
 
-          <div className="flex flex-col gap-2 pt-2">
+          <div className="flex flex-col gap-2.5 pt-2">
             {onCreateFromBooking && (bookingId || bookingCode || confirmationNumber) && (
               <button
                 type="button"
                 onClick={onCreateFromBooking}
-                className="w-full px-4 py-2.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                className="w-full px-4 py-2.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-xl text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors whitespace-nowrap"
               >
-                <Plus className="w-4 h-4" />
+                <Plus className="w-4 h-4 shrink-0" />
                 <span>ออกใบเสนอราคาสำหรับรายการจองนี้</span>
               </button>
             )}
             <button
               type="button"
               onClick={onBackHome}
-              className="w-full px-4 py-2.5 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              className="w-full px-4 py-2.5 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] rounded-xl text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors whitespace-nowrap"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-4 h-4 shrink-0" />
               <span>เข้าสู่ระบบ KX Quotation</span>
             </button>
             {callbackUrl && (
               <a
                 href={callbackUrl}
-                className="w-full px-4 py-2 border border-[#999ca3]/50 hover:bg-[#f8f9fa] text-[#31393b] rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 no-underline transition-colors"
+                className="w-full px-4 py-2.5 border border-[#999ca3]/50 hover:bg-[#f8f9fa] text-[#31393b] rounded-xl text-sm font-semibold flex items-center justify-center gap-2 no-underline transition-colors whitespace-nowrap"
               >
-                <ExternalLink className="w-3.5 h-3.5" />
+                <ExternalLink className="w-4 h-4 shrink-0" />
                 <span>กลับไปหน้าเดิม</span>
               </a>
             )}
@@ -698,47 +698,47 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
   return (
     <div className="min-h-screen bg-[#e9ecef] flex flex-col items-center print:bg-[#ffffff] print:m-0 print:p-0">
       {/* Top Sticky Bar (mobile & LINE In-App Browser friendly without overlapping document) */}
-      <div className="sticky top-0 left-0 right-0 w-full z-50 bg-[#31393b] text-[#ffffff] border-b border-[#999ca3]/25 px-3 sm:px-5 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2.5 no-print">
+      <div className="sticky top-0 left-0 right-0 w-full z-50 bg-[#31393b] text-[#ffffff] border-b border-[#999ca3]/25 px-3 sm:px-6 py-3 shadow-sm flex flex-wrap items-center justify-between gap-3.5 no-print">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={onBackHome}
-            className="flex items-center gap-1 px-2.5 py-1.5 bg-[#ffffff]/10 hover:bg-[#ffffff]/20 border border-[#999ca3]/25 rounded-lg text-xs font-medium transition-colors cursor-pointer shrink-0"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-[#ffffff]/10 hover:bg-[#ffffff]/20 border border-[#999ca3]/25 rounded-lg text-sm font-medium transition-colors cursor-pointer shrink-0 whitespace-nowrap"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-4 h-4 shrink-0" />
             <span>หน้าหลัก</span>
           </button>
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="font-mono font-bold text-sm text-[#ffffff] tabular-nums">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono font-bold text-base sm:text-[17px] text-[#ffffff] tabular-nums">
                 {resolvedQuotation.quoteNumber}
               </span>
               {(resolvedQuotation.bookingId ||
                 resolvedQuotation.bookingCode ||
                 resolvedQuotation.confirmationNumber) && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#e16236]/20 text-[#ffffff] border border-[#e16236]/40 font-mono text-[10px]">
-                  <BookmarkCheck className="w-3 h-3 text-[#e16236]" />
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-[#e16236]/20 text-[#ffffff] border border-[#e16236]/40 font-mono text-[13px] whitespace-nowrap">
+                  <BookmarkCheck className="w-3.5 h-3.5 text-[#e16236] shrink-0" />
                   {resolvedQuotation.confirmationNumber ||
                     resolvedQuotation.bookingCode ||
                     resolvedQuotation.bookingId}
                 </span>
               )}
             </div>
-            <div className="text-[11px] text-[#ffffff]/70 truncate max-w-xs sm:max-w-md">
+            <div className="text-[13px] text-[#ffffff]/80 truncate max-w-xs sm:max-w-md mt-0.5">
               {resolvedQuotation.jobTitle} · {resolvedQuotation.customer.name}
             </div>
           </div>
         </div>
 
         {/* Page Switcher */}
-        <div className="bg-[#000000]/25 border border-[#999ca3]/20 p-1 rounded-lg flex items-center text-xs">
+        <div className="bg-[#000000]/25 border border-[#999ca3]/20 p-1 rounded-lg flex flex-wrap items-center gap-1 text-sm">
           <button
             type="button"
             onClick={() => setActivePage('quotation')}
-            className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+            className={`px-3.5 py-1.5 rounded-md transition-colors cursor-pointer whitespace-nowrap ${
               activePage === 'quotation'
                 ? 'bg-[#ffffff] text-[#000000] font-semibold shadow-xs'
-                : 'text-[#ffffff]/75 hover:text-[#ffffff]'
+                : 'text-[#ffffff]/80 hover:text-[#ffffff]'
             }`}
           >
             หน้า 1
@@ -746,10 +746,10 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
           <button
             type="button"
             onClick={() => setActivePage('annex')}
-            className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+            className={`px-3.5 py-1.5 rounded-md transition-colors cursor-pointer whitespace-nowrap ${
               activePage === 'annex'
                 ? 'bg-[#ffffff] text-[#000000] font-semibold shadow-xs'
-                : 'text-[#ffffff]/75 hover:text-[#ffffff]'
+                : 'text-[#ffffff]/80 hover:text-[#ffffff]'
             }`}
           >
             หน้า 2
@@ -757,10 +757,10 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
           <button
             type="button"
             onClick={() => setActivePage('both')}
-            className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+            className={`px-3.5 py-1.5 rounded-md transition-colors cursor-pointer whitespace-nowrap ${
               activePage === 'both'
                 ? 'bg-[#ffffff] text-[#000000] font-semibold shadow-xs'
-                : 'text-[#ffffff]/75 hover:text-[#ffffff]'
+                : 'text-[#ffffff]/80 hover:text-[#ffffff]'
             }`}
           >
             ทั้ง 2 หน้า
@@ -768,20 +768,20 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
         </div>
 
         {/* Actions */}
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2.5 flex-wrap">
           <button
             type="button"
             onClick={handleCopyDocumentLink}
-            className="px-3 py-1.5 bg-[#ffffff]/10 hover:bg-[#ffffff]/20 border border-[#999ca3]/25 text-[#ffffff] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="px-3.5 py-2 bg-[#ffffff]/10 hover:bg-[#ffffff]/20 border border-[#999ca3]/25 text-[#ffffff] rounded-lg text-sm font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
           >
             {copiedLink ? (
               <>
-                <Check className="w-3.5 h-3.5 text-[#e16236]" />
+                <Check className="w-4 h-4 text-[#e16236] shrink-0" />
                 <span>คัดลอกแล้ว</span>
               </>
             ) : (
               <>
-                <Copy className="w-3.5 h-3.5" />
+                <Copy className="w-4 h-4 shrink-0" />
                 <span className="hidden md:inline">คัดลอกลิงก์</span>
               </>
             )}
@@ -790,9 +790,9 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
           <button
             type="button"
             onClick={() => onOpenInApp(resolvedQuotation)}
-            className="px-3 py-1.5 bg-[#ffffff]/10 hover:bg-[#ffffff]/20 border border-[#999ca3]/25 text-[#ffffff] rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+            className="px-3.5 py-2 bg-[#ffffff]/10 hover:bg-[#ffffff]/20 border border-[#999ca3]/25 text-[#ffffff] rounded-lg text-sm font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
           >
-            <Edit2 className="w-3.5 h-3.5" />
+            <Edit2 className="w-4 h-4 shrink-0" />
             <span>แก้ไขเอกสาร</span>
           </button>
 
@@ -801,9 +801,9 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
             target="_blank"
             rel="noopener noreferrer"
             onClick={handlePrintClick}
-            className="px-3.5 py-1.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] font-bold rounded-lg text-xs flex items-center gap-1.5 shadow-xs transition-all cursor-pointer no-underline"
+            className="px-4 py-2 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] font-bold rounded-lg text-sm flex items-center gap-1.5 shadow-xs transition-all cursor-pointer no-underline whitespace-nowrap"
           >
-            <Printer className="w-4 h-4" />
+            <Printer className="w-4 h-4 shrink-0" />
             <span>พิมพ์</span>
           </a>
 
@@ -812,10 +812,10 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
               href={drivePdfUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-3 py-1.5 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors no-underline"
+              className="px-3.5 py-2 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] rounded-lg text-sm font-bold flex items-center gap-1.5 transition-colors no-underline whitespace-nowrap"
               title="เปิดดูไฟล์ PDF บน Google Drive โดยตรง"
             >
-              <FileText className="w-3.5 h-3.5 text-[#e16236]" />
+              <FileText className="w-4 h-4 text-[#e16236] shrink-0" />
               <span>เปิด PDF (Drive)</span>
             </a>
           )}
@@ -824,12 +824,12 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
             type="button"
             onClick={handleDownloadPDF}
             disabled={isGeneratingPdf}
-            className="px-3 py-1.5 bg-[#ffffff]/10 hover:bg-[#ffffff]/20 border border-[#999ca3]/25 text-[#ffffff] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+            className="px-3.5 py-2 bg-[#ffffff]/10 hover:bg-[#ffffff]/20 border border-[#999ca3]/25 text-[#ffffff] rounded-lg text-sm font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             {isGeneratingPdf ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#e16236]" />
+              <Loader2 className="w-4 h-4 animate-spin text-[#e16236] shrink-0" />
             ) : (
-              <Download className="w-3.5 h-3.5" />
+              <Download className="w-4 h-4 shrink-0" />
             )}
             <span>ดาวน์โหลด PDF</span>
           </button>
@@ -837,9 +837,9 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
           {callbackUrl && (
             <a
               href={appendQuotationInfoToCallbackUrl(callbackUrl, resolvedQuotation)}
-              className="px-3 py-1.5 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#000000] rounded-lg text-xs font-bold flex items-center gap-1 transition-colors no-underline"
+              className="px-3.5 py-2 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#000000] rounded-lg text-sm font-bold flex items-center gap-1.5 transition-colors no-underline whitespace-nowrap"
             >
-              <ExternalLink className="w-3.5 h-3.5 text-[#e16236]" />
+              <ExternalLink className="w-4 h-4 text-[#e16236] shrink-0" />
               <span>กลับไป LINE OA KX</span>
             </a>
           )}
@@ -849,32 +849,32 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
       {/* Document Pages */}
       <div className="w-full max-w-4xl pt-4 sm:pt-6 pb-16 px-2 sm:px-4 flex flex-col items-center space-y-5 print:p-0 print:m-0 print:max-w-none print:space-y-0">
         {shortDocumentUrl && resolvedFromPersistentSource && (
-          <div className="w-full max-w-[820px] bg-[#ffffff] border border-[#999ca3]/40 text-[#000000] rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2.5 shadow-xs no-print">
+          <div className="w-full max-w-[820px] bg-[#ffffff] border border-[#999ca3]/40 text-[#000000] rounded-xl px-4 py-3.5 flex flex-col sm:flex-row sm:items-center gap-3.5 shadow-xs no-print">
             <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
               <Link2 className="w-4 h-4 text-[#e16236] shrink-0 mt-0.5 sm:mt-0" />
               <div className="min-w-0 flex-1">
-                <div className="text-[11px] font-semibold text-[#31393b] mb-0.5">
+                <div className="text-[13px] font-semibold text-[#31393b] mb-0.5">
                   ลิงก์ที่เชื่อมกับใบเสนอราคานี้:
                 </div>
-                <div className="font-mono text-[11px] sm:text-xs text-[#000000] break-all leading-relaxed select-all">
+                <div className="font-mono text-[13px] sm:text-sm text-[#000000] break-all leading-relaxed select-all">
                   {shortDocumentUrl}
                 </div>
               </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+            <div className="flex flex-wrap items-center gap-2 shrink-0 self-end sm:self-center">
               <button
                 type="button"
                 onClick={handleCopyDocumentLink}
-                className="px-2.5 py-1.5 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] border border-[#999ca3]/50 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                className="px-3.5 py-2 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] border border-[#999ca3]/50 rounded-lg text-[13px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
               >
                 {copiedLink ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-[#e16236]" />
+                    <Check className="w-4 h-4 text-[#e16236]" />
                     <span>คัดลอกแล้ว</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="w-3.5 h-3.5" />
+                    <Copy className="w-4 h-4" />
                     <span>คัดลอกลิงก์</span>
                   </>
                 )}
@@ -883,9 +883,9 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
                 href={versionedShortDocumentUrl || shortDocumentUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-2.5 py-1.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors no-underline whitespace-nowrap"
+                className="px-3.5 py-2 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-lg text-[13px] font-bold flex items-center gap-1.5 transition-colors no-underline whitespace-nowrap"
               >
-                <ExternalLink className="w-3.5 h-3.5" />
+                <ExternalLink className="w-4 h-4" />
                 <span>เปิดดูใบเสนอราคา</span>
               </a>
               {drivePdfUrl && (
@@ -893,9 +893,9 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
                   href={drivePdfUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-2.5 py-1.5 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors no-underline whitespace-nowrap"
+                  className="px-3.5 py-2 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] rounded-lg text-[13px] font-bold flex items-center gap-1.5 transition-colors no-underline whitespace-nowrap"
                 >
-                  <FileText className="w-3.5 h-3.5" />
+                  <FileText className="w-4 h-4" />
                   <span>เปิด PDF (Google Drive)</span>
                 </a>
               )}
@@ -904,12 +904,12 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
         )}
 
         {pdfError && (
-          <div className="w-full max-w-[820px] bg-[#ffffff] border border-[#e16236]/45 text-[#000000] rounded-xl px-4 py-2.5 text-xs flex items-center justify-between gap-2 no-print shadow-xs">
+          <div className="w-full max-w-[820px] bg-[#ffffff] border border-[#e16236]/45 text-[#000000] rounded-xl px-4 py-3 text-sm flex items-center justify-between gap-3 no-print shadow-xs">
             <span>{pdfError}</span>
             <button
               type="button"
               onClick={() => setPdfError('')}
-              className="text-[#e16236] hover:underline shrink-0 cursor-pointer font-semibold"
+              className="text-[#e16236] hover:underline shrink-0 cursor-pointer font-semibold whitespace-nowrap"
             >
               ปิด
             </button>
@@ -938,7 +938,7 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
                   resolvedQuotation.annexConfig?.fontFamily ||
                   resolvedQuotation.layoutSettings?.headerFontFamily ||
                   'Trirong',
-                fontSize: resolvedQuotation.annexConfig?.fontSize || 11,
+                fontSize: resolvedQuotation.annexConfig?.fontSize || 12,
                 logoUrl:
                   resolvedQuotation.annexConfig?.logoUrl || resolvedQuotation.logoUrl,
                 companyName: resolvedQuotation.annexConfig?.companyName,
@@ -983,7 +983,7 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
                 resolvedQuotation.annexConfig?.fontFamily ||
                 resolvedQuotation.layoutSettings?.headerFontFamily ||
                 'Trirong',
-              fontSize: resolvedQuotation.annexConfig?.fontSize || 11,
+              fontSize: resolvedQuotation.annexConfig?.fontSize || 12,
               logoUrl:
                 resolvedQuotation.annexConfig?.logoUrl || resolvedQuotation.logoUrl,
               companyName: resolvedQuotation.annexConfig?.companyName,

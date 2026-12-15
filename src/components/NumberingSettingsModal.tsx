@@ -69,43 +69,43 @@ export const NumberingSettingsModal: React.FC<NumberingSettingsModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#000000]/60 p-4 backdrop-blur-xs">
       <div className="bg-[#ffffff] rounded-2xl shadow-2xl border border-[#999ca3]/40 max-w-lg w-full overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
-        <div className="bg-[#31393b] text-[#ffffff] px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#e16236] text-[#ffffff] flex items-center justify-center font-bold">
-              <Hash className="w-4 h-4" />
+        <div className="bg-[#31393b] text-[#ffffff] px-6 py-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-lg bg-[#e16236] text-[#ffffff] flex items-center justify-center font-bold shrink-0">
+              <Hash className="w-5 h-5" />
             </div>
-            <div>
-              <h3 className="font-bold text-base">ตั้งค่าการรันเลขที่ใบเสนอราคาอัตโนมัติ</h3>
-              <p className="text-xs text-[#ffffff]/70">ระบบ Auto-Running Quotation Number</p>
+            <div className="min-w-0">
+              <h3 className="font-bold text-base sm:text-lg leading-snug">ตั้งค่าการรันเลขที่ใบเสนอราคาอัตโนมัติ</h3>
+              <p className="text-xs sm:text-[13px] text-[#ffffff]/75">ระบบ Auto-Running Quotation Number</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-[#ffffff]/70 hover:text-[#ffffff] rounded-lg transition-colors cursor-pointer"
+            className="p-1.5 text-[#ffffff]/70 hover:text-[#ffffff] rounded-lg transition-colors cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-6 space-y-5 text-xs max-h-[80vh] overflow-y-auto">
+        <div className="p-6 space-y-5 text-[13px] max-h-[80vh] overflow-y-auto">
           {/* Active Preview Banner */}
           <div className="bg-[#f8f9fa] border border-[#999ca3]/40 rounded-xl p-4">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <span className="text-[11px] font-semibold text-[#31393b] uppercase tracking-wider block">
+                <span className="text-xs font-semibold text-[#31393b] uppercase tracking-wider block">
                   เลขที่ใบเสนอราคาถัดไปที่จะออก (Next Running Number)
                 </span>
-                <span className="text-xl font-extrabold font-mono text-[#000000] mt-0.5 block tabular-nums">
+                <span className="text-2xl font-extrabold font-mono text-[#000000] mt-1 block tabular-nums">
                   {nextNumber}
                 </span>
               </div>
-              <span className="px-2.5 py-1 bg-[#e16236] text-[#ffffff] rounded-lg font-bold text-[11px] flex items-center gap-1 shrink-0">
+              <span className="px-3 py-1 bg-[#e16236] text-[#ffffff] rounded-lg font-bold text-xs flex items-center gap-1.5 shrink-0">
                 <Sparkles className="w-3.5 h-3.5" />
                 รันอัตโนมัติ
               </span>
             </div>
-            <p className="text-[11px] text-[#31393b] mt-2">
+            <p className="text-xs text-[#31393b] mt-2 leading-relaxed">
               คำนวณจากใบเสนอราคา {quotations.length} รายการที่มีอยู่ในระบบ และวันที่ปัจจุบัน
             </p>
           </div>
@@ -113,9 +113,9 @@ export const NumberingSettingsModal: React.FC<NumberingSettingsModalProps> = ({
           {/* Form Settings */}
           <div className="space-y-4">
             {/* Prefix, Digits & Start Sequence */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
               <div>
-                <label className="block font-semibold text-[#31393b] mb-1">
+                <label className="block text-[13px] font-semibold text-[#31393b] mb-1.5">
                   คำนำหน้า (Prefix)
                 </label>
                 <input
@@ -123,34 +123,34 @@ export const NumberingSettingsModal: React.FC<NumberingSettingsModalProps> = ({
                   value={settings.prefix}
                   onChange={(e) => setSettings({ ...settings, prefix: e.target.value.toUpperCase() })}
                   placeholder="KX"
-                  className="w-full px-3 py-2 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg font-mono font-bold text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] uppercase"
+                  className="w-full px-3 py-2 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg font-mono font-bold text-sm text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] uppercase"
                 />
-                <span className="text-[10px] text-[#999ca3] mt-1 block">
+                <span className="text-xs text-[#999ca3] mt-1 block">
                   เช่น KX, QT, INV
                 </span>
               </div>
 
               <div>
-                <label className="block font-semibold text-[#31393b] mb-1">
+                <label className="block text-[13px] font-semibold text-[#31393b] mb-1.5">
                   จำนวนหลักลำดับเลข
                 </label>
                 <select
                   value={settings.digits}
                   onChange={(e) => setSettings({ ...settings, digits: Number(e.target.value) })}
-                  className="w-full px-3 py-2 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
+                  className="w-full px-3 py-2 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-sm text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                 >
                   <option value={2}>2 หลัก (01, 02...)</option>
                   <option value={3}>3 หลัก (001, 002...) (KX)</option>
                   <option value={4}>4 หลัก (0001, 0002...)</option>
                   <option value={5}>5 หลัก (00001...)</option>
                 </select>
-                <span className="text-[10px] text-[#999ca3] mt-1 block">
+                <span className="text-xs text-[#999ca3] mt-1 block">
                   ความยาวเลขลำดับ เช่น 003
                 </span>
               </div>
 
               <div>
-                <label className="block font-semibold text-[#31393b] mb-1">
+                <label className="block text-[13px] font-semibold text-[#31393b] mb-1.5">
                   ลำดับเลขเริ่มต้น (Start)
                 </label>
                 <input
@@ -159,9 +159,9 @@ export const NumberingSettingsModal: React.FC<NumberingSettingsModalProps> = ({
                   max={99999}
                   value={settings.startSequence}
                   onChange={(e) => setSettings({ ...settings, startSequence: Math.max(1, parseInt(e.target.value) || 1) })}
-                  className="w-full px-3 py-2 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg font-mono font-bold text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
+                  className="w-full px-3 py-2 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg font-mono font-bold text-sm text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236]"
                 />
-                <span className="text-[10px] text-[#999ca3] mt-1 block">
+                <span className="text-xs text-[#999ca3] mt-1 block">
                   ค่าเริ่มต้นเมื่อเริ่มรอบใหม่
                 </span>
               </div>
@@ -169,7 +169,7 @@ export const NumberingSettingsModal: React.FC<NumberingSettingsModalProps> = ({
 
             {/* Format Pattern */}
             <div>
-              <label className="block font-semibold text-[#31393b] mb-1.5">
+              <label className="block text-[13px] font-semibold text-[#31393b] mb-2">
                 รูปแบบโครงสร้างเลขที่เอกสาร (Pattern Format)
               </label>
               <div className="grid grid-cols-1 gap-2">
@@ -198,13 +198,13 @@ export const NumberingSettingsModal: React.FC<NumberingSettingsModalProps> = ({
                 ].map((item) => (
                   <label
                     key={item.value}
-                    className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition-all ${
+                    className={`flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border cursor-pointer transition-all ${
                       settings.format === item.value
                         ? 'border-[#e16236] bg-[#e16236]/5 ring-1 ring-[#e16236]'
                         : 'border-[#999ca3]/40 hover:border-[#31393b] bg-[#ffffff]'
                     }`}
                   >
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <input
                         type="radio"
                         name="numbering_format"
@@ -213,17 +213,17 @@ export const NumberingSettingsModal: React.FC<NumberingSettingsModalProps> = ({
                         className="accent-[#e16236]"
                       />
                       <div>
-                        <div className="font-semibold text-[#000000] flex items-center gap-1.5">
+                        <div className="font-semibold text-[13px] text-[#000000] flex flex-wrap items-center gap-1.5">
                           <span>{item.label}</span>
                           {item.recommended && (
-                            <span className="text-[9px] bg-[#e16236] text-[#ffffff] px-1.5 py-0.5 rounded font-bold">
+                            <span className="text-xs bg-[#e16236] text-[#ffffff] px-2 py-0.5 rounded font-bold">
                               แนะนำ
                             </span>
                           )}
                         </div>
                       </div>
                     </div>
-                    <span className="font-mono font-bold text-[#31393b] bg-[#f8f9fa] px-2 py-0.5 rounded border border-[#999ca3]/35 text-[11px]">
+                    <span className="font-mono font-bold text-[#31393b] bg-[#f8f9fa] px-2.5 py-1 rounded border border-[#999ca3]/35 text-xs shrink-0">
                       {item.example}
                     </span>
                   </label>
@@ -233,10 +233,10 @@ export const NumberingSettingsModal: React.FC<NumberingSettingsModalProps> = ({
 
             {/* Reset Frequency */}
             <div>
-              <label className="block font-semibold text-[#31393b] mb-1.5">
+              <label className="block text-[13px] font-semibold text-[#31393b] mb-2">
                 เงื่อนไขการเริ่มนับ 1 ใหม่ (Sequence Reset Rule)
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {[
                   { value: 'monthly' as ResetFrequency, label: 'รีเซ็ตทุกเดือน', desc: 'ขึ้นเดือนใหม่เริ่ม 001' },
                   { value: 'yearly' as ResetFrequency, label: 'รีเซ็ตทุกปี', desc: 'ขึ้นปีใหม่เริ่ม 001' },
@@ -246,14 +246,14 @@ export const NumberingSettingsModal: React.FC<NumberingSettingsModalProps> = ({
                     key={freq.value}
                     type="button"
                     onClick={() => setSettings({ ...settings, resetFrequency: freq.value })}
-                    className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
+                    className={`p-3 rounded-lg border text-left transition-all cursor-pointer ${
                       settings.resetFrequency === freq.value
                         ? 'border-[#31393b] bg-[#31393b] text-[#ffffff] shadow-xs'
                         : 'border-[#999ca3]/40 hover:border-[#31393b] bg-[#ffffff] text-[#31393b]'
                     }`}
                   >
-                    <div className="font-bold text-xs">{freq.label}</div>
-                    <div className={`text-[10px] mt-0.5 ${settings.resetFrequency === freq.value ? 'text-[#ffffff]/75' : 'text-[#999ca3]'}`}>
+                    <div className="font-bold text-[13px]">{freq.label}</div>
+                    <div className={`text-xs mt-0.5 ${settings.resetFrequency === freq.value ? 'text-[#ffffff]/75' : 'text-[#999ca3]'}`}>
                       {freq.desc}
                     </div>
                   </button>
@@ -263,14 +263,14 @@ export const NumberingSettingsModal: React.FC<NumberingSettingsModalProps> = ({
 
             {/* Upcoming Previews */}
             <div>
-              <label className="block font-semibold text-[#31393b] mb-1.5">
+              <label className="block text-[13px] font-semibold text-[#31393b] mb-2">
                 ตัวอย่างลำดับ 5 เลขที่ถัดไป:
               </label>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {previews.map((item, idx) => (
                   <span
                     key={idx}
-                    className="font-mono text-[11px] px-2.5 py-1 bg-[#f8f9fa] border border-[#999ca3]/35 rounded-md text-[#000000] font-semibold tabular-nums"
+                    className="font-mono text-xs px-3 py-1 bg-[#f8f9fa] border border-[#999ca3]/35 rounded-md text-[#000000] font-semibold tabular-nums"
                   >
                     #{idx + 1}: {item}
                   </span>
@@ -281,28 +281,28 @@ export const NumberingSettingsModal: React.FC<NumberingSettingsModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="bg-[#f8f9fa] px-6 py-3.5 border-t border-[#999ca3]/30 flex items-center justify-between">
+        <div className="bg-[#f8f9fa] px-6 py-4 border-t border-[#999ca3]/30 flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
             onClick={handleResetDefault}
-            className="text-[#31393b] hover:text-[#000000] text-xs flex items-center gap-1 font-medium cursor-pointer"
+            className="text-[#31393b] hover:text-[#000000] text-[13px] flex items-center gap-1.5 font-medium cursor-pointer"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <RotateCcw className="w-4 h-4" />
             คืนค่าเริ่มต้น KX
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-[#ffffff] border border-[#999ca3]/50 hover:bg-[#f8f9fa] text-[#31393b] rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+              className="px-4 py-2 bg-[#ffffff] border border-[#999ca3]/50 hover:bg-[#f8f9fa] text-[#31393b] rounded-lg text-[13px] font-semibold transition-colors cursor-pointer"
             >
               ยกเลิก
             </button>
             <button
               type="button"
               onClick={handleSave}
-              className={`px-5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer ${
+              className={`px-5 py-2 rounded-lg text-[13px] font-bold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer ${
                 savedSuccess
                   ? 'bg-[#31393b] text-[#ffffff]'
                   : 'bg-[#e16236] hover:bg-[#c95128] text-[#ffffff]'

@@ -259,7 +259,7 @@ export interface AnnexConfig {
   section3Title?: string;
   finesList?: AnnexFineRow[];
   fontFamily?: string;
-  fontSize?: number; // in px (default 11.5)
+  fontSize?: number; // in px (default 12)
   headerFontFamily?: string;
   headerTitleFontSize?: number; // in px
   headerAlign?: 'left' | 'center' | 'right';
@@ -293,12 +293,12 @@ export const DEFAULT_LAYOUT_SETTINGS: QuotationLayoutSettings = {
   headerPaddingBottom: 0,
   headerMarginBottom: 12,
   headerFontFamily: 'Trirong',
-  headerTitleFontSize: 16,
-  headerSubtitleFontSize: 11,
-  headerCompanyFontSize: 11,
+  headerTitleFontSize: 18,
+  headerSubtitleFontSize: 12,
+  headerCompanyFontSize: 12,
   signatureHeight: 32,
   minEmptyRows: 10,
-  paymentTermsFontSize: 11,
+  paymentTermsFontSize: 12,
   paymentTermsAlign: 'left',
   paymentTermsLineHeight: 'normal',
   showLogo: true,
@@ -311,7 +311,7 @@ export const DEFAULT_LAYOUT_SETTINGS: QuotationLayoutSettings = {
   showCustomerInfo: true,     // แสดงกล่องข้อมูลลูกค้า
   paymentBoxHeight: 75.6,     // 2 ซม. (2 cm ≈ 75.6px ที่ 96 DPI)
   bankFontFamily: 'Trirong',
-  bankFontSize: 11,
+  bankFontSize: 12,
   bankTitleBold: true,
   bankLabelBold: true,
   bankDetailsBold: false,

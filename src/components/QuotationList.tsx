@@ -164,66 +164,66 @@ export const QuotationList: React.FC<QuotationListProps> = ({
     switch (status) {
       case 'DRAFT':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#31393b]/8 text-[#31393b]">
-            <Clock className="w-3 h-3" /> ร่าง
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[13px] font-medium bg-[#31393b]/8 text-[#31393b] whitespace-nowrap">
+            <Clock className="w-3.5 h-3.5" /> ร่าง
           </span>
         );
       case 'SENT':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#31393b]/10 text-[#000000] border border-[#999ca3]/40">
-            <Send className="w-3 h-3 text-[#31393b]" /> ส่งแล้ว
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[13px] font-medium bg-[#31393b]/10 text-[#000000] border border-[#999ca3]/40 whitespace-nowrap">
+            <Send className="w-3.5 h-3.5 text-[#31393b]" /> ส่งแล้ว
           </span>
         );
       case 'CONFIRMED':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#e16236]/12 text-[#e16236] border border-[#e16236]/30">
-            <FileCheck className="w-3 h-3" /> ลงนามแล้ว
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[13px] font-semibold bg-[#e16236]/12 text-[#e16236] border border-[#e16236]/30 whitespace-nowrap">
+            <FileCheck className="w-3.5 h-3.5" /> ลงนามแล้ว
           </span>
         );
       case 'PAID':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-            <Receipt className="w-3 h-3" /> ชำระแล้ว
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[13px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 whitespace-nowrap">
+            <Receipt className="w-3.5 h-3.5" /> ชำระแล้ว
           </span>
         );
       case 'COMPLETED':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#31393b] text-[#ffffff]">
-            <CheckCircle2 className="w-3 h-3" /> เสร็จสิ้น
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[13px] font-semibold bg-[#31393b] text-[#ffffff] whitespace-nowrap">
+            <CheckCircle2 className="w-3.5 h-3.5" /> เสร็จสิ้น
           </span>
         );
       case 'CANCELLED':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-rose-50 text-rose-700 border border-rose-200">
-            <XCircle className="w-3 h-3" /> ยกเลิก
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[13px] font-medium bg-rose-50 text-rose-700 border border-rose-200 whitespace-nowrap">
+            <XCircle className="w-3.5 h-3.5" /> ยกเลิก
           </span>
         );
     }
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {/* Top Search & Actions Bar */}
-      <div className="bg-[#ffffff] p-4 sm:p-5 rounded-xl border border-[#999ca3]/40 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-[#ffffff] p-4 sm:p-5 rounded-xl border border-[#999ca3]/40 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         {/* Search & Prepared By Filter */}
-        <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[260px]">
-          <div className="relative flex-1 min-w-[200px] max-w-md">
-            <Search className="w-4 h-4 absolute left-3.5 top-3 text-[#999ca3]" />
+        <div className="flex flex-wrap items-center gap-3 flex-1 min-w-0">
+          <div className="relative flex-1 min-w-[240px] max-w-md">
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#999ca3] pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="ค้นหาเลขที่ใบเสนอราคา, ลูกค้า, ชื่องาน..."
-              className="w-full pl-10 pr-4 py-2.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-xs text-[#000000] placeholder-[#999ca3] focus:outline-none focus:border-[#e16236] focus:ring-2 focus:ring-[#e16236]/15 transition-colors"
+              className="w-full pl-10 pr-4 py-2.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-[15px] text-[#000000] placeholder-[#999ca3] focus:outline-none focus:border-[#e16236] focus:ring-2 focus:ring-[#e16236]/15 transition-colors leading-normal"
             />
           </div>
 
           {/* Prepared By Dropdown + Manage Button */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <select
               value={preparedByFilter}
               onChange={(e) => setPreparedByFilter(e.target.value)}
-              className="px-3 py-2.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-xs font-semibold text-[#31393b] focus:outline-none focus:border-[#e16236] focus:ring-2 focus:ring-[#e16236]/15 cursor-pointer min-w-[155px]"
+              className="px-3.5 py-2.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-[15px] font-semibold text-[#31393b] focus:outline-none focus:border-[#e16236] focus:ring-2 focus:ring-[#e16236]/15 cursor-pointer min-w-[180px]"
             >
               <option value="ALL">ผู้จัดทำทั้งหมด</option>
               {preparedByOptions.map((name) => (
@@ -235,27 +235,27 @@ export const QuotationList: React.FC<QuotationListProps> = ({
             <button
               type="button"
               onClick={() => setIsManagePreparedByOpen(true)}
-              className="px-3 py-2.5 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] hover:text-[#000000] border border-[#999ca3]/55 hover:border-[#31393b] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="px-3.5 py-2.5 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] hover:text-[#000000] border border-[#999ca3]/55 hover:border-[#31393b] rounded-lg text-sm font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               title="เพิ่ม แก้ไข หรือลบรายชื่อผู้จัดทำ"
             >
-              <Settings className="w-3.5 h-3.5 text-[#31393b]" />
-              <span className="hidden sm:inline">จัดการ</span>
+              <Settings className="w-4 h-4 text-[#31393b] shrink-0" />
+              <span>จัดการ</span>
             </button>
           </div>
         </div>
 
         {/* Right Actions: Next Running Number Badge, Customer DB, & Create Button */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-start xl:justify-end gap-3 shrink-0">
           {/* Customer Database & Sync Button */}
           <button
             type="button"
             onClick={() => setIsCustomerSyncOpen(true)}
-            className="flex items-center gap-2 px-3 py-2 bg-[#ffffff] hover:bg-[#f8f9fa] border border-[#999ca3]/55 hover:border-[#31393b] rounded-lg text-xs font-semibold text-[#31393b] transition-colors cursor-pointer"
+            className="flex items-center gap-2 px-3.5 py-2.5 bg-[#ffffff] hover:bg-[#f8f9fa] border border-[#999ca3]/55 hover:border-[#31393b] rounded-lg text-sm font-semibold text-[#31393b] transition-colors cursor-pointer whitespace-nowrap shrink-0"
             title="จัดการฐานข้อมูลลูกค้า และซิงค์ข้อมูลจากลิงก์ Google Sheets"
           >
-            <Database className="w-3.5 h-3.5 text-[#31393b]" />
-            <span className="hidden sm:inline">ฐานข้อมูลลูกค้า</span>
-            <span className="text-[10.5px] font-mono tabular-nums px-1.5 py-0.2 bg-[#31393b]/8 text-[#31393b] rounded font-bold">
+            <Database className="w-4 h-4 text-[#31393b] shrink-0" />
+            <span>ฐานข้อมูลลูกค้า</span>
+            <span className="text-[13px] font-mono tabular-nums px-2.5 py-0.5 bg-[#31393b]/8 text-[#31393b] rounded-md font-bold leading-tight">
               {customers.length}
             </span>
           </button>
@@ -264,38 +264,38 @@ export const QuotationList: React.FC<QuotationListProps> = ({
           <button
             type="button"
             onClick={() => setIsNumberSettingsOpen(true)}
-            className="group flex items-center gap-2 px-3 py-1.5 bg-[#ffffff] hover:bg-[#f8f9fa] border border-[#999ca3]/55 hover:border-[#e16236] rounded-lg text-xs transition-colors cursor-pointer"
+            className="group flex items-center gap-2.5 px-4 py-2 bg-[#ffffff] hover:bg-[#f8f9fa] border border-[#999ca3]/55 hover:border-[#e16236] rounded-lg text-sm transition-colors cursor-pointer whitespace-nowrap shrink-0"
             title="คลิกเพื่อดูและตั้งค่าระบบรันเลขที่ใบเสนอราคาอัตโนมัติ"
           >
-            <Sparkles className="w-3.5 h-3.5 text-[#e16236] shrink-0" />
-            <div className="text-left">
-              <span className="text-[9.5px] text-[#31393b]/75 block font-medium leading-none mb-0.5">เลขรันถัดไป</span>
-              <span className="font-mono font-bold text-[#000000] leading-none tabular-nums">{nextQuoteNumber}</span>
+            <Sparkles className="w-4 h-4 text-[#e16236] shrink-0" />
+            <div className="text-left leading-snug">
+              <span className="text-[13px] text-[#31393b]/85 block font-semibold leading-tight">เลขรันถัดไป</span>
+              <span className="font-mono font-bold text-[15px] text-[#000000] leading-tight tabular-nums">{nextQuoteNumber}</span>
             </div>
-            <Settings className="w-3.5 h-3.5 text-[#999ca3] group-hover:text-[#31393b] ml-0.5" />
+            <Settings className="w-4 h-4 text-[#999ca3] group-hover:text-[#31393b] ml-0.5 shrink-0" />
           </button>
 
           {/* Create Button */}
           <button
             onClick={onCreateNew}
-            className="px-4 py-2.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            className="px-4.5 py-2.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-lg text-[15px] font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 shrink-0" />
             <span>สร้างใบเสนอราคาใหม่</span>
           </button>
         </div>
       </div>
 
       {/* Filter Tabs & Prepared By Filter Badge */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 text-sm sm:text-[15px]">
           {statusTabConfig.map((tab) => {
             const isActive = activeTab === tab.key;
             return (
               <button
                 key={tab.key}
                 onClick={() => setActiveTab(tab.key)}
-                className={`px-3.5 py-2 rounded-lg font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 cursor-pointer ${
+                className={`px-4 py-2.5 rounded-lg font-semibold whitespace-nowrap transition-colors flex items-center gap-2.5 cursor-pointer shrink-0 ${
                   isActive
                     ? 'bg-[#31393b] text-[#ffffff]'
                     : 'bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] border border-[#999ca3]/40 hover:border-[#31393b]'
@@ -303,7 +303,7 @@ export const QuotationList: React.FC<QuotationListProps> = ({
               >
                 <span>{tab.label}</span>
                 <span
-                  className={`text-[10.5px] px-1.5 py-0.2 rounded font-mono tabular-nums ${
+                  className={`text-[13px] px-2.5 py-0.5 rounded-md font-mono font-bold tabular-nums leading-tight ${
                     isActive ? 'bg-[#e16236] text-[#ffffff]' : 'bg-[#31393b]/8 text-[#31393b]'
                   }`}
                 >
@@ -315,11 +315,11 @@ export const QuotationList: React.FC<QuotationListProps> = ({
         </div>
 
         {preparedByFilter !== 'ALL' && (
-          <div className="flex items-center gap-2 text-xs bg-[#ffffff] text-[#31393b] px-3 py-1.5 rounded-lg border border-[#e16236]/45">
+          <div className="flex items-center gap-2 text-sm bg-[#ffffff] text-[#31393b] px-4 py-2 rounded-lg border border-[#e16236]/45">
             <span>แสดงเฉพาะผู้จัดทำ: <strong className="text-[#000000]">{preparedByFilter}</strong></span>
             <button
               onClick={() => setPreparedByFilter('ALL')}
-              className="text-[#e16236] hover:text-[#c95128] font-bold ml-1 cursor-pointer"
+              className="text-[#e16236] hover:text-[#c95128] font-bold ml-1 cursor-pointer text-base leading-none"
               title="ยกเลิกการกรองผู้จัดทำ"
             >
               ×
@@ -329,11 +329,11 @@ export const QuotationList: React.FC<QuotationListProps> = ({
       </div>
 
       {/* Quotation Cards Grid / List */}
-      <div className="grid grid-cols-1 gap-3">
+      <div className="grid grid-cols-1 gap-4">
         {isLoading ? (
           <div className="bg-[#ffffff] p-12 text-center rounded-xl border border-[#999ca3]/40 text-[#31393b] space-y-3">
             <div className="w-8 h-8 border-3 border-[#e16236] border-t-transparent rounded-full animate-spin mx-auto"></div>
-            <p className="text-xs text-[#31393b] font-medium">กำลังซิงค์ข้อมูลใบเสนอราคาจาก Firebase Cloud Firestore...</p>
+            <p className="text-[15px] text-[#31393b] font-medium">กำลังซิงค์ข้อมูลใบเสนอราคาจาก Firebase Cloud Firestore...</p>
           </div>
         ) : filteredQuotations.length === 0 ? (
           <div className="bg-[#ffffff] p-12 text-center rounded-xl border border-[#999ca3]/40 text-[#31393b] space-y-3">
@@ -341,14 +341,14 @@ export const QuotationList: React.FC<QuotationListProps> = ({
               <FileText className="w-7 h-7" />
             </div>
             <div>
-              <p className="text-sm font-semibold text-[#000000]">ไม่พบใบเสนอราคาที่ตรงกับเงื่อนไข</p>
-              <p className="text-xs text-[#31393b]/75 mt-1">ลองเปลี่ยนคำค้นหาหรือตัวกรองสถานะ/ผู้จัดทำ</p>
+              <p className="text-lg font-semibold text-[#000000]">ไม่พบใบเสนอราคาที่ตรงกับเงื่อนไข</p>
+              <p className="text-[15px] text-[#31393b]/75 mt-1">ลองเปลี่ยนคำค้นหาหรือตัวกรองสถานะ/ผู้จัดทำ</p>
             </div>
             {preparedByFilter !== 'ALL' && (
               <button
                 type="button"
                 onClick={() => setPreparedByFilter('ALL')}
-                className="px-3.5 py-2 bg-[#ffffff] hover:bg-[#f8f9fa] border border-[#999ca3]/50 text-[#31393b] rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                className="px-4 py-2.5 bg-[#ffffff] hover:bg-[#f8f9fa] border border-[#999ca3]/50 text-[#31393b] rounded-lg text-[15px] font-semibold transition-colors cursor-pointer"
               >
                 แสดงผู้จัดทำทั้งหมด
               </button>
@@ -363,28 +363,28 @@ export const QuotationList: React.FC<QuotationListProps> = ({
             return (
               <div
                 key={quotation.id}
-                className="bg-[#ffffff] rounded-xl border border-[#999ca3]/40 hover:border-[#31393b]/70 transition-colors p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                className="bg-[#ffffff] rounded-xl border border-[#999ca3]/40 hover:border-[#31393b]/70 transition-colors p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5"
               >
                 {/* Info Column */}
-                <div className="flex items-start gap-3.5 flex-1 min-w-0">
-                  <div className="w-10 h-10 rounded-lg bg-[#31393b]/6 border border-[#999ca3]/30 flex items-center justify-center shrink-0 text-[#31393b] font-mono text-xs font-bold">
+                <div className="flex items-start gap-4 flex-1 min-w-0">
+                  <div className="w-12 h-12 rounded-lg bg-[#31393b]/6 border border-[#999ca3]/30 flex items-center justify-center shrink-0 text-[#31393b] font-mono text-[15px] font-bold">
                     KX
                   </div>
 
-                  <div className="space-y-1.5 min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono font-bold text-[#000000] text-sm tabular-nums">
+                  <div className="space-y-2.5 min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="font-mono font-bold text-[#000000] text-lg tabular-nums">
                         {quotation.quoteNumber}
                       </span>
                       {getStatusBadge(quotation.status)}
 
                       {(quotation.bookingId || quotation.confirmationNumber) && (
                         <span
-                          className="text-[11px] font-mono font-medium text-[#31393b] inline-flex items-center gap-1"
+                          className="text-[13px] font-mono font-medium text-[#31393b] inline-flex items-center gap-1.5"
                           title={`เชื่อมโยงกับรายการจอง Booking ID: ${quotation.bookingId || '-'}`}
                         >
                           <span className="text-[#999ca3]" aria-hidden="true">·</span>
-                          <BookmarkCheck className="w-3.5 h-3.5 text-[#e16236]" />
+                          <BookmarkCheck className="w-4 h-4 text-[#e16236] shrink-0" />
                           <span>{quotation.confirmationNumber || quotation.bookingId}</span>
                         </span>
                       )}
@@ -392,10 +392,10 @@ export const QuotationList: React.FC<QuotationListProps> = ({
                       {quotation.paymentSlip && (
                         <button
                           onClick={() => onOpenSlipModal(quotation)}
-                          className="text-[11px] text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 hover:bg-emerald-100 flex items-center gap-1 transition-colors cursor-pointer font-medium"
+                          className="text-[13px] text-emerald-800 bg-emerald-50 px-3 py-1 rounded-md border border-emerald-200 hover:bg-emerald-100 flex items-center gap-1.5 transition-colors cursor-pointer font-medium whitespace-nowrap"
                           title="ดูหลักฐานสลิปโอนเงิน"
                         >
-                          <Receipt className="w-3 h-3" />
+                          <Receipt className="w-3.5 h-3.5" />
                           มีสลิปแนบ
                         </button>
                       )}
@@ -409,21 +409,21 @@ export const QuotationList: React.FC<QuotationListProps> = ({
                         return (
                           <button
                             onClick={() => onOpenStatusModal(quotation)}
-                            className="text-[11px] text-[#31393b] bg-[#f8f9fa] px-2 py-0.5 rounded-md border border-[#999ca3]/40 hover:border-[#31393b] flex items-center gap-1 transition-colors cursor-pointer font-medium"
+                            className="text-[13px] text-[#31393b] bg-[#f8f9fa] px-3 py-1 rounded-md border border-[#999ca3]/40 hover:border-[#31393b] flex items-center gap-1.5 transition-colors cursor-pointer font-medium whitespace-nowrap"
                             title={`มีไฟล์หรือลิ้งค์แนบในประวัติสถานะ ${totalAtt} รายการ`}
                           >
-                            <Paperclip className="w-3 h-3 text-[#e16236]" />
+                            <Paperclip className="w-3.5 h-3.5 text-[#e16236]" />
                             <span>{totalAtt} แนบ</span>
                           </button>
                         );
                       })()}
                     </div>
 
-                    <div className="text-xs sm:text-[13px] font-semibold text-[#000000] line-clamp-1">
+                    <div className="text-base sm:text-[17px] font-bold text-[#000000] leading-relaxed line-clamp-2">
                       {quotation.jobTitle}
                     </div>
 
-                    <div className="text-[11.5px] text-[#31393b]/80 flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <div className="text-sm text-[#31393b]/85 flex flex-wrap items-center gap-x-3 gap-y-1.5 leading-relaxed">
                       <span>ลูกค้า: <strong className="text-[#000000] font-semibold">{quotation.customer.name}</strong></span>
                       <span className="text-[#999ca3]" aria-hidden="true">·</span>
                       <span>ผู้จัดทำ: <strong className="text-[#31393b] font-semibold">{prepName}</strong></span>
@@ -451,19 +451,19 @@ export const QuotationList: React.FC<QuotationListProps> = ({
                 </div>
 
                 {/* Amount & Actions Column */}
-                <div className="flex flex-wrap items-center justify-between md:justify-end gap-4 shrink-0 pt-3 md:pt-0 border-t md:border-t-0 border-[#999ca3]/25">
-                  <div className="text-left md:text-right">
-                    <div className="text-[10.5px] text-[#31393b]/70">ยอดรวมสุทธิ</div>
-                    <div className="text-base font-bold font-mono tabular-nums text-[#000000]">
+                <div className="flex flex-wrap items-center justify-between lg:justify-end gap-4 shrink-0 pt-3.5 lg:pt-0 border-t lg:border-t-0 border-[#999ca3]/25">
+                  <div className="text-left lg:text-right">
+                    <div className="text-[13px] text-[#31393b]/75 mb-0.5 font-medium">ยอดรวมสุทธิ</div>
+                    <div className="text-xl font-bold font-mono tabular-nums text-[#000000]">
                       ฿{formatCurrency(total)}
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     {/* Status Update Button */}
                     <button
                       onClick={() => onOpenStatusModal(quotation)}
-                      className="px-3 py-2 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] border border-[#999ca3]/50 hover:border-[#31393b] rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                      className="px-4 py-2.5 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] border border-[#999ca3]/50 hover:border-[#31393b] rounded-lg text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
                       title="อัปเดตสถานะและแนบสลิป/ประวัติงาน"
                     >
                       อัปเดตสถานะ
@@ -474,10 +474,10 @@ export const QuotationList: React.FC<QuotationListProps> = ({
                         href={drivePdfUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="px-3 py-2 bg-[#ffffff] hover:bg-[#e16236]/8 text-[#31393b] hover:text-[#e16236] border border-[#999ca3]/50 hover:border-[#e16236] rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors no-underline whitespace-nowrap"
+                        className="px-4 py-2.5 bg-[#ffffff] hover:bg-[#e16236]/8 text-[#31393b] hover:text-[#e16236] border border-[#999ca3]/50 hover:border-[#e16236] rounded-lg text-sm font-semibold flex items-center gap-1.5 transition-colors no-underline whitespace-nowrap"
                         title="เปิดไฟล์ PDF จาก Google Drive โดยตรง"
                       >
-                        <ExternalLink className="w-3.5 h-3.5" />
+                        <ExternalLink className="w-4 h-4" />
                         <span>PDF (Drive)</span>
                       </a>
                     )}
@@ -485,7 +485,7 @@ export const QuotationList: React.FC<QuotationListProps> = ({
                     {/* View Button */}
                     <button
                       onClick={() => onSelectQuotation(quotation)}
-                      className="px-3.5 py-2 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                      className="px-4.5 py-2.5 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] rounded-lg text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
                     >
                       ดูเอกสาร
                     </button>
@@ -493,7 +493,7 @@ export const QuotationList: React.FC<QuotationListProps> = ({
                     {/* Action Direct Buttons */}
                     <button
                       onClick={() => onEditQuotation(quotation)}
-                      className="p-2 text-[#31393b] hover:text-[#e16236] hover:bg-[#e16236]/8 rounded-lg transition-colors cursor-pointer"
+                      className="p-2.5 text-[#31393b] hover:text-[#e16236] hover:bg-[#e16236]/8 rounded-lg transition-colors cursor-pointer"
                       title="แก้ไขใบเสนอราคา"
                     >
                       <Edit2 className="w-4 h-4" />
@@ -501,7 +501,7 @@ export const QuotationList: React.FC<QuotationListProps> = ({
 
                     <button
                       onClick={() => onDuplicateQuotation(quotation)}
-                      className="p-2 text-[#31393b] hover:text-[#000000] hover:bg-[#31393b]/8 rounded-lg transition-colors cursor-pointer"
+                      className="p-2.5 text-[#31393b] hover:text-[#000000] hover:bg-[#31393b]/8 rounded-lg transition-colors cursor-pointer"
                       title="คัดลอกสร้างใบใหม่"
                     >
                       <Copy className="w-4 h-4" />
@@ -509,7 +509,7 @@ export const QuotationList: React.FC<QuotationListProps> = ({
 
                     <button
                       onClick={() => onDeleteQuotation(quotation.id)}
-                      className="p-2 text-[#999ca3] hover:text-[#e16236] hover:bg-[#e16236]/8 rounded-lg transition-colors cursor-pointer"
+                      className="p-2.5 text-[#999ca3] hover:text-[#e16236] hover:bg-[#e16236]/8 rounded-lg transition-colors cursor-pointer"
                       title="ลบใบเสนอราคา"
                     >
                       <Trash2 className="w-4 h-4" />

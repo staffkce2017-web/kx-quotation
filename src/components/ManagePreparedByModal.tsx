@@ -375,16 +375,16 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#000000]/60 backdrop-blur-xs animate-fade-in">
       <div className="bg-[#ffffff] rounded-2xl shadow-2xl border border-[#999ca3]/40 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-scale-in">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[#999ca3]/25 flex items-center justify-between bg-[#31393b] text-[#ffffff]">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#e16236] text-[#ffffff] flex items-center justify-center shadow-xs">
+        <div className="px-6 py-4 border-b border-[#999ca3]/25 flex items-center justify-between gap-3 bg-[#31393b] text-[#ffffff]">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[#e16236] text-[#ffffff] flex items-center justify-center shadow-xs shrink-0">
               <Users className="w-5 h-5" />
             </div>
-            <div>
-              <h3 className="text-base font-bold text-[#ffffff]">
+            <div className="min-w-0">
+              <h3 className="text-base sm:text-lg font-bold text-[#ffffff] leading-snug">
                 จัดการรายชื่อผู้จัดทำและลายเซ็น (Prepared By Signers)
               </h3>
-              <p className="text-xs text-[#ffffff]/70">
+              <p className="text-xs sm:text-[13px] text-[#ffffff]/75 leading-relaxed">
                 แก้ไขชื่อ, ตำแหน่ง, อัปโหลดลายเซ็นใหม่ หรือลบรายชื่อที่ไม่ต้องการออก
               </p>
             </div>
@@ -392,7 +392,7 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-[#ffffff]/70 hover:text-[#ffffff] hover:bg-[#ffffff]/10 rounded-lg transition-colors cursor-pointer"
+            className="p-2 text-[#ffffff]/70 hover:text-[#ffffff] hover:bg-[#ffffff]/10 rounded-lg transition-colors cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -401,7 +401,7 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
         {/* Status Notification Toast */}
         {statusMsg && (
           <div
-            className={`px-4 py-2.5 text-xs font-semibold flex items-center gap-2 transition-all border-b ${
+            className={`px-5 py-3 text-[13px] font-semibold flex items-center gap-2 transition-all border-b ${
               statusMsg.type === 'success'
                 ? 'bg-[#f8f9fa] text-[#000000] border-[#999ca3]/35'
                 : 'bg-[#e16236]/10 text-[#000000] border-[#e16236]/40'
@@ -446,35 +446,35 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
         {/* Modal Body */}
         <div className="p-6 overflow-y-auto space-y-5 flex-1">
           {/* Top Action Bar: Add new or reset */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-[#999ca3]/25">
-            <span className="text-xs font-bold text-[#000000] flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-[#999ca3]/25">
+            <span className="text-sm font-bold text-[#000000] flex items-center gap-1.5">
               <span>รายชื่อทั้งหมด ({presets.length} คน)</span>
             </span>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => {
                   setIsAddingNew(!isAddingNew);
                   setShowResetConfirm(false);
                 }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer ${
+                className={`px-3.5 py-2 rounded-lg text-[13px] font-semibold flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer whitespace-nowrap ${
                   isAddingNew
                     ? 'bg-[#31393b] text-[#ffffff]'
                     : 'bg-[#e16236] hover:bg-[#c95128] text-[#ffffff]'
                 }`}
               >
-                {isAddingNew ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                {isAddingNew ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
                 <span>{isAddingNew ? 'ปิดฟอร์มเพิ่ม' : 'เพิ่มผู้จัดทำใหม่'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleResetToDefault}
-                className="px-2.5 py-1.5 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] hover:text-[#000000] rounded-lg text-xs font-medium border border-[#999ca3]/50 transition-colors flex items-center gap-1 cursor-pointer"
+                className="px-3 py-2 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] hover:text-[#000000] rounded-lg text-[13px] font-medium border border-[#999ca3]/50 transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 title="รีเซ็ตกลับเป็นรายชื่อเริ่มต้นของอาคาร KX"
               >
-                <RotateCcw className="w-3 h-3 text-[#31393b]" />
+                <RotateCcw className="w-3.5 h-3.5 text-[#31393b]" />
                 <span>รีเซ็ตมาตรฐาน</span>
               </button>
             </div>
@@ -482,16 +482,16 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
 
           {/* Reset Confirmation Prompt Banner */}
           {showResetConfirm && (
-            <div className="p-3.5 bg-[#f8f9fa] border border-[#e16236]/45 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#000000] animate-fade-in shadow-2xs">
-              <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-full bg-[#e16236]/12 flex items-center justify-center shrink-0">
+            <div className="p-4 bg-[#f8f9fa] border border-[#e16236]/45 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[13px] text-[#000000] animate-fade-in shadow-2xs">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-full bg-[#e16236]/12 flex items-center justify-center shrink-0">
                   <RotateCcw className="w-4 h-4 text-[#e16236]" />
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-[#000000]">
+                  <p className="text-[13px] font-bold text-[#000000]">
                     ต้องการรีเซ็ตรายชื่อผู้จัดทำกลับเป็นค่ามาตรฐานหรือไม่?
                   </p>
-                  <p className="text-[11px] text-[#31393b]">
+                  <p className="text-xs text-[#31393b] mt-0.5 leading-relaxed">
                     ระบบจะกู้คืนรายชื่อเริ่มต้นทั้ง 8 ท่านของอาคาร KX (พจนา, นุ้ค, บุ๊ค, ติ๊ก, มด, วาสนา, ชลธิชา, ณัฐพงษ์)
                   </p>
                 </div>
@@ -500,14 +500,14 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowResetConfirm(false)}
-                  className="px-3 py-1.5 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] text-xs font-medium rounded-lg border border-[#999ca3]/50 shadow-2xs transition-colors cursor-pointer"
+                  className="px-3.5 py-2 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] text-[13px] font-medium rounded-lg border border-[#999ca3]/50 shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="button"
                   onClick={handleConfirmReset}
-                  className="px-3.5 py-1.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] text-xs font-bold rounded-lg shadow-2xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="px-4 py-2 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] text-[13px] font-bold rounded-lg shadow-2xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>ยืนยันรีเซ็ต</span>
@@ -518,18 +518,18 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
 
           {/* Add New Signer Form (Collapsible) */}
           {isAddingNew && (
-            <div className="p-4 bg-[#f8f9fa] border border-[#999ca3]/40 rounded-xl space-y-3 animate-fade-in">
-              <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold text-[#000000] flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[#e16236]" />
+            <div className="p-4 bg-[#f8f9fa] border border-[#999ca3]/40 rounded-xl space-y-3.5 animate-fade-in">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-sm font-bold text-[#000000] flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-[#e16236]" />
                   <span>เพิ่มผู้จัดทำคนใหม่</span>
                 </h4>
-                <span className="text-[10px] text-[#31393b] font-medium">ระบบจะสร้างลายเซ็นหมึกน้ำเงินอัตโนมัติ</span>
+                <span className="text-xs text-[#31393b] font-medium">ระบบจะสร้างลายเซ็นหมึกน้ำเงินอัตโนมัติ</span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-sm">
                 <div>
-                  <label className="block text-[11px] font-semibold text-[#31393b] mb-1">
+                  <label className="block text-[13px] font-semibold text-[#31393b] mb-1.5">
                     ชื่อ-นามสกุล หรือชื่อฝ่ายขาย <span className="text-[#e16236]">*</span>
                   </label>
                   <input
@@ -537,12 +537,12 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
                     placeholder="เช่น คุณน้ำ (ฝ่ายขาย)"
-                    className="w-full px-3 py-1.5 bg-[#ffffff] text-[#000000] border border-[#999ca3]/55 rounded-lg text-xs focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none"
+                    className="w-full px-3.5 py-2 bg-[#ffffff] text-[#000000] border border-[#999ca3]/55 rounded-lg text-sm focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-[#31393b] mb-1">
+                  <label className="block text-[13px] font-semibold text-[#31393b] mb-1.5">
                     ตำแหน่งงาน
                   </label>
                   <input
@@ -550,20 +550,20 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
                     value={newRole}
                     onChange={(e) => setNewRole(e.target.value)}
                     placeholder="เช่น เจ้าหน้าที่ฝ่ายขายและการตลาด"
-                    className="w-full px-3 py-1.5 bg-[#ffffff] text-[#000000] border border-[#999ca3]/55 rounded-lg text-xs focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none"
+                    className="w-full px-3.5 py-2 bg-[#ffffff] text-[#000000] border border-[#999ca3]/55 rounded-lg text-sm focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none"
                   />
                 </div>
               </div>
 
               {/* Signature method for new signer */}
-              <div className="pt-2 border-t border-[#999ca3]/25 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-medium text-[#31393b]">รูปลายเซ็น:</span>
-                  <div className="flex items-center gap-1 bg-[#ffffff] p-0.5 rounded-lg border border-[#999ca3]/40 text-xs">
+              <div className="pt-2.5 border-t border-[#999ca3]/25 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[13px] font-medium text-[#31393b]">รูปลายเซ็น:</span>
+                  <div className="flex items-center gap-1 bg-[#ffffff] p-1 rounded-lg border border-[#999ca3]/40 text-xs">
                     <button
                       type="button"
                       onClick={() => setNewSigMode('auto')}
-                      className={`px-2 py-0.5 rounded text-[11px] font-medium transition-all cursor-pointer ${
+                      className={`px-2.5 py-1 rounded text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
                         newSigMode === 'auto'
                           ? 'bg-[#31393b] text-[#ffffff] font-bold'
                           : 'text-[#31393b] hover:text-[#000000]'
@@ -577,7 +577,7 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
                         setNewSigMode('upload');
                         newFileInputRef.current?.click();
                       }}
-                      className={`px-2 py-0.5 rounded text-[11px] font-medium transition-all cursor-pointer ${
+                      className={`px-2.5 py-1 rounded text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
                         newSigMode === 'upload'
                           ? 'bg-[#31393b] text-[#ffffff] font-bold'
                           : 'text-[#31393b] hover:text-[#000000]'
@@ -588,8 +588,8 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
                   </div>
 
                   {newSigMode === 'upload' && newSigUrl && (
-                    <div className="h-7 px-2 bg-[#ffffff] border border-[#999ca3]/40 rounded flex items-center shadow-2xs">
-                      <img src={newSigUrl} alt="New Signature" className="h-5 max-w-[60px] object-contain" />
+                    <div className="h-8 px-2.5 bg-[#ffffff] border border-[#999ca3]/40 rounded flex items-center shadow-2xs">
+                      <img src={newSigUrl} alt="New Signature" className="h-6 max-w-[68px] object-contain" />
                     </div>
                   )}
                 </div>
@@ -598,7 +598,7 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsAddingNew(false)}
-                    className="px-3 py-1 text-xs text-[#31393b] hover:text-[#000000] cursor-pointer"
+                    className="px-3.5 py-2 text-[13px] text-[#31393b] hover:text-[#000000] cursor-pointer"
                   >
                     ยกเลิก
                   </button>
@@ -606,7 +606,7 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
                     type="button"
                     onClick={handleAddNewSigner}
                     disabled={!newName.trim()}
-                    className="px-4 py-1.5 bg-[#e16236] hover:bg-[#c95128] disabled:opacity-50 text-[#ffffff] rounded-lg text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                    className="px-4 py-2 bg-[#e16236] hover:bg-[#c95128] disabled:opacity-50 text-[#ffffff] rounded-lg text-[13px] font-semibold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
                   >
                     บันทึกเพิ่มลงรายชื่อ
                   </button>
@@ -629,7 +629,7 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
               return (
                 <div
                   key={`${preset.name}-${index}`}
-                  className={`p-3.5 rounded-xl border transition-all ${
+                  className={`p-4 rounded-xl border transition-all ${
                     isPendingDelete
                       ? 'bg-[#e16236]/5 border-[#e16236] ring-1 ring-[#e16236]/40'
                       : isSelected
@@ -640,15 +640,15 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
                   {isPendingDelete ? (
                     // Inline Delete Confirmation Bar
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-full bg-[#e16236]/12 text-[#e16236] flex items-center justify-center shrink-0">
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-full bg-[#e16236]/12 text-[#e16236] flex items-center justify-center shrink-0">
                           <AlertTriangle className="w-4 h-4 text-[#e16236]" />
                         </div>
                         <div>
-                          <p className="text-xs font-bold text-[#000000]">
+                          <p className="text-[13px] font-bold text-[#000000]">
                             ต้องการลบ "{preset.name}" ออกจากรายชื่อผู้จัดทำใช่หรือไม่?
                           </p>
-                          <p className="text-[11px] text-[#31393b]">
+                          <p className="text-xs text-[#31393b] mt-0.5">
                             หากลบ รายชื่อนี้จะไม่ปรากฏในรายการผู้จัดทำอีก
                           </p>
                         </div>
@@ -658,14 +658,14 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
                         <button
                           type="button"
                           onClick={handleCancelDelete}
-                          className="px-3 py-1.5 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] text-xs font-medium rounded-lg border border-[#999ca3]/50 shadow-2xs transition-colors cursor-pointer"
+                          className="px-3.5 py-2 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] text-[13px] font-medium rounded-lg border border-[#999ca3]/50 shadow-2xs transition-colors cursor-pointer"
                         >
                           ยกเลิก
                         </button>
                         <button
                           type="button"
                           onClick={() => handleConfirmDelete(index)}
-                          className="px-3.5 py-1.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] text-xs font-bold rounded-lg shadow-2xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                          className="px-4 py-2 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] text-[13px] font-bold rounded-lg shadow-2xs flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                           <span>ยืนยันลบ</span>
@@ -674,53 +674,53 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
                     </div>
                   ) : isEditing ? (
                     // Edit Mode Form
-                    <div className="space-y-3 animate-fade-in">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-[#000000] flex items-center gap-1.5">
-                          <Edit3 className="w-3.5 h-3.5 text-[#e16236]" />
+                    <div className="space-y-3.5 animate-fade-in">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-sm font-bold text-[#000000] flex items-center gap-1.5">
+                          <Edit3 className="w-4 h-4 text-[#e16236]" />
                           <span>กำลังแก้ไข: {preset.name}</span>
                         </span>
-                        <span className="text-[10px] text-[#31393b]">กดบันทึกเพื่ออัปเดต</span>
+                        <span className="text-xs text-[#31393b]">กดบันทึกเพื่ออัปเดต</span>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-sm">
                         <div>
-                          <label className="block text-[10.5px] font-semibold text-[#31393b] mb-0.5">
+                          <label className="block text-xs font-semibold text-[#31393b] mb-1">
                             ชื่อ-นามสกุล:
                           </label>
                           <input
                             type="text"
                             value={editName}
                             onChange={(e) => setEditName(e.target.value)}
-                            className="w-full px-2.5 py-1.5 bg-[#ffffff] text-[#000000] border border-[#999ca3]/55 rounded-lg text-xs focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none"
+                            className="w-full px-3 py-2 bg-[#ffffff] text-[#000000] border border-[#999ca3]/55 rounded-lg text-sm focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none"
                           />
                         </div>
                         <div>
-                          <label className="block text-[10.5px] font-semibold text-[#31393b] mb-0.5">
+                          <label className="block text-xs font-semibold text-[#31393b] mb-1">
                             ตำแหน่ง:
                           </label>
                           <input
                             type="text"
                             value={editRole}
                             onChange={(e) => setEditRole(e.target.value)}
-                            className="w-full px-2.5 py-1.5 bg-[#ffffff] text-[#000000] border border-[#999ca3]/55 rounded-lg text-xs focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none"
+                            className="w-full px-3 py-2 bg-[#ffffff] text-[#000000] border border-[#999ca3]/55 rounded-lg text-sm focus:border-[#e16236] focus:ring-1 focus:ring-[#e16236] focus:outline-none"
                           />
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#999ca3]/25">
+                      <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2.5 border-t border-[#999ca3]/25">
                         <div className="flex flex-wrap items-center gap-2">
                           {editSigUrl && (
-                            <div className="h-8 px-2 bg-[#f8f9fa] border border-[#999ca3]/40 rounded flex items-center justify-center">
-                              <img src={editSigUrl} alt="Preview" className="h-6 max-w-[70px] object-contain" />
+                            <div className="h-9 px-2.5 bg-[#f8f9fa] border border-[#999ca3]/40 rounded flex items-center justify-center">
+                              <img src={editSigUrl} alt="Preview" className="h-7 max-w-[75px] object-contain" />
                             </div>
                           )}
                           <button
                             type="button"
                             onClick={() => editFileInputRef.current?.click()}
-                            className="px-2 py-1 text-[11px] bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] rounded border border-[#999ca3]/45 flex items-center gap-1 cursor-pointer"
+                            className="px-3 py-1.5 text-xs bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] rounded-lg border border-[#999ca3]/45 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                           >
-                            <Upload className="w-3 h-3" />
+                            <Upload className="w-3.5 h-3.5" />
                             <span>อัปโหลดภาพลายเซ็น</span>
                           </button>
                           <button
@@ -730,9 +730,9 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
                               setEditSigUrl(newSvg);
                               showNotification('สร้างลายเซ็นใหม่เรียบร้อย กด "บันทึก" เพื่อยืนยัน');
                             }}
-                            className="text-[11px] text-[#e16236] hover:underline flex items-center gap-1 cursor-pointer"
+                            className="text-xs text-[#e16236] hover:underline flex items-center gap-1 cursor-pointer font-medium"
                           >
-                            <Sparkles className="w-3 h-3 text-[#e16236]" />
+                            <Sparkles className="w-3.5 h-3.5 text-[#e16236]" />
                             <span>สร้างลายเซ็นอัตโนมัติตามชื่อใหม่</span>
                           </button>
                         </div>
@@ -741,16 +741,16 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
                           <button
                             type="button"
                             onClick={handleCancelEdit}
-                            className="px-3 py-1 text-xs text-[#31393b] hover:text-[#000000] cursor-pointer"
+                            className="px-3.5 py-1.5 text-[13px] text-[#31393b] hover:text-[#000000] cursor-pointer"
                           >
                             ยกเลิก
                           </button>
                           <button
                             type="button"
                             onClick={() => handleSaveEdit(index)}
-                            className="px-3 py-1 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                            className="px-4 py-1.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-lg text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer"
                           >
-                            <Save className="w-3 h-3" />
+                            <Save className="w-3.5 h-3.5" />
                             <span>บันทึก</span>
                           </button>
                         </div>
@@ -761,7 +761,7 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       {/* Name & Role info */}
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className={`w-8 h-8 rounded-full font-bold flex items-center justify-center shrink-0 text-xs ${
+                        <div className={`w-9 h-9 rounded-full font-bold flex items-center justify-center shrink-0 text-sm ${
                           isSelected
                             ? 'bg-[#e16236] text-[#ffffff]'
                             : 'bg-[#31393b] text-[#ffffff]'
@@ -769,17 +769,17 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
                           {preset.name.charAt(0) || 'K'}
                         </div>
                         <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-[#000000] text-xs truncate">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-[#000000] text-sm truncate">
                               {preset.name}
                             </span>
                             {isSelected && (
-                              <span className="text-[10px] bg-[#e16236] text-[#ffffff] font-semibold px-2 py-0.5 rounded shrink-0">
+                              <span className="text-xs bg-[#e16236] text-[#ffffff] font-semibold px-2 py-0.5 rounded shrink-0">
                                 ✓ กำลังเลือกใช้
                               </span>
                             )}
                           </div>
-                          <p className="text-[11px] text-[#31393b] truncate">
+                          <p className="text-xs text-[#31393b] truncate mt-0.5">
                             {preset.role || 'เจ้าหน้าที่ฝ่ายขายและการตลาด'}
                           </p>
                         </div>
@@ -789,7 +789,7 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
                       <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#999ca3]/25">
                         {/* Signature preview box */}
                         <div
-                          className="h-9 px-2 bg-[#f8f9fa] border border-[#999ca3]/40 rounded-md flex items-center justify-center shadow-2xs group relative cursor-pointer"
+                          className="h-10 px-2.5 bg-[#f8f9fa] border border-[#999ca3]/40 rounded-md flex items-center justify-center shadow-2xs group relative cursor-pointer"
                           title="คลิกเพื่ออัปโหลดเปลี่ยนรูปภาพลายเซ็น"
                           onClick={() => handleUploadClick(index)}
                         >
@@ -797,12 +797,12 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
                             <img
                               src={preset.signatureUrl}
                               alt={preset.name}
-                              className="h-7 max-w-[80px] object-contain"
+                              className="h-8 max-w-[88px] object-contain"
                             />
                           ) : (
-                            <span className="text-[10px] text-[#999ca3]">ไม่มีลายเซ็น</span>
+                            <span className="text-xs text-[#999ca3]">ไม่มีลายเซ็น</span>
                           )}
-                          <div className="absolute inset-0 bg-[#31393b]/80 rounded-md opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-[#ffffff] text-[9px] font-medium">
+                          <div className="absolute inset-0 bg-[#31393b]/85 rounded-md opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-[#ffffff] text-xs font-medium">
                             เปลี่ยนรูป
                           </div>
                         </div>
@@ -813,30 +813,30 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
                           <button
                             type="button"
                             onClick={() => handleUploadClick(index)}
-                            className="p-1.5 text-[#31393b] hover:text-[#e16236] hover:bg-[#f8f9fa] rounded-lg transition-colors cursor-pointer"
+                            className="p-2 text-[#31393b] hover:text-[#e16236] hover:bg-[#f8f9fa] rounded-lg transition-colors cursor-pointer"
                             title="อัปโหลดไฟล์รูปลายเซ็นใหม่ (ระบบจะตัดพื้นหลังและแปลงเป็นหมึกน้ำเงินอัตโนมัติ)"
                           >
-                            <Upload className="w-3.5 h-3.5" />
+                            <Upload className="w-4 h-4" />
                           </button>
 
                           {/* Re-generate auto blue SVG signature button */}
                           <button
                             type="button"
                             onClick={() => handleRegenerateSignature(index, preset.name)}
-                            className="p-1.5 text-[#31393b] hover:text-[#e16236] hover:bg-[#f8f9fa] rounded-lg transition-colors cursor-pointer"
+                            className="p-2 text-[#31393b] hover:text-[#e16236] hover:bg-[#f8f9fa] rounded-lg transition-colors cursor-pointer"
                             title="สร้างลายเซ็นเขียนหมึกน้ำเงินอัตโนมัติตามชื่อนี้"
                           >
-                            <Sparkles className="w-3.5 h-3.5 text-[#e16236]" />
+                            <Sparkles className="w-4 h-4 text-[#e16236]" />
                           </button>
 
                           {/* Edit Name & Role */}
                           <button
                             type="button"
                             onClick={() => handleStartEdit(index)}
-                            className="p-1.5 text-[#31393b] hover:text-[#000000] hover:bg-[#f8f9fa] rounded-lg transition-colors cursor-pointer"
+                            className="p-2 text-[#31393b] hover:text-[#000000] hover:bg-[#f8f9fa] rounded-lg transition-colors cursor-pointer"
                             title="แก้ไขชื่อและตำแหน่ง"
                           >
-                            <Edit3 className="w-3.5 h-3.5" />
+                            <Edit3 className="w-4 h-4" />
                           </button>
 
                           {/* Delete signer */}
@@ -844,10 +844,10 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
                             type="button"
                             onClick={() => handleRequestDelete(index)}
                             disabled={presets.length <= 1}
-                            className="p-1.5 text-[#999ca3] hover:text-[#e16236] hover:bg-[#e16236]/10 disabled:opacity-30 rounded-lg transition-colors cursor-pointer"
+                            className="p-2 text-[#999ca3] hover:text-[#e16236] hover:bg-[#e16236]/10 disabled:opacity-30 rounded-lg transition-colors cursor-pointer"
                             title={presets.length <= 1 ? 'ต้องมีอย่างน้อย 1 รายชื่อ' : `ลบ "${preset.name}" ออก`}
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-4 h-4" />
                           </button>
 
                           {/* Select as active button */}
@@ -858,7 +858,7 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
                                 onSelectPerson(preset);
                                 showNotification(`เลือก "${preset.name}" เป็นผู้จัดทำเอกสารแล้ว`);
                               }}
-                              className="ml-1 px-2.5 py-1 bg-[#ffffff] hover:bg-[#e16236] text-[#31393b] hover:text-[#ffffff] border border-[#999ca3]/50 hover:border-[#e16236] rounded-lg text-[11px] font-semibold transition-colors shadow-2xs cursor-pointer"
+                              className="ml-1 px-3 py-1.5 bg-[#ffffff] hover:bg-[#e16236] text-[#31393b] hover:text-[#ffffff] border border-[#999ca3]/50 hover:border-[#e16236] rounded-lg text-xs font-semibold transition-colors shadow-2xs cursor-pointer whitespace-nowrap"
                             >
                               เลือกใช้
                             </button>
@@ -874,15 +874,15 @@ export const ManagePreparedByModal: React.FC<ManagePreparedByModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 border-t border-[#999ca3]/30 bg-[#f8f9fa] flex items-center justify-between">
-          <div className="text-[11px] text-[#31393b]">
+        <div className="px-6 py-4 border-t border-[#999ca3]/30 bg-[#f8f9fa] flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs text-[#31393b]">
             <span>ข้อมูลจะถูกบันทึกจำไว้ในเครื่องนี้อัตโนมัติ</span>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] rounded-xl text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+            className="px-5 py-2.5 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] rounded-xl text-sm font-semibold shadow-xs transition-colors cursor-pointer"
           >
             เสร็จสิ้น (เรียบร้อย)
           </button>
