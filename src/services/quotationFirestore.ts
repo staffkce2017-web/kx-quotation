@@ -1107,6 +1107,35 @@ export async function findQuotationAcrossAllSources(
     if (cachedLookup && cachedLookup.expiresAt > Date.now()) {
       return cachedLookup.result;
     }
+    // Local-first tombstone short-circuit: never waste network transfer if booking/quote is already cancelled locally
+    const localTombstones = [...loadPersistedTombstones(), ...lastServerDeletedTombstones];
+    if (localTombstones.length > 0 && hasPrimaryKey) {
+      const targetShape = {
+        id: cleanQuoteId,
+        quotationId: cleanQuoteId,
+        quoteNumber: cleanQuoteNum,
+        quotationNumber: cleanQuoteNum,
+        bookingId: cleanBookingId,
+        bookingCode: cleanBookingCode,
+        confirmationNumber: cleanConfirm,
+      };
+      const matchedTombstone = localTombstones.find((t) =>
+        isQuotationBlockedByTombstone(targetShape, t)
+      );
+      if (matchedTombstone) {
+        const cancelResult: FindQuotationResult = {
+          quotation: null,
+          record: null,
+          syncedPrefill: null,
+          bookingCancelledOrDeleted: matchedTombstone,
+        };
+        findSourceCache.set(lookupCacheKey, {
+          expiresAt: Date.now() + LOOKUP_CACHE_TTL_MS,
+          result: cancelResult,
+        });
+        return cancelResult;
+      }
+    }
     const existingInFlight = findSourceInFlight.get(lookupCacheKey);
     if (existingInFlight) {
       return existingInFlight;
@@ -1658,13 +1687,31 @@ export async function findQuotationAcrossAllSources(
   await Promise.all(tasks);
 
   const activeTombstones = [...loadPersistedTombstones(), ...lastServerDeletedTombstones];
+  let blockedRemoteMatch: QuotationDeleteNotification | null = null;
   const filterBlocked = (list: Quotation[]) =>
-    list.filter(
-      (q) =>
-        !hasExplicitCancelledBookingMarker(q) &&
-        (activeTombstones.length === 0 ||
-          !activeTombstones.some((t) => isQuotationBlockedByTombstone(q, t)))
-    );
+    list.filter((q) => {
+      if (hasExplicitCancelledBookingMarker(q)) {
+        if (!blockedRemoteMatch) {
+          blockedRemoteMatch = {
+            quotationId: q.id,
+            bookingId: q.bookingId || cleanBookingId,
+            bookingCode: q.bookingCode || cleanBookingCode,
+            confirmationNumber: q.confirmationNumber || cleanConfirm,
+            quotationNumber: isRealQuotationNumberToken(q.quoteNumber) ? q.quoteNumber : cleanQuoteNum,
+            reason: 'booking_cancelled',
+          };
+        }
+        return false;
+      }
+      if (activeTombstones.length > 0) {
+        const matchedTomb = activeTombstones.find((t) => isQuotationBlockedByTombstone(q, t));
+        if (matchedTomb) {
+          if (!blockedRemoteMatch) blockedRemoteMatch = matchedTomb;
+          return false;
+        }
+      }
+      return true;
+    });
 
   const pickFromBuckets = (fullList: Quotation[], recList: Quotation[]): Quotation | null => {
     const aliveFull = filterBlocked(fullList);
@@ -1694,6 +1741,9 @@ export async function findQuotationAcrossAllSources(
   };
 
   let bestRemote = pickBestRemote();
+  if (!bestRemote && blockedRemoteMatch && !bookingCancelledOrDeleted) {
+    bookingCancelledOrDeleted = blockedRemoteMatch;
+  }
 
   // 3. Case-insensitive / slash-dash normalized fallback scan in Cloud Firestore if exact queries missed
   // Skip immediately when Firestore already returned permission-denied so external viewers aren't delayed

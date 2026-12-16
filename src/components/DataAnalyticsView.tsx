@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useDeferredValue } from 'react';
 import { Quotation, QuotationStatus } from '../types';
 import { formatCurrency, formatThaiDate } from '../utils/thaiBahtText';
 import { exportQuotationsToCSV, exportDetailedItemsCSV } from '../utils/csvExport';
@@ -42,12 +42,13 @@ interface DataAnalyticsViewProps {
 
 export { getQuotationPreparedBy, isMatchingPreparedBy };
 
-export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
+export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = React.memo(({
   quotations,
   onImportQuotations,
   onSelectQuotation,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
+  const deferredSearchTerm = useDeferredValue(searchTerm);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [preparedByFilter, setPreparedByFilter] = useState<string>('ALL');
 
@@ -137,10 +138,27 @@ export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
     return Object.values(map).sort((a, b) => b.totalRevenue - a.totalRevenue);
   }, [quotations, preparedByPresets]);
 
+  const totalAllRevenue = useMemo(
+    () => quotations.reduce((sum, q) => sum + q.items.reduce((s, i) => s + i.amount, 0), 0),
+    [quotations]
+  );
+
+  const preparedByCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const name of preparedByOptions) {
+      let count = 0;
+      for (const q of quotations) {
+        if (isMatchingPreparedBy(getQuotationPreparedBy(q), name)) count++;
+      }
+      counts.set(name, count);
+    }
+    return counts;
+  }, [quotations, preparedByOptions]);
+
   // Filtered quotations for analytics, metrics, charts and export
   const filteredQuotations = useMemo(() => {
+    const s = (deferredSearchTerm || '').trim().toLowerCase();
     return quotations.filter((q) => {
-      const s = (searchTerm || '').toLowerCase();
       const matchSearch =
         !s ||
         (q.quoteNumber || '').toLowerCase().includes(s) ||
@@ -155,7 +173,7 @@ export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
 
       return matchSearch && matchStatus && matchPreparedBy;
     });
-  }, [quotations, searchTerm, statusFilter, preparedByFilter]);
+  }, [quotations, deferredSearchTerm, statusFilter, preparedByFilter]);
 
   // Computed KPI Metrics (Dynamic based on filteredQuotations)
   const metrics = useMemo(() => {
@@ -355,14 +373,11 @@ export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
                 className="px-3.5 py-2.5 bg-[#ffffff] border border-[#999ca3]/55 rounded-lg text-[15px] font-semibold text-[#000000] focus:outline-none focus:border-[#e16236] focus:ring-2 focus:ring-[#e16236]/15 cursor-pointer min-w-[210px]"
               >
                 <option value="ALL">ผู้จัดทำทั้งหมด ({quotations.length} รายการ)</option>
-                {preparedByOptions.map((name) => {
-                  const count = quotations.filter((q) => isMatchingPreparedBy(getQuotationPreparedBy(q), name)).length;
-                  return (
-                    <option key={name} value={name}>
-                      {name} ({count} ใบ)
-                    </option>
-                  );
-                })}
+                {preparedByOptions.map((name) => (
+                  <option key={name} value={name}>
+                    {name} ({preparedByCounts.get(name) || 0} ใบ)
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -462,7 +477,7 @@ export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
               </span>
             </div>
             <div className="text-xl font-bold font-mono tabular-nums">
-              ฿{formatCurrency(quotations.reduce((sum, q) => sum + q.items.reduce((s, i) => s + i.amount, 0), 0))}
+              ฿{formatCurrency(totalAllRevenue)}
             </div>
             <div className={`text-[13px] mt-1.5 ${preparedByFilter === 'ALL' ? 'text-[#ffffff]/80' : 'text-[#31393b]/75'}`}>
               ยอดรวมทั้งศูนย์ KX
@@ -828,4 +843,4 @@ export const DataAnalyticsView: React.FC<DataAnalyticsViewProps> = ({
       </div>
     </div>
   );
-};
+});

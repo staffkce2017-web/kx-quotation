@@ -2407,23 +2407,28 @@ export function loadPendingBookingPrefillFromLocalStorage(
       const parsed = parseBookingPrefillFromObject(rawObj);
       if (!parsed) continue;
 
-      // Skip pending prefill if this booking was already cancelled/deleted
-      if (
-        bookingCancelTombstones.length > 0 &&
-        bookingCancelTombstones.some((t) =>
-          isQuotationBlockedByTombstone(
-            {
-              id: parsed.viewQuoteId,
-              quoteNumber: parsed.quoteNumber,
-              bookingId: parsed.bookingId,
-              bookingCode: parsed.bookingCode,
-              confirmationNumber: parsed.confirmationNumber,
-              updatedAt: ts && !isNaN(ts) ? new Date(ts).toISOString() : undefined,
-            },
-            t
-          )
-        )
-      ) {
+      // Skip and clean pending prefill if this booking was already cancelled/deleted
+      const isCancelledPrefill =
+        hasExplicitCancelledBookingMarker(rawObj) ||
+        (bookingCancelTombstones.length > 0 &&
+          bookingCancelTombstones.some((t) =>
+            isQuotationBlockedByTombstone(
+              {
+                id: parsed.viewQuoteId,
+                quoteNumber: parsed.quoteNumber,
+                bookingId: parsed.bookingId,
+                bookingCode: parsed.bookingCode,
+                confirmationNumber: parsed.confirmationNumber,
+              },
+              t
+            )
+          ));
+      if (isCancelledPrefill) {
+        try {
+          window.localStorage.removeItem(key);
+        } catch {
+          // ignore
+        }
         continue;
       }
 
@@ -4238,6 +4243,12 @@ export function createCompactQuotationSnapshot(quotation: Quotation): Quotation 
  */
 export function saveBookingQuotationToLocalStorage(record: BookingQuotationRecord): void {
   if (typeof window === 'undefined' || !window.localStorage) return;
+  if (
+    hasExplicitCancelledBookingMarker(record) ||
+    (record.quotationData && hasExplicitCancelledBookingMarker(record.quotationData))
+  ) {
+    return;
+  }
 
   const compactRecord: BookingQuotationRecord = {
     ...record,
@@ -4288,6 +4299,20 @@ export function saveBookingQuotationToLocalStorage(record: BookingQuotationRecor
   }
 }
 
+function isLocalBookingRecordBlocked(rec: BookingQuotationRecord | null | undefined): boolean {
+  if (!rec) return false;
+  if (hasExplicitCancelledBookingMarker(rec) || (rec.quotationData && hasExplicitCancelledBookingMarker(rec.quotationData))) {
+    return true;
+  }
+  const tombstones = loadPersistedTombstones();
+  if (tombstones.length === 0) return false;
+  return tombstones.some(
+    (t) =>
+      isQuotationBlockedByTombstone(rec, t) ||
+      (rec.quotationData ? isQuotationBlockedByTombstone(rec.quotationData, t) : false)
+  );
+}
+
 /**
  * Load a booking-linked quotation record from localStorage by bookingId or confirmationNumber.
  */
@@ -4299,7 +4324,14 @@ export function loadBookingQuotationFromLocalStorage(
 
   try {
     const direct = window.localStorage.getItem(`${KX_BOOKING_QUOTATION_PREFIX}${cleanKey}`);
-    if (direct) return JSON.parse(direct) as BookingQuotationRecord;
+    if (direct) {
+      const parsed = JSON.parse(direct) as BookingQuotationRecord;
+      if (isLocalBookingRecordBlocked(parsed)) {
+        window.localStorage.removeItem(`${KX_BOOKING_QUOTATION_PREFIX}${cleanKey}`);
+      } else {
+        return parsed;
+      }
+    }
   } catch {
     // ignore
   }
@@ -4308,7 +4340,14 @@ export function loadBookingQuotationFromLocalStorage(
     const rawMap = window.localStorage.getItem(KX_BOOKING_QUOTATIONS_MAP_KEY);
     if (rawMap) {
       const map = JSON.parse(rawMap) as Record<string, BookingQuotationRecord>;
-      if (map[cleanKey]) return map[cleanKey];
+      if (map[cleanKey]) {
+        if (isLocalBookingRecordBlocked(map[cleanKey])) {
+          delete map[cleanKey];
+          window.localStorage.setItem(KX_BOOKING_QUOTATIONS_MAP_KEY, JSON.stringify(map));
+        } else {
+          return map[cleanKey];
+        }
+      }
     }
   } catch {
     // ignore
@@ -5302,7 +5341,8 @@ export function doesRecordOrQuotationMatchDeleteCriteria(
         (itemQuoteNum && itemQuoteNum === normalizeQuoteNumberToken(criteria.quotationId)))
   );
 
-  // Strict conflict guards so unrelated active bookings/quotations are never removed
+  // Strict conflict guards:
+  // 1) Never allow manual deletion of one quotationId to hit a different quotationId unless they share no quoteId conflict
   if (
     targetQuoteId &&
     itemId &&
@@ -5311,34 +5351,34 @@ export function doesRecordOrQuotationMatchDeleteCriteria(
   ) {
     return false;
   }
-  if (
-    targetBookingCode &&
-    itemBookingCode &&
-    itemBookingCode !== targetBookingCode &&
-    !targetBookingTokens.has(itemBookingCode)
-  ) {
-    return false;
-  }
-  if (
-    targetConfirm &&
-    itemConfirm &&
-    itemConfirm !== targetConfirm &&
-    !targetBookingTokens.has(itemConfirm)
-  ) {
-    return false;
-  }
-  // Allow cross-field normalized bookingId (e.g. saved item stored bookingId='KX-7181'
-  // while cancel event sends bookingId='bk-179...' + bookingCode='KX-7181' / confirmNo='CF-KX-7181')
-  if (
-    targetBookingId &&
-    itemBookingId &&
-    itemBookingId !== targetBookingId &&
-    !targetBookingTokens.has(itemBookingId) &&
-    !itemBookingTokens.has(targetBookingId) &&
-    !hasBookingTokenOverlap &&
-    !hasQuoteIdMatch
-  ) {
-    return false;
+  // 2) When there is NO overlap on bookingId/bookingCode/confirmationNumber and NO quotationId match
+  //    (e.g. matching purely via a reused quotationNumber), strictly block differing booking identifiers
+  if (!hasBookingTokenOverlap && !hasQuoteIdMatch) {
+    if (
+      targetBookingCode &&
+      itemBookingCode &&
+      itemBookingCode !== targetBookingCode &&
+      !targetBookingTokens.has(itemBookingCode)
+    ) {
+      return false;
+    }
+    if (
+      targetConfirm &&
+      itemConfirm &&
+      itemConfirm !== targetConfirm &&
+      !targetBookingTokens.has(itemConfirm)
+    ) {
+      return false;
+    }
+    if (
+      targetBookingId &&
+      itemBookingId &&
+      itemBookingId !== targetBookingId &&
+      !targetBookingTokens.has(itemBookingId) &&
+      !itemBookingTokens.has(targetBookingId)
+    ) {
+      return false;
+    }
   }
 
   if (hasQuoteIdMatch || hasBookingTokenOverlap) return true;

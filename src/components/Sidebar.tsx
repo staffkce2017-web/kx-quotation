@@ -52,7 +52,7 @@ export const APP_ICONS: Record<string, React.ElementType> = {
   Sparkles,
 };
 
-export const Sidebar: React.FC<SidebarProps> = ({
+export const Sidebar: React.FC<SidebarProps> = React.memo(({
   apps,
   activeAppId,
   onSelectApp,
@@ -297,4 +297,4 @@ export const Sidebar: React.FC<SidebarProps> = ({
       )}
     </>
   );
-};
+});

@@ -23,7 +23,7 @@ interface NavbarProps {
   onToggleSidebar?: () => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({
+export const Navbar: React.FC<NavbarProps> = React.memo(({
   currentTab,
   onSelectTab,
   quotationCount,
@@ -289,4 +289,4 @@ export const Navbar: React.FC<NavbarProps> = ({
       />
     </>
   );
-};
+});

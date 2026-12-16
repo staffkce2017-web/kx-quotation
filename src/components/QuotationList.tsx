@@ -50,6 +50,225 @@ import {
   BookmarkCheck,
 } from 'lucide-react';
 
+function getStatusBadge(status: QuotationStatus) {
+  switch (status) {
+    case 'DRAFT':
+      return (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[13px] font-medium bg-[#31393b]/8 text-[#31393b] whitespace-nowrap">
+          <Clock className="w-3.5 h-3.5" /> ร่าง
+        </span>
+      );
+    case 'SENT':
+      return (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[13px] font-medium bg-[#31393b]/10 text-[#000000] border border-[#999ca3]/40 whitespace-nowrap">
+          <Send className="w-3.5 h-3.5 text-[#31393b]" /> ส่งแล้ว
+        </span>
+      );
+    case 'CONFIRMED':
+      return (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[13px] font-semibold bg-[#e16236]/12 text-[#e16236] border border-[#e16236]/30 whitespace-nowrap">
+          <FileCheck className="w-3.5 h-3.5" /> ลงนามแล้ว
+        </span>
+      );
+    case 'PAID':
+      return (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[13px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 whitespace-nowrap">
+          <Receipt className="w-3.5 h-3.5" /> ชำระแล้ว
+        </span>
+      );
+    case 'COMPLETED':
+      return (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[13px] font-semibold bg-[#31393b] text-[#ffffff] whitespace-nowrap">
+          <CheckCircle2 className="w-3.5 h-3.5" /> เสร็จสิ้น
+        </span>
+      );
+    case 'CANCELLED':
+      return (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[13px] font-medium bg-rose-50 text-rose-700 border border-rose-200 whitespace-nowrap">
+          <XCircle className="w-3.5 h-3.5" /> ยกเลิก
+        </span>
+      );
+  }
+}
+
+interface QuotationCardProps {
+  quotation: Quotation;
+  onSelectQuotation: (quotation: Quotation) => void;
+  onEditQuotation: (quotation: Quotation) => void;
+  onDuplicateQuotation: (quotation: Quotation) => void;
+  onDeleteQuotation: (id: string) => void;
+  onOpenStatusModal: (quotation: Quotation) => void;
+  onOpenSlipModal: (quotation: Quotation) => void;
+}
+
+const QuotationCard = React.memo<QuotationCardProps>(
+  ({
+    quotation,
+    onSelectQuotation,
+    onEditQuotation,
+    onDuplicateQuotation,
+    onDeleteQuotation,
+    onOpenStatusModal,
+    onOpenSlipModal,
+  }) => {
+    const total = quotation.items.reduce((sum, item) => sum + item.amount, 0);
+    const prepName = getQuotationPreparedBy(quotation);
+    const drivePdfUrl = getVersionedDriveUrl(quotation);
+    const totalAtt =
+      quotation.statusLogs?.reduce((acc, log) => acc + (log.attachments?.length || 0), 0) || 0;
+
+    return (
+      <div className="bg-[#ffffff] rounded-xl border border-[#999ca3]/40 hover:border-[#31393b]/70 transition-colors p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5 [content-visibility:auto] [contain-intrinsic-size:auto_136px]">
+        {/* Info Column */}
+        <div className="flex items-start gap-4 flex-1 min-w-0">
+          <div className="w-12 h-12 rounded-lg bg-[#31393b]/6 border border-[#999ca3]/30 flex items-center justify-center shrink-0 text-[#31393b] font-mono text-[15px] font-bold">
+            KX
+          </div>
+
+          <div className="space-y-2.5 min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="font-mono font-bold text-[#000000] text-lg tabular-nums">
+                {quotation.quoteNumber}
+              </span>
+              {getStatusBadge(quotation.status)}
+
+              {(quotation.bookingId || quotation.confirmationNumber) && (
+                <span
+                  className="text-[13px] font-mono font-medium text-[#31393b] inline-flex items-center gap-1.5"
+                  title={`เชื่อมโยงกับรายการจอง Booking ID: ${quotation.bookingId || '-'}`}
+                >
+                  <span className="text-[#999ca3]" aria-hidden="true">·</span>
+                  <BookmarkCheck className="w-4 h-4 text-[#e16236] shrink-0" />
+                  <span>{quotation.confirmationNumber || quotation.bookingId}</span>
+                </span>
+              )}
+
+              {quotation.paymentSlip && (
+                <button
+                  onClick={() => onOpenSlipModal(quotation)}
+                  className="text-[13px] text-emerald-800 bg-emerald-50 px-3 py-1 rounded-md border border-emerald-200 hover:bg-emerald-100 flex items-center gap-1.5 transition-colors cursor-pointer font-medium whitespace-nowrap"
+                  title="ดูหลักฐานสลิปโอนเงิน"
+                >
+                  <Receipt className="w-3.5 h-3.5" />
+                  มีสลิปแนบ
+                </button>
+              )}
+
+              {totalAtt > 0 && (
+                <button
+                  onClick={() => onOpenStatusModal(quotation)}
+                  className="text-[13px] text-[#31393b] bg-[#f8f9fa] px-3 py-1 rounded-md border border-[#999ca3]/40 hover:border-[#31393b] flex items-center gap-1.5 transition-colors cursor-pointer font-medium whitespace-nowrap"
+                  title={`มีไฟล์หรือลิ้งค์แนบในประวัติสถานะ ${totalAtt} รายการ`}
+                >
+                  <Paperclip className="w-3.5 h-3.5 text-[#e16236]" />
+                  <span>{totalAtt} แนบ</span>
+                </button>
+              )}
+            </div>
+
+            <div className="text-base sm:text-[17px] font-bold text-[#000000] leading-relaxed line-clamp-2">
+              {quotation.jobTitle}
+            </div>
+
+            <div className="text-sm text-[#31393b]/85 flex flex-wrap items-center gap-x-3 gap-y-1.5 leading-relaxed">
+              <span>
+                ลูกค้า: <strong className="text-[#000000] font-semibold">{quotation.customer.name}</strong>
+              </span>
+              <span className="text-[#999ca3]" aria-hidden="true">·</span>
+              <span>
+                ผู้จัดทำ: <strong className="text-[#31393b] font-semibold">{prepName}</strong>
+              </span>
+              {quotation.customer.contactPerson && (
+                <>
+                  <span className="text-[#999ca3]" aria-hidden="true">·</span>
+                  <span>ผู้ติดต่อ: {quotation.customer.contactPerson}</span>
+                </>
+              )}
+              <span className="text-[#999ca3]" aria-hidden="true">·</span>
+              <span>วันที่ออก: {formatThaiDate(quotation.issueDate, 'short')}</span>
+              {(quotation.eventDate || quotation.usageDate) && (
+                <>
+                  <span className="text-[#999ca3]" aria-hidden="true">·</span>
+                  <span className="text-[#31393b] font-medium">
+                    วันที่ใช้งาน:{' '}
+                    {/^\d{4}-\d{2}-\d{2}$/.test(quotation.eventDate || quotation.usageDate || '')
+                      ? formatThaiDate(quotation.eventDate || quotation.usageDate || '', 'short')
+                      : quotation.eventDate || quotation.usageDate}
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Amount & Actions Column */}
+        <div className="flex flex-wrap items-center justify-between lg:justify-end gap-4 shrink-0 pt-3.5 lg:pt-0 border-t lg:border-t-0 border-[#999ca3]/25">
+          <div className="text-left lg:text-right">
+            <div className="text-[13px] text-[#31393b]/75 mb-0.5 font-medium">ยอดรวมสุทธิ</div>
+            <div className="text-xl font-bold font-mono tabular-nums text-[#000000]">
+              ฿{formatCurrency(total)}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              onClick={() => onOpenStatusModal(quotation)}
+              className="px-4 py-2.5 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] border border-[#999ca3]/50 hover:border-[#31393b] rounded-lg text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              title="อัปเดตสถานะและแนบสลิป/ประวัติงาน"
+            >
+              อัปเดตสถานะ
+            </button>
+
+            {drivePdfUrl && (
+              <a
+                href={drivePdfUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-4 py-2.5 bg-[#ffffff] hover:bg-[#e16236]/8 text-[#31393b] hover:text-[#e16236] border border-[#999ca3]/50 hover:border-[#e16236] rounded-lg text-sm font-semibold flex items-center gap-1.5 transition-colors no-underline whitespace-nowrap"
+                title="เปิดไฟล์ PDF จาก Google Drive โดยตรง"
+              >
+                <ExternalLink className="w-4 h-4" />
+                <span>PDF (Drive)</span>
+              </a>
+            )}
+
+            <button
+              onClick={() => onSelectQuotation(quotation)}
+              className="px-4.5 py-2.5 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] rounded-lg text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
+            >
+              ดูเอกสาร
+            </button>
+
+            <button
+              onClick={() => onEditQuotation(quotation)}
+              className="p-2.5 text-[#31393b] hover:text-[#e16236] hover:bg-[#e16236]/8 rounded-lg transition-colors cursor-pointer"
+              title="แก้ไขใบเสนอราคา"
+            >
+              <Edit2 className="w-4 h-4" />
+            </button>
+
+            <button
+              onClick={() => onDuplicateQuotation(quotation)}
+              className="p-2.5 text-[#31393b] hover:text-[#000000] hover:bg-[#31393b]/8 rounded-lg transition-colors cursor-pointer"
+              title="คัดลอกสร้างใบใหม่"
+            >
+              <Copy className="w-4 h-4" />
+            </button>
+
+            <button
+              onClick={() => onDeleteQuotation(quotation.id)}
+              className="p-2.5 text-[#999ca3] hover:text-[#e16236] hover:bg-[#e16236]/8 rounded-lg transition-colors cursor-pointer"
+              title="ลบใบเสนอราคา"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+);
+
 interface QuotationListProps {
   quotations: Quotation[];
   isLoading?: boolean;
@@ -201,68 +420,40 @@ export const QuotationList: React.FC<QuotationListProps> = ({
     ];
   }, [quotations]);
 
+  const searchableQuotations = useMemo(
+    () =>
+      quotations.map((q) => ({
+        q,
+        prep: getQuotationPreparedBy(q),
+        haystack: [
+          q.quoteNumber,
+          q.customer?.name,
+          q.jobTitle,
+          q.customer?.contactPerson,
+          q.bookingId,
+          q.bookingCode,
+          q.confirmationNumber,
+        ]
+          .filter(Boolean)
+          .join('\n')
+          .toLowerCase(),
+      })),
+    [quotations]
+  );
+
   const filteredQuotations = useMemo(() => {
     const qSearch = (deferredSearchQuery || '').trim().toLowerCase();
-    return quotations.filter((q) => {
-      if (activeTab !== 'ALL' && q.status !== activeTab) return false;
-      if (qSearch) {
-        const matchesSearch =
-          (q.quoteNumber || '').toLowerCase().includes(qSearch) ||
-          (q.customer?.name || '').toLowerCase().includes(qSearch) ||
-          (q.jobTitle || '').toLowerCase().includes(qSearch) ||
-          (q.customer?.contactPerson || '').toLowerCase().includes(qSearch) ||
-          (q.bookingId || '').toLowerCase().includes(qSearch) ||
-          (q.confirmationNumber || '').toLowerCase().includes(qSearch);
-        if (!matchesSearch) return false;
+    const out: Quotation[] = [];
+    for (const entry of searchableQuotations) {
+      if (activeTab !== 'ALL' && entry.q.status !== activeTab) continue;
+      if (qSearch && !entry.haystack.includes(qSearch)) continue;
+      if (preparedByFilter !== 'ALL' && !isMatchingPreparedBy(entry.prep, preparedByFilter)) {
+        continue;
       }
-      if (preparedByFilter !== 'ALL') {
-        const qPrep = getQuotationPreparedBy(q);
-        if (!isMatchingPreparedBy(qPrep, preparedByFilter)) return false;
-      }
-      return true;
-    });
-  }, [quotations, activeTab, deferredSearchQuery, preparedByFilter]);
-
-  const getStatusBadge = (status: QuotationStatus) => {
-    switch (status) {
-      case 'DRAFT':
-        return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[13px] font-medium bg-[#31393b]/8 text-[#31393b] whitespace-nowrap">
-            <Clock className="w-3.5 h-3.5" /> ร่าง
-          </span>
-        );
-      case 'SENT':
-        return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[13px] font-medium bg-[#31393b]/10 text-[#000000] border border-[#999ca3]/40 whitespace-nowrap">
-            <Send className="w-3.5 h-3.5 text-[#31393b]" /> ส่งแล้ว
-          </span>
-        );
-      case 'CONFIRMED':
-        return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[13px] font-semibold bg-[#e16236]/12 text-[#e16236] border border-[#e16236]/30 whitespace-nowrap">
-            <FileCheck className="w-3.5 h-3.5" /> ลงนามแล้ว
-          </span>
-        );
-      case 'PAID':
-        return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[13px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 whitespace-nowrap">
-            <Receipt className="w-3.5 h-3.5" /> ชำระแล้ว
-          </span>
-        );
-      case 'COMPLETED':
-        return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[13px] font-semibold bg-[#31393b] text-[#ffffff] whitespace-nowrap">
-            <CheckCircle2 className="w-3.5 h-3.5" /> เสร็จสิ้น
-          </span>
-        );
-      case 'CANCELLED':
-        return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[13px] font-medium bg-rose-50 text-rose-700 border border-rose-200 whitespace-nowrap">
-            <XCircle className="w-3.5 h-3.5" /> ยกเลิก
-          </span>
-        );
+      out.push(entry.q);
     }
-  };
+    return out;
+  }, [searchableQuotations, activeTab, deferredSearchQuery, preparedByFilter]);
 
   return (
     <div className="space-y-5">
@@ -423,170 +614,18 @@ export const QuotationList: React.FC<QuotationListProps> = ({
             )}
           </div>
         ) : (
-          filteredQuotations.map((quotation) => {
-            const total = quotation.items.reduce((sum, item) => sum + item.amount, 0);
-            const prepName = getQuotationPreparedBy(quotation);
-            const drivePdfUrl = getVersionedDriveUrl(quotation);
-
-            return (
-              <div
-                key={quotation.id}
-                className="bg-[#ffffff] rounded-xl border border-[#999ca3]/40 hover:border-[#31393b]/70 transition-colors p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5"
-              >
-                {/* Info Column */}
-                <div className="flex items-start gap-4 flex-1 min-w-0">
-                  <div className="w-12 h-12 rounded-lg bg-[#31393b]/6 border border-[#999ca3]/30 flex items-center justify-center shrink-0 text-[#31393b] font-mono text-[15px] font-bold">
-                    KX
-                  </div>
-
-                  <div className="space-y-2.5 min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <span className="font-mono font-bold text-[#000000] text-lg tabular-nums">
-                        {quotation.quoteNumber}
-                      </span>
-                      {getStatusBadge(quotation.status)}
-
-                      {(quotation.bookingId || quotation.confirmationNumber) && (
-                        <span
-                          className="text-[13px] font-mono font-medium text-[#31393b] inline-flex items-center gap-1.5"
-                          title={`เชื่อมโยงกับรายการจอง Booking ID: ${quotation.bookingId || '-'}`}
-                        >
-                          <span className="text-[#999ca3]" aria-hidden="true">·</span>
-                          <BookmarkCheck className="w-4 h-4 text-[#e16236] shrink-0" />
-                          <span>{quotation.confirmationNumber || quotation.bookingId}</span>
-                        </span>
-                      )}
-
-                      {quotation.paymentSlip && (
-                        <button
-                          onClick={() => onOpenSlipModal(quotation)}
-                          className="text-[13px] text-emerald-800 bg-emerald-50 px-3 py-1 rounded-md border border-emerald-200 hover:bg-emerald-100 flex items-center gap-1.5 transition-colors cursor-pointer font-medium whitespace-nowrap"
-                          title="ดูหลักฐานสลิปโอนเงิน"
-                        >
-                          <Receipt className="w-3.5 h-3.5" />
-                          มีสลิปแนบ
-                        </button>
-                      )}
-
-                      {(() => {
-                        const totalAtt = quotation.statusLogs?.reduce(
-                          (acc, log) => acc + (log.attachments?.length || 0),
-                          0
-                        ) || 0;
-                        if (totalAtt === 0) return null;
-                        return (
-                          <button
-                            onClick={() => onOpenStatusModal(quotation)}
-                            className="text-[13px] text-[#31393b] bg-[#f8f9fa] px-3 py-1 rounded-md border border-[#999ca3]/40 hover:border-[#31393b] flex items-center gap-1.5 transition-colors cursor-pointer font-medium whitespace-nowrap"
-                            title={`มีไฟล์หรือลิ้งค์แนบในประวัติสถานะ ${totalAtt} รายการ`}
-                          >
-                            <Paperclip className="w-3.5 h-3.5 text-[#e16236]" />
-                            <span>{totalAtt} แนบ</span>
-                          </button>
-                        );
-                      })()}
-                    </div>
-
-                    <div className="text-base sm:text-[17px] font-bold text-[#000000] leading-relaxed line-clamp-2">
-                      {quotation.jobTitle}
-                    </div>
-
-                    <div className="text-sm text-[#31393b]/85 flex flex-wrap items-center gap-x-3 gap-y-1.5 leading-relaxed">
-                      <span>ลูกค้า: <strong className="text-[#000000] font-semibold">{quotation.customer.name}</strong></span>
-                      <span className="text-[#999ca3]" aria-hidden="true">·</span>
-                      <span>ผู้จัดทำ: <strong className="text-[#31393b] font-semibold">{prepName}</strong></span>
-                      {quotation.customer.contactPerson && (
-                        <>
-                          <span className="text-[#999ca3]" aria-hidden="true">·</span>
-                          <span>ผู้ติดต่อ: {quotation.customer.contactPerson}</span>
-                        </>
-                      )}
-                      <span className="text-[#999ca3]" aria-hidden="true">·</span>
-                      <span>วันที่ออก: {formatThaiDate(quotation.issueDate, 'short')}</span>
-                      {(quotation.eventDate || quotation.usageDate) && (
-                        <>
-                          <span className="text-[#999ca3]" aria-hidden="true">·</span>
-                          <span className="text-[#31393b] font-medium">
-                            วันที่ใช้งาน:{' '}
-                            {/^\d{4}-\d{2}-\d{2}$/.test(quotation.eventDate || quotation.usageDate || '')
-                              ? formatThaiDate(quotation.eventDate || quotation.usageDate || '', 'short')
-                              : (quotation.eventDate || quotation.usageDate)}
-                          </span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Amount & Actions Column */}
-                <div className="flex flex-wrap items-center justify-between lg:justify-end gap-4 shrink-0 pt-3.5 lg:pt-0 border-t lg:border-t-0 border-[#999ca3]/25">
-                  <div className="text-left lg:text-right">
-                    <div className="text-[13px] text-[#31393b]/75 mb-0.5 font-medium">ยอดรวมสุทธิ</div>
-                    <div className="text-xl font-bold font-mono tabular-nums text-[#000000]">
-                      ฿{formatCurrency(total)}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    {/* Status Update Button */}
-                    <button
-                      onClick={() => onOpenStatusModal(quotation)}
-                      className="px-4 py-2.5 bg-[#ffffff] hover:bg-[#f8f9fa] text-[#31393b] border border-[#999ca3]/50 hover:border-[#31393b] rounded-lg text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
-                      title="อัปเดตสถานะและแนบสลิป/ประวัติงาน"
-                    >
-                      อัปเดตสถานะ
-                    </button>
-
-                    {drivePdfUrl && (
-                      <a
-                        href={drivePdfUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="px-4 py-2.5 bg-[#ffffff] hover:bg-[#e16236]/8 text-[#31393b] hover:text-[#e16236] border border-[#999ca3]/50 hover:border-[#e16236] rounded-lg text-sm font-semibold flex items-center gap-1.5 transition-colors no-underline whitespace-nowrap"
-                        title="เปิดไฟล์ PDF จาก Google Drive โดยตรง"
-                      >
-                        <ExternalLink className="w-4 h-4" />
-                        <span>PDF (Drive)</span>
-                      </a>
-                    )}
-
-                    {/* View Button */}
-                    <button
-                      onClick={() => onSelectQuotation(quotation)}
-                      className="px-4.5 py-2.5 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] rounded-lg text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      ดูเอกสาร
-                    </button>
-
-                    {/* Action Direct Buttons */}
-                    <button
-                      onClick={() => onEditQuotation(quotation)}
-                      className="p-2.5 text-[#31393b] hover:text-[#e16236] hover:bg-[#e16236]/8 rounded-lg transition-colors cursor-pointer"
-                      title="แก้ไขใบเสนอราคา"
-                    >
-                      <Edit2 className="w-4 h-4" />
-                    </button>
-
-                    <button
-                      onClick={() => onDuplicateQuotation(quotation)}
-                      className="p-2.5 text-[#31393b] hover:text-[#000000] hover:bg-[#31393b]/8 rounded-lg transition-colors cursor-pointer"
-                      title="คัดลอกสร้างใบใหม่"
-                    >
-                      <Copy className="w-4 h-4" />
-                    </button>
-
-                    <button
-                      onClick={() => onDeleteQuotation(quotation.id)}
-                      className="p-2.5 text-[#999ca3] hover:text-[#e16236] hover:bg-[#e16236]/8 rounded-lg transition-colors cursor-pointer"
-                      title="ลบใบเสนอราคา"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })
+          filteredQuotations.map((quotation) => (
+            <QuotationCard
+              key={quotation.id}
+              quotation={quotation}
+              onSelectQuotation={onSelectQuotation}
+              onEditQuotation={onEditQuotation}
+              onDuplicateQuotation={onDuplicateQuotation}
+              onDeleteQuotation={onDeleteQuotation}
+              onOpenStatusModal={onOpenStatusModal}
+              onOpenSlipModal={onOpenSlipModal}
+            />
+          ))
         )}
       </div>
 

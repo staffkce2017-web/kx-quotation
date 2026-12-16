@@ -49,6 +49,8 @@ import {
   clearPersistedTombstonesForSavedQuotation,
   filterQuotationsAgainstTombstones,
   purgeTombstonedAndCancelledLocalCaches,
+  KX_DELETED_TOMBSTONES_STORAGE_KEY,
+  loadPersistedTombstones,
 } from './utils/bookingParams';
 import { loadSyncConfig, syncCustomersRealtime, upsertCustomerRecord } from './utils/customerSync';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -1153,6 +1155,60 @@ function AppContent() {
       if (!event.key || !event.newValue) return;
       const k = event.key.toLowerCase();
       if (
+        k === KX_DELETED_TOMBSTONES_STORAGE_KEY ||
+        k === 'kx_quotations_fallback_cache_v1' ||
+        k === 'kx_booking_quotations_v1'
+      ) {
+        const tombstones = loadPersistedTombstones();
+        const purgeRes = purgeTombstonedAndCancelledLocalCaches(tombstones);
+        if (tombstones.length > 0) {
+          handleBatchQuotationDeleteNotificationsRef.current(
+            tombstones.map((t) => ({
+              quotationId: t.quotationId,
+              bookingId: t.bookingId,
+              bookingCode: t.bookingCode,
+              confirmationNumber: t.confirmationNumber,
+              quotationNumber: t.quotationNumber,
+              customerName: t.customerName,
+              jobTitle: t.jobTitle,
+              reason: t.reason === 'quotation_deleted' ? 'quotation_deleted' : 'booking_cancelled',
+            })),
+            {
+              skipServerReconcile: true,
+              silentIfNothingRemoved: true,
+            }
+          );
+        }
+        if (purgeRes.removedQuotations.length > 0 || purgeRes.purgedCount > 0) {
+          const { kept } = filterQuotationsAgainstTombstones(quotationsRef.current, tombstones);
+          if (kept.length !== quotationsRef.current.length) {
+            quotationsRef.current = kept;
+            setQuotations(kept);
+            saveQuotationsLocalCache(kept);
+          }
+          const activeNumbers = new Set(
+            kept.map((q) => (q.quoteNumber || '').trim().toLowerCase()).filter(Boolean)
+          );
+          for (const freed of purgeRes.freedQuoteNumbers) {
+            if (
+              isValidReusableQuoteNumber(freed.quoteNumber) &&
+              !activeNumbers.has(freed.quoteNumber.trim().toLowerCase())
+            ) {
+              addReusableQuotationNumber({
+                quoteNumber: freed.quoteNumber,
+                sourceBookingId: freed.bookingId,
+                sourceBookingCode: freed.bookingCode,
+                sourceConfirmNo: freed.confirmationNumber,
+                customerName: freed.customerName,
+                jobTitle: freed.jobTitle,
+                reason: freed.reason,
+              });
+            }
+          }
+        }
+        return;
+      }
+      if (
         k === 'kx_bookings' ||
         k === 'kx_bookings_v1' ||
         k === 'line_oa_kx_bookings' ||
@@ -1168,6 +1224,8 @@ function AppContent() {
         return;
       }
       if (
+        k.startsWith('kx_booking_quotation') ||
+        k === 'kx_latest_booking_quotation_v1' ||
         k.includes('line_oa_kx') ||
         k.includes('kx_quotation_prefill') ||
         k.includes('kx_quotation_delete') ||
@@ -1812,10 +1870,10 @@ function AppContent() {
   };
 
   // Duplicate Quotation directly to Firestore
-  const handleDuplicateQuotation = async (source: Quotation) => {
+  const handleDuplicateQuotation = useCallback(async (source: Quotation) => {
     setIsSyncing(true);
     const today = new Date().toISOString().split('T')[0];
-    const newQuoteNumber = getNextQuotationNumber(quotations, today);
+    const newQuoteNumber = getNextQuotationNumber(quotationsRef.current, today);
 
     const duplicated: Quotation = {
       ...source,
@@ -1853,15 +1911,42 @@ function AppContent() {
       setEditingQuotation(duplicated);
       setCurrentTab('create');
     }
-  };
+  }, [user, userProfile?.displayName]);
 
   // Delete Request
-  const handleDeleteQuotationRequest = (id: string) => {
-    const target = quotations.find((q) => q.id === id);
+  const handleDeleteQuotationRequest = useCallback((id: string) => {
+    const target = quotationsRef.current.find((q) => q.id === id);
     if (target) {
       setDeletingQuotation(target);
     }
-  };
+  }, []);
+
+  const handleSelectQuotation = useCallback((q: Quotation) => {
+    setViewingQuotation(q);
+  }, []);
+
+  const handleEditQuotation = useCallback((q: Quotation) => {
+    setEditingQuotation(sanitizeQuotationFoodItems(q));
+    setCurrentTab('create');
+  }, []);
+
+  const handleOpenStatusModal = useCallback((q: Quotation) => {
+    setStatusModalQuotation(q);
+  }, []);
+
+  const handleOpenSlipModal = useCallback((q: Quotation) => {
+    setSlipModalQuotation(q);
+  }, []);
+
+  const handleCreateNew = useCallback(() => {
+    setEditingQuotation(null);
+    setCurrentTab('create');
+  }, []);
+
+  const handleCreateWithQuoteNumber = useCallback((quoteNum: string) => {
+    setEditingQuotation({ quoteNumber: quoteNum });
+    setCurrentTab('create');
+  }, []);
 
   // Confirm Delete directly from Firestore (+ booking link cleanup & release quoteNumber for reuse)
   const handleConfirmDeleteQuotation = async (id: string) => {
@@ -2200,7 +2285,7 @@ function AppContent() {
   };
 
   // Multi-App Management Handlers
-  const handleSaveApp = (newApp: WorkspaceApp) => {
+  const handleSaveApp = useCallback((newApp: WorkspaceApp) => {
     setApps((prev) => {
       const updated = [...prev, newApp];
       try {
@@ -2212,9 +2297,9 @@ function AppContent() {
     try {
       localStorage.setItem(ACTIVE_APP_STORAGE_KEY, newApp.id);
     } catch (e) {}
-  };
+  }, []);
 
-  const handleDeleteCustomApp = (appId: string) => {
+  const handleDeleteCustomApp = useCallback((appId: string) => {
     setApps((prev) => {
       const updated = prev.filter((a) => a.id !== appId);
       try {
@@ -2222,27 +2307,31 @@ function AppContent() {
       } catch (e) {}
       return updated;
     });
-    if (activeAppId === appId) {
-      setActiveAppId('quotation');
+    setActiveAppId((prevActive) => {
+      if (prevActive !== appId) return prevActive;
       try {
         localStorage.setItem(ACTIVE_APP_STORAGE_KEY, 'quotation');
       } catch (e) {}
-    }
-  };
+      return 'quotation';
+    });
+  }, []);
 
-  const handleSelectApp = (id: string) => {
-    const targetApp = apps.find((a) => a.id === id);
-    if (targetApp && targetApp.type === 'link' && targetApp.url) {
-      window.open(targetApp.url, '_blank');
-      return;
-    }
-    setActiveAppId(id);
-    try {
-      localStorage.setItem(ACTIVE_APP_STORAGE_KEY, id);
-    } catch (e) {}
-  };
+  const handleSelectApp = useCallback(
+    (id: string) => {
+      const targetApp = apps.find((a) => a.id === id);
+      if (targetApp && targetApp.type === 'link' && targetApp.url) {
+        window.open(targetApp.url, '_blank');
+        return;
+      }
+      setActiveAppId(id);
+      try {
+        localStorage.setItem(ACTIVE_APP_STORAGE_KEY, id);
+      } catch (e) {}
+    },
+    [apps]
+  );
 
-  const handleToggleSidebarCollapse = () => {
+  const handleToggleSidebarCollapse = useCallback(() => {
     setIsSidebarCollapsed((prev) => {
       const next = !prev;
       try {
@@ -2250,7 +2339,18 @@ function AppContent() {
       } catch (e) {}
       return next;
     });
-  };
+  }, []);
+
+  const handleOpenAddAppModal = useCallback(() => setIsAddAppModalOpen(true), []);
+  const handleCloseMobileSidebar = useCallback(() => setIsMobileSidebarOpen(false), []);
+  const handleOpenMobileSidebar = useCallback(() => setIsMobileSidebarOpen(true), []);
+  const handleOpenGlobalSyncModal = useCallback(() => setIsGlobalSyncModalOpen(true), []);
+  const handleNavbarSelectTab = useCallback((tab: 'list' | 'analytics' | 'create') => {
+    if (tab === 'create') {
+      setEditingQuotation(null);
+    }
+    setCurrentTab(tab);
+  }, []);
 
   // Dedicated Print Mode: Check if URL query has ?print=QUOTE_ID or ?mode=print
   // Placed BEFORE userProfile check so print window loads instantly without auth delay
@@ -2490,12 +2590,12 @@ function AppContent() {
         apps={apps}
         activeAppId={activeAppId}
         onSelectApp={handleSelectApp}
-        onAddApp={() => setIsAddAppModalOpen(true)}
+        onAddApp={handleOpenAddAppModal}
         onDeleteCustomApp={handleDeleteCustomApp}
         isCollapsed={isSidebarCollapsed}
         onToggleCollapse={handleToggleSidebarCollapse}
         isMobileOpen={isMobileSidebarOpen}
-        onCloseMobile={() => setIsMobileSidebarOpen(false)}
+        onCloseMobile={handleCloseMobileSidebar}
         quotationCount={quotations.length}
       />
 
@@ -2506,12 +2606,7 @@ function AppContent() {
             {/* Top Navbar with Real-time Cloud Connection Indicator */}
             <Navbar
               currentTab={currentTab}
-              onSelectTab={(tab) => {
-                if (tab === 'create') {
-                  setEditingQuotation(null);
-                }
-                setCurrentTab(tab);
-              }}
+              onSelectTab={handleNavbarSelectTab}
               quotationCount={quotations.length}
               isCloudConnected={isCloudConnected}
               cloudStatusMode={
@@ -2532,8 +2627,8 @@ function AppContent() {
                   : 'auth_required'
               }
               isSyncing={isSyncing}
-              onOpenSyncModal={() => setIsGlobalSyncModalOpen(true)}
-              onToggleSidebar={() => setIsMobileSidebarOpen(true)}
+              onOpenSyncModal={handleOpenGlobalSyncModal}
+              onToggleSidebar={handleOpenMobileSidebar}
             />
 
             {/* Main Content Area */}
@@ -2543,23 +2638,14 @@ function AppContent() {
                   quotations={quotations}
                   isLoading={isLoadingQuotations}
                   postDeleteResetTick={postDeleteResetTick}
-                  onSelectQuotation={(q) => setViewingQuotation(q)}
-                  onEditQuotation={(q) => {
-                    setEditingQuotation(sanitizeQuotationFoodItems(q));
-                    setCurrentTab('create');
-                  }}
+                  onSelectQuotation={handleSelectQuotation}
+                  onEditQuotation={handleEditQuotation}
                   onDuplicateQuotation={handleDuplicateQuotation}
                   onDeleteQuotation={handleDeleteQuotationRequest}
-                  onOpenStatusModal={(q) => setStatusModalQuotation(q)}
-                  onOpenSlipModal={(q) => setSlipModalQuotation(q)}
-                  onCreateNew={() => {
-                    setEditingQuotation(null);
-                    setCurrentTab('create');
-                  }}
-                  onCreateWithQuoteNumber={(quoteNum) => {
-                    setEditingQuotation({ quoteNumber: quoteNum });
-                    setCurrentTab('create');
-                  }}
+                  onOpenStatusModal={handleOpenStatusModal}
+                  onOpenSlipModal={handleOpenSlipModal}
+                  onCreateNew={handleCreateNew}
+                  onCreateWithQuoteNumber={handleCreateWithQuoteNumber}
                   onRestoreDemo={handleRestoreDemoQuotations}
                   onClearAll={handleClearAllQuotations}
                 />
@@ -2575,7 +2661,7 @@ function AppContent() {
                 >
                   <DataAnalyticsView
                     quotations={quotations}
-                    onSelectQuotation={(q) => setViewingQuotation(q)}
+                    onSelectQuotation={handleSelectQuotation}
                   />
                 </Suspense>
               )}

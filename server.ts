@@ -593,41 +593,43 @@ function scoreEntryMatch(
     return 0;
   }
 
-  if (
-    targetBookingId &&
-    bId &&
-    bId !== targetBookingId &&
-    !targetBookingTokens.has(bId) &&
-    !itemBookingTokens.has(targetBookingId) &&
-    !hasBookingTokenOverlap &&
-    !hasQuoteIdOverlap
-  ) {
-    return 0;
-  }
-
-  if (targetBookingCode) {
-    if (bCode && bCode !== targetBookingCode && !targetBookingTokens.has(bCode)) return 0;
+  // Only conflict-reject differing booking subfields when there is no overlap on bookingId/bookingCode/confirmationNumber
+  // (protects distinct bookings when matching purely via reused quotationNumber).
+  if (!hasBookingTokenOverlap && !hasQuoteIdOverlap) {
     if (
-      !bCode &&
-      cNo &&
-      cNo !== targetBookingCode &&
-      (!targetConfirm || cNo !== targetConfirm) &&
-      !targetBookingTokens.has(cNo)
+      targetBookingId &&
+      bId &&
+      bId !== targetBookingId &&
+      !targetBookingTokens.has(bId) &&
+      !itemBookingTokens.has(targetBookingId)
     ) {
       return 0;
     }
-  }
 
-  if (targetConfirm) {
-    if (cNo && cNo !== targetConfirm && !targetBookingTokens.has(cNo)) return 0;
-    if (
-      !cNo &&
-      bCode &&
-      bCode !== targetConfirm &&
-      (!targetBookingCode || bCode !== targetBookingCode) &&
-      !targetBookingTokens.has(bCode)
-    ) {
-      return 0;
+    if (targetBookingCode) {
+      if (bCode && bCode !== targetBookingCode && !targetBookingTokens.has(bCode)) return 0;
+      if (
+        !bCode &&
+        cNo &&
+        cNo !== targetBookingCode &&
+        (!targetConfirm || cNo !== targetConfirm) &&
+        !targetBookingTokens.has(cNo)
+      ) {
+        return 0;
+      }
+    }
+
+    if (targetConfirm) {
+      if (cNo && cNo !== targetConfirm && !targetBookingTokens.has(cNo)) return 0;
+      if (
+        !cNo &&
+        bCode &&
+        bCode !== targetConfirm &&
+        (!targetBookingCode || bCode !== targetBookingCode) &&
+        !targetBookingTokens.has(bCode)
+      ) {
+        return 0;
+      }
     }
   }
 
@@ -1814,16 +1816,28 @@ async function startServer() {
     }
 
     const map = new Map<string, any>();
+    let storeDirty = false;
     for (const [id, q] of Object.entries(store.byQuotationId)) {
       if (q && typeof q === 'object' && !isTombstonedEntry(q, null, store.deletedTombstones)) {
         map.set(id, q);
+      } else if (q) {
+        delete store.byQuotationId[id];
+        storeDirty = true;
       }
     }
-    for (const entry of Object.values(store.byBookingId)) {
+    for (const [bKey, entry] of Object.entries(store.byBookingId)) {
       const q = entry?.quotation || entry?.record?.quotationData;
-      if (q?.id && !map.has(q.id) && !isTombstonedEntry(q, entry?.record, store.deletedTombstones)) {
-        map.set(q.id, q);
+      if (!isTombstonedEntry(q, entry?.record, store.deletedTombstones)) {
+        if (q?.id && !map.has(q.id)) {
+          map.set(q.id, q);
+        }
+      } else {
+        delete store.byBookingId[bKey];
+        storeDirty = true;
       }
+    }
+    if (storeDirty) {
+      writeStore(store);
     }
     // Also merge Cloud Firestore quotations so fresh mobile/cloud environments have full data
     const fsQuotes = await listFirestoreDocuments('quotations', 100);
@@ -2372,14 +2386,36 @@ async function startServer() {
         ? body.removedCalendarEvents
         : [];
       if (Array.isArray(rawCriteriaArray)) {
+        const pickField = (obj: Record<string, any>, keys: string[]): string | undefined => {
+          for (const k of keys) {
+            const v = obj[k];
+            if (typeof v === 'string' && v.trim()) return v.trim();
+          }
+          return undefined;
+        };
         for (const c of rawCriteriaArray.slice(0, 100)) {
+          if (typeof c === 'string' && c.trim()) {
+            criteriaList.push({ anyKey: c.trim(), anyBookingKey: c.trim() });
+            continue;
+          }
           if (!c || typeof c !== 'object') continue;
+          const obj = c as Record<string, any>;
           criteriaList.push({
-            quoteId: typeof c.quotationId === 'string' ? c.quotationId.trim() : typeof c.quoteId === 'string' ? c.quoteId.trim() : undefined,
-            bookingId: typeof c.bookingId === 'string' ? c.bookingId.trim() : undefined,
-            bookingCode: typeof c.bookingCode === 'string' ? c.bookingCode.trim() : undefined,
-            confirmationNumber: typeof c.confirmationNumber === 'string' ? c.confirmationNumber.trim() : undefined,
-            quotationNumber: typeof c.quotationNumber === 'string' ? c.quotationNumber.trim() : typeof c.quoteNumber === 'string' ? c.quoteNumber.trim() : undefined,
+            quoteId: pickField(obj, ['quotationId', 'quotation_id', 'quoteId', 'quote_id']),
+            bookingId: pickField(obj, ['bookingId', 'booking_id']),
+            bookingCode: pickField(obj, ['bookingCode', 'booking_code', 'bookingRef', 'booking_ref']),
+            confirmationNumber: pickField(obj, [
+              'confirmationNumber',
+              'confirmation_number',
+              'confirmNo',
+              'confirm_no',
+            ]),
+            quotationNumber: pickField(obj, [
+              'quotationNumber',
+              'quotation_number',
+              'quoteNumber',
+              'quote_number',
+            ]),
           });
         }
       }

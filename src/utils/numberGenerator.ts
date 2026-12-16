@@ -238,7 +238,13 @@ export function collectKnownQuotations(existingQuotations: Quotation[] = []): Qu
         const parsedMap = JSON.parse(rawBookingMap) as Record<string, any>;
         for (const entry of Object.values(parsedMap)) {
           if (entry?.quotationData?.quoteNumber) {
-            addItem(entry.quotationData as Quotation);
+            addItem({
+              ...(entry.quotationData as Quotation),
+              bookingId: entry.quotationData.bookingId || entry.bookingId,
+              bookingCode: entry.quotationData.bookingCode || entry.bookingCode,
+              confirmationNumber:
+                entry.quotationData.confirmationNumber || entry.confirmationNumber,
+            });
           } else if (entry?.quotationId && (entry?.quoteNumber || entry?.quotationNumber)) {
             addItem({
               id: entry.quotationId,
@@ -414,13 +420,27 @@ export function isValidReusableQuoteNumber(quoteNumber?: string | null): boolean
   return /\d/.test(trimmed);
 }
 
+let cachedReusableRaw: string | null = null;
+let cachedReusableEntries: ReusableQuotationNumberEntry[] = [];
+
 export function loadReusableQuotationNumbers(): ReusableQuotationNumberEntry[] {
   if (typeof window === 'undefined' || !window.localStorage) return [];
   try {
     const raw = window.localStorage.getItem(REUSABLE_QUOTE_NUMBERS_STORAGE_KEY);
-    if (!raw) return [];
+    if (!raw) {
+      cachedReusableRaw = null;
+      cachedReusableEntries = [];
+      return [];
+    }
+    if (raw === cachedReusableRaw) {
+      return cachedReusableEntries;
+    }
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
+    if (!Array.isArray(parsed)) {
+      cachedReusableRaw = raw;
+      cachedReusableEntries = [];
+      return [];
+    }
     const seen = new Set<string>();
     const results: ReusableQuotationNumberEntry[] = [];
     for (const item of parsed) {
@@ -441,16 +461,21 @@ export function loadReusableQuotationNumbers(): ReusableQuotationNumberEntry[] {
         reason: item.reason,
       });
     }
+    cachedReusableRaw = raw;
+    cachedReusableEntries = results;
     return results;
   } catch {
-    return [];
+    return cachedReusableEntries;
   }
 }
 
 export function saveReusableQuotationNumbers(entries: ReusableQuotationNumberEntry[]): void {
   if (typeof window === 'undefined' || !window.localStorage) return;
   try {
-    window.localStorage.setItem(REUSABLE_QUOTE_NUMBERS_STORAGE_KEY, JSON.stringify(entries));
+    const serialized = JSON.stringify(entries);
+    window.localStorage.setItem(REUSABLE_QUOTE_NUMBERS_STORAGE_KEY, serialized);
+    cachedReusableRaw = serialized;
+    cachedReusableEntries = entries;
     try {
       window.dispatchEvent(new CustomEvent(REUSABLE_QUOTE_NUMBERS_UPDATED_EVENT, { detail: entries }));
     } catch {
