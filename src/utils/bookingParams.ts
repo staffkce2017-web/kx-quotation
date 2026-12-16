@@ -2388,6 +2388,10 @@ export function loadPendingBookingPrefillFromLocalStorage(
     ...BOOKING_PREFILL_LOCAL_KEYS,
   ];
 
+  const bookingCancelTombstones = loadPersistedTombstones().filter(
+    (t) => t.reason !== 'quotation_deleted'
+  );
+
   let combined: BookingPrefillParams | null = null;
   for (const key of keysToTry) {
     try {
@@ -2402,6 +2406,26 @@ export function loadPendingBookingPrefillFromLocalStorage(
       }
       const parsed = parseBookingPrefillFromObject(rawObj);
       if (!parsed) continue;
+
+      // Skip pending prefill if this booking was already cancelled/deleted
+      if (
+        bookingCancelTombstones.length > 0 &&
+        bookingCancelTombstones.some((t) =>
+          isQuotationBlockedByTombstone(
+            {
+              id: parsed.viewQuoteId,
+              quoteNumber: parsed.quoteNumber,
+              bookingId: parsed.bookingId,
+              bookingCode: parsed.bookingCode,
+              confirmationNumber: parsed.confirmationNumber,
+              updatedAt: ts && !isNaN(ts) ? new Date(ts).toISOString() : undefined,
+            },
+            t
+          )
+        )
+      ) {
+        continue;
+      }
 
       // Strictly avoid merging a generic/latest handoff from a different or unspecified booking
       if (cleanKey) {
@@ -4353,6 +4377,270 @@ export interface QuotationDeleteNotification {
   reason?: 'booking_cancelled' | 'quotation_deleted';
 }
 
+export const KX_DELETED_TOMBSTONES_STORAGE_KEY = 'kx_deleted_quotation_tombstones_v1';
+const TOMBSTONE_MAX_ENTRIES = 250;
+const TOMBSTONE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+export interface PersistedQuotationTombstone extends QuotationDeleteNotification {
+  key: string;
+  deletedAt: number;
+}
+
+let cachedTombstoneRaw: string | null = null;
+let cachedTombstones: PersistedQuotationTombstone[] = [];
+
+function buildTombstoneKey(entry: Partial<QuotationDeleteNotification>): string {
+  return [
+    normalizeLookupToken(entry.quotationId),
+    normalizeLookupToken(entry.bookingId),
+    normalizeLookupToken(entry.bookingCode),
+    normalizeLookupToken(entry.confirmationNumber),
+    entry.quotationNumber && isRealQuotationNumberToken(entry.quotationNumber)
+      ? normalizeQuoteNumberToken(entry.quotationNumber)
+      : '',
+  ].join('|');
+}
+
+export function loadPersistedTombstones(): PersistedQuotationTombstone[] {
+  if (typeof window === 'undefined' || !window.localStorage) return [];
+  try {
+    const raw = window.localStorage.getItem(KX_DELETED_TOMBSTONES_STORAGE_KEY);
+    if (!raw) {
+      cachedTombstoneRaw = null;
+      cachedTombstones = [];
+      return [];
+    }
+    if (raw === cachedTombstoneRaw) {
+      return cachedTombstones;
+    }
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      cachedTombstoneRaw = raw;
+      cachedTombstones = [];
+      return [];
+    }
+    const cutoff = Date.now() - TOMBSTONE_TTL_MS;
+    const valid = parsed
+      .filter(
+        (item): item is PersistedQuotationTombstone =>
+          Boolean(item && typeof item === 'object' && typeof item.deletedAt === 'number' && item.deletedAt >= cutoff)
+      )
+      .slice(0, TOMBSTONE_MAX_ENTRIES);
+    cachedTombstoneRaw = raw;
+    cachedTombstones = valid;
+    return valid;
+  } catch {
+    return cachedTombstones;
+  }
+}
+
+function savePersistedTombstones(entries: PersistedQuotationTombstone[]): PersistedQuotationTombstone[] {
+  const cutoff = Date.now() - TOMBSTONE_TTL_MS;
+  const bounded = entries
+    .filter((e) => e && typeof e.deletedAt === 'number' && e.deletedAt >= cutoff)
+    .sort((a, b) => b.deletedAt - a.deletedAt)
+    .slice(0, TOMBSTONE_MAX_ENTRIES);
+  if (typeof window === 'undefined' || !window.localStorage) {
+    cachedTombstones = bounded;
+    return bounded;
+  }
+  try {
+    const serialized = JSON.stringify(bounded);
+    window.localStorage.setItem(KX_DELETED_TOMBSTONES_STORAGE_KEY, serialized);
+    cachedTombstoneRaw = serialized;
+    cachedTombstones = bounded;
+  } catch {
+    cachedTombstones = bounded;
+  }
+  return bounded;
+}
+
+export function recordPersistedTombstones(
+  entries: Array<QuotationDeleteNotification & { deletedAt?: number }>
+): PersistedQuotationTombstone[] {
+  if (!entries || entries.length === 0) return loadPersistedTombstones();
+  const current = loadPersistedTombstones();
+  const byKey = new Map<string, PersistedQuotationTombstone>();
+  for (const item of current) {
+    if (item?.key) byKey.set(item.key, item);
+  }
+  const now = Date.now();
+  let changed = false;
+  for (const raw of entries) {
+    if (!raw) continue;
+    const cleanQuoteNum =
+      raw.quotationNumber && isRealQuotationNumberToken(raw.quotationNumber)
+        ? raw.quotationNumber.trim()
+        : undefined;
+    const normalized: Omit<PersistedQuotationTombstone, 'key' | 'deletedAt'> = {
+      quotationId: raw.quotationId?.trim() || undefined,
+      bookingId: raw.bookingId?.trim() || undefined,
+      bookingCode: raw.bookingCode?.trim() || undefined,
+      confirmationNumber: raw.confirmationNumber?.trim() || undefined,
+      quotationNumber: cleanQuoteNum,
+      customerName: raw.customerName?.trim() || undefined,
+      jobTitle: raw.jobTitle?.trim() || undefined,
+      reason: raw.reason || 'booking_cancelled',
+    };
+    const key = buildTombstoneKey(normalized);
+    if (!key || key === '||||') continue;
+    const deletedAt =
+      typeof raw.deletedAt === 'number' && Number.isFinite(raw.deletedAt) && raw.deletedAt > 0
+        ? raw.deletedAt
+        : now;
+    const prev = byKey.get(key);
+    if (!prev || deletedAt > prev.deletedAt) {
+      byKey.set(key, {
+        key,
+        ...prev,
+        ...normalized,
+        deletedAt: prev ? Math.max(prev.deletedAt, deletedAt) : deletedAt,
+      });
+      changed = true;
+    }
+  }
+  if (!changed) return current;
+  return savePersistedTombstones(Array.from(byKey.values()));
+}
+
+export function clearPersistedTombstonesForSavedQuotation(q: {
+  id?: string;
+  quoteNumber?: string;
+  bookingId?: string;
+  bookingCode?: string;
+  confirmationNumber?: string;
+}): void {
+  const current = loadPersistedTombstones();
+  if (current.length === 0) return;
+
+  const qId = normalizeLookupToken(q.id);
+  const qBookingTokens = new Set(
+    [q.bookingId, q.bookingCode, q.confirmationNumber].map((v) => normalizeLookupToken(v)).filter(Boolean)
+  );
+  const qNum =
+    q.quoteNumber && isRealQuotationNumberToken(q.quoteNumber)
+      ? normalizeQuoteNumberToken(q.quoteNumber)
+      : '';
+
+  let changed = false;
+  const next: PersistedQuotationTombstone[] = [];
+  for (const t of current) {
+    const tId = normalizeLookupToken(t.quotationId);
+    const tBookingTokens = [t.bookingId, t.bookingCode, t.confirmationNumber]
+      .map((v) => normalizeLookupToken(v))
+      .filter(Boolean);
+    const tNum =
+      t.quotationNumber && isRealQuotationNumberToken(t.quotationNumber)
+        ? normalizeQuoteNumberToken(t.quotationNumber)
+        : '';
+
+    const sameId = Boolean(qId && tId && qId === tId);
+    const sameBooking = tBookingTokens.some((tok) => qBookingTokens.has(tok));
+    if (sameId || sameBooking) {
+      // Exact same quotation or booking was intentionally recreated/saved -> clear tombstone
+      changed = true;
+      continue;
+    }
+
+    // If a brand-new booking/quotation reused a freed quoteNumber, keep old booking tombstones intact
+    // but strip the reused quotationNumber so it cannot accidentally block the new quotation.
+    if (qNum && tNum && qNum === tNum) {
+      changed = true;
+      const updated = { ...t, quotationNumber: undefined };
+      const rebuiltKey = buildTombstoneKey(updated);
+      if (rebuiltKey && rebuiltKey !== '||||') {
+        next.push({ ...updated, key: rebuiltKey });
+      }
+      continue;
+    }
+
+    next.push(t);
+  }
+
+  if (changed) {
+    savePersistedTombstones(next);
+  }
+}
+
+export function isQuotationBlockedByTombstone(
+  item: {
+    id?: string;
+    quotationId?: string;
+    quoteNumber?: string;
+    quotationNumber?: string;
+    bookingId?: string;
+    bookingCode?: string;
+    confirmationNumber?: string;
+    updatedAt?: string;
+    issuedAt?: string;
+    createdAt?: string;
+  } | null | undefined,
+  tombstone: QuotationDeleteNotification & { deletedAt?: number }
+): boolean {
+  if (!item || !tombstone) return false;
+
+  const tombDeletedMs =
+    typeof tombstone.deletedAt === 'number' && Number.isFinite(tombstone.deletedAt)
+      ? tombstone.deletedAt
+      : 0;
+  if (tombDeletedMs > 0) {
+    const itemUpdatedMs =
+      new Date(item.updatedAt || item.issuedAt || item.createdAt || 0).getTime() || 0;
+    if (itemUpdatedMs > tombDeletedMs + 2000) {
+      return false;
+    }
+  }
+
+  // Prevent reused freed quoteNumber from blocking a distinct quotation/booking
+  const itemId = normalizeLookupToken(item.id || item.quotationId);
+  const tombId = normalizeLookupToken(tombstone.quotationId);
+  const itemBookingSet = new Set(
+    [item.bookingId, item.bookingCode, item.confirmationNumber]
+      .map((v) => normalizeLookupToken(v))
+      .filter(Boolean)
+  );
+  const tombBookingTokens = [tombstone.bookingId, tombstone.bookingCode, tombstone.confirmationNumber]
+    .map((v) => normalizeLookupToken(v))
+    .filter(Boolean);
+  const hasBookingOverlap = tombBookingTokens.some((tok) => itemBookingSet.has(tok));
+  const hasDistinctNonSyntheticId =
+    Boolean(itemId && tombId && itemId !== tombId && !itemId.startsWith('rec-') && !tombId.startsWith('rec-'));
+  const hasDistinctBooking =
+    Boolean(itemBookingSet.size > 0 && tombBookingTokens.length > 0 && !hasBookingOverlap);
+
+  if (hasDistinctBooking || (hasDistinctNonSyntheticId && !hasBookingOverlap)) {
+    return false;
+  }
+
+  return doesRecordOrQuotationMatchDeleteCriteria(item, tombstone);
+}
+
+export function filterQuotationsAgainstTombstones(
+  items: Quotation[],
+  extraTombstones: Array<QuotationDeleteNotification & { deletedAt?: number }> = []
+): { kept: Quotation[]; removed: Quotation[] } {
+  if (!Array.isArray(items) || items.length === 0) {
+    return { kept: [], removed: [] };
+  }
+  const persisted = loadPersistedTombstones();
+  const allTombstones =
+    extraTombstones.length > 0 ? [...persisted, ...extraTombstones] : persisted;
+  if (allTombstones.length === 0) {
+    return { kept: items, removed: [] };
+  }
+  const kept: Quotation[] = [];
+  const removed: Quotation[] = [];
+  for (const q of items) {
+    if (!q) continue;
+    if (allTombstones.some((t) => isQuotationBlockedByTombstone(q, t))) {
+      removed.push(q);
+    } else {
+      kept.push(q);
+    }
+  }
+  return { kept, removed };
+}
+
 const DELETE_EVENT_TOKENS = new Set([
   'kx_quotation_delete',
   'kx_quotation_deleted',
@@ -4370,11 +4658,17 @@ const DELETE_EVENT_TOKENS = new Set([
   'booking_removed',
   'booking_not_found',
   'cancel_booking',
+  'cancel',
   'delete_booking',
   'remove_booking',
   'booking_cancellation_completed',
   'cancel_completed',
   'sync_booking_deleted',
+  'calendar_deleted',
+  'calendar_event_deleted',
+  'calendar_removed',
+  'appointment_deleted',
+  'event_deleted',
 ]);
 
 const CANCELLED_OR_MISSING_STATUS_TOKENS = new Set([
@@ -4388,6 +4682,8 @@ const CANCELLED_OR_MISSING_STATUS_TOKENS = new Set([
   'void',
   'not_found',
   'no_booking',
+  'calendar_deleted',
+  'appointment_deleted',
 ]);
 
 function isTruthyFlag(val: unknown): boolean {
@@ -4447,7 +4743,7 @@ export function parseQuotationDeleteNotification(
 
   const markerTokens = [
     pickStr(['type', 'event', 'action', 'mode'], 64)?.toLowerCase(),
-    pickStr(['bookingStatus', 'booking_status', 'bookingState'], 64)?.toLowerCase(),
+    pickStr(['bookingStatus', 'booking_status', 'bookingState', 'calendarStatus', 'calendar_status'], 64)?.toLowerCase(),
     pickStr(['status', 'state'], 64)?.toLowerCase(),
   ].filter((v): v is string => Boolean(v));
 
@@ -4464,6 +4760,14 @@ export function parseQuotationDeleteNotification(
       isTruthyFlag(o.booking_canceled) ||
       isTruthyFlag(o.bookingDeleted) ||
       isTruthyFlag(o.booking_deleted) ||
+      isTruthyFlag(o.calendarDeleted) ||
+      isTruthyFlag(o.calendar_deleted) ||
+      isTruthyFlag(o.calendarEventDeleted) ||
+      isTruthyFlag(o.calendar_event_deleted) ||
+      isTruthyFlag(o.calendarRemoved) ||
+      isTruthyFlag(o.calendar_removed) ||
+      isTruthyFlag(o.appointmentDeleted) ||
+      isTruthyFlag(o.appointment_deleted) ||
       isTruthyFlag(o.cancelled) ||
       isTruthyFlag(o.canceled) ||
       isTruthyFlag(o.isCancelled) ||
@@ -4477,7 +4781,11 @@ export function parseQuotationDeleteNotification(
       isTruthyFlag(o.no_booking) ||
       isFalseyExistsFlag(o.bookingExists) ||
       isFalseyExistsFlag(o.booking_exists) ||
+      isFalseyExistsFlag(o.calendarExists) ||
+      isFalseyExistsFlag(o.calendar_exists) ||
       (isFalseyExistsFlag(o.exists) &&
+        Boolean(o.bookingId || o.booking_id || o.bookingCode || o.booking_code || o.confirmationNumber || o.confirmNo)) ||
+      (isFalseyExistsFlag(o.found) &&
         Boolean(o.bookingId || o.booking_id || o.bookingCode || o.booking_code || o.confirmationNumber || o.confirmNo))
   );
 
@@ -4523,7 +4831,7 @@ export function parseQuotationDeleteNotification(
     quotationNumber,
     customerName: pickStr(['customerName', 'customer_name', 'companyName'], 200),
     jobTitle: pickStr(['jobTitle', 'job_title', 'eventTitle', 'event_title'], 300),
-    reason: markerTokens.some((t) => t.includes('cancel') || t.includes('deleted') || t.includes('void') || t.includes('not_found'))
+    reason: markerTokens.some((t) => t.includes('cancel') || t.includes('deleted') || t.includes('removed') || t.includes('void') || t.includes('not_found'))
       ? 'booking_cancelled'
       : 'quotation_deleted',
   };
@@ -4680,7 +4988,14 @@ export function parseBatchQuotationDeleteNotifications(
     }
   };
 
-  for (const key of ['cancelledBookings', 'canceledBookings', 'deletedBookings', 'removedBookings']) {
+  for (const key of [
+    'cancelledBookings',
+    'canceledBookings',
+    'deletedBookings',
+    'removedBookings',
+    'deletedCalendarEvents',
+    'removedCalendarEvents',
+  ]) {
     if (Array.isArray(root[key])) {
       for (const item of root[key]) pushEntryOrKey(item);
     }
@@ -4752,6 +5067,9 @@ export function reconcileQuotationsWithLocalBookingStores(
     'line_oa_kx_bookings',
     'line_oa_kx_bookings_v1',
     'booking_records_v1',
+    'kx_calendar_bookings',
+    'kx_calendar_events',
+    'kx_calendar_events_v1',
   ];
 
   const notifications: QuotationDeleteNotification[] = [];
@@ -4765,6 +5083,8 @@ export function reconcileQuotationsWithLocalBookingStores(
         ? parsed
         : Array.isArray(parsed.bookings)
         ? parsed.bookings
+        : Array.isArray(parsed.events)
+        ? parsed.events
         : Array.isArray(parsed.items)
         ? parsed.items
         : null;
@@ -4777,7 +5097,7 @@ export function reconcileQuotationsWithLocalBookingStores(
 
       if (
         !Array.isArray(parsed) &&
-        (parsed._isFullSnapshot === true || parsed.isFullSync === true)
+        (parsed._isFullSnapshot === true || parsed.isFullSync === true || parsed.fullSync === true || parsed.reconcileMissing === true)
       ) {
         const activeSet = buildActiveKeySetFromBookingEntries(list);
         notifications.push(...buildOrphanBookingDeleteNotifications(activeQuotations, activeSet));
@@ -4862,31 +5182,58 @@ export function doesRecordOrQuotationMatchDeleteCriteria(
     ? normalizeQuoteNumberToken(rawItemQuoteNum)
     : '';
 
-  // Strict conflict guard so unrelated bookings are never removed
-  if (targetQuoteId && itemId && itemId !== targetQuoteId) return false;
-  if (targetBookingId && itemBookingId && itemBookingId !== targetBookingId) return false;
-  if (targetBookingCode && itemBookingCode && itemBookingCode !== targetBookingCode) return false;
-  if (targetConfirm && itemConfirm && itemConfirm !== targetConfirm) return false;
-
-  const hasBookingOrIdMatch = Boolean(
-    (targetQuoteId && itemId && itemId === targetQuoteId) ||
-      (targetBookingId &&
-        ((itemBookingId && itemBookingId === targetBookingId) ||
-          (!itemBookingId &&
-            ((itemBookingCode && itemBookingCode === targetBookingId) ||
-              (itemConfirm && itemConfirm === targetBookingId))))) ||
-      (targetBookingCode &&
-        ((itemBookingCode && itemBookingCode === targetBookingCode) ||
-          (!itemBookingCode && (itemConfirm === targetBookingCode || itemBookingId === targetBookingCode)))) ||
-      (targetConfirm &&
-        ((itemConfirm && itemConfirm === targetConfirm) ||
-          (!itemConfirm && (itemBookingCode === targetConfirm || itemBookingId === targetConfirm))))
+  const targetBookingTokens = new Set([targetBookingId, targetBookingCode, targetConfirm].filter(Boolean));
+  const itemBookingTokens = new Set([itemBookingId, itemBookingCode, itemConfirm].filter(Boolean));
+  const hasBookingTokenOverlap =
+    Array.from(targetBookingTokens).some((tok) => itemBookingTokens.has(tok));
+  const hasQuoteNumMatch = Boolean(targetQuoteNum && itemQuoteNum && itemQuoteNum === targetQuoteNum);
+  const hasQuoteIdMatch = Boolean(
+    targetQuoteId &&
+      ((itemId && itemId === targetQuoteId) ||
+        (itemQuoteNum && itemQuoteNum === normalizeQuoteNumberToken(criteria.quotationId)))
   );
 
-  if (hasBookingOrIdMatch) return true;
-  if (targetQuoteNum && itemQuoteNum && itemQuoteNum === targetQuoteNum) {
-    return true;
+  // Strict conflict guards so unrelated active bookings/quotations are never removed
+  if (
+    targetQuoteId &&
+    itemId &&
+    !hasQuoteIdMatch &&
+    (criteria.reason === 'quotation_deleted' || !hasBookingTokenOverlap)
+  ) {
+    return false;
   }
+  if (
+    targetBookingCode &&
+    itemBookingCode &&
+    itemBookingCode !== targetBookingCode &&
+    !targetBookingTokens.has(itemBookingCode)
+  ) {
+    return false;
+  }
+  if (
+    targetConfirm &&
+    itemConfirm &&
+    itemConfirm !== targetConfirm &&
+    !targetBookingTokens.has(itemConfirm)
+  ) {
+    return false;
+  }
+  // Allow cross-field normalized bookingId (e.g. saved item stored bookingId='KX-7181'
+  // while cancel event sends bookingId='bk-179...' + bookingCode='KX-7181' / confirmNo='CF-KX-7181')
+  if (
+    targetBookingId &&
+    itemBookingId &&
+    itemBookingId !== targetBookingId &&
+    !targetBookingTokens.has(itemBookingId) &&
+    !itemBookingTokens.has(targetBookingId) &&
+    !hasBookingTokenOverlap &&
+    !hasQuoteIdMatch
+  ) {
+    return false;
+  }
+
+  if (hasQuoteIdMatch || hasBookingTokenOverlap) return true;
+  if (hasQuoteNumMatch) return true;
   return false;
 }
 
@@ -5998,6 +6345,7 @@ export function findQuotationInLocalStorage(
     // ignore
   }
 
-  return pickBestMatchingQuotation(candidates, criteria);
+  const { kept } = filterQuotationsAgainstTombstones(candidates);
+  return pickBestMatchingQuotation(kept, criteria);
 }
 

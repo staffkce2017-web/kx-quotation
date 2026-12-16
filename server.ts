@@ -580,37 +580,52 @@ function scoreEntryMatch(
     quotation?.customer?.customerCode || record?.customerCode || record?.customer_code
   );
 
+  const targetBookingTokens = new Set([targetBookingId, targetBookingCode, targetConfirm].filter(Boolean));
+  const itemBookingTokens = new Set([bId, bCode, cNo].filter(Boolean));
+  const hasBookingTokenOverlap = Array.from(targetBookingTokens).some((tok) => itemBookingTokens.has(tok));
+  const hasQuoteNumOverlap = Boolean(targetQuoteNum && qNum && qNum === targetQuoteNum);
+  const hasQuoteIdOverlap = Boolean(
+    targetQuoteId && ((qId && qId === targetQuoteId) || (qNum && qNum === normQuoteNum(criteria.quoteId)))
+  );
+
   // Strict conflict rejection across explicitly specified primary booking fields
-  if (targetQuoteId) {
-    const matchesIdOrNum =
-      (qId && qId === targetQuoteId) ||
-      (qNum && qNum === normQuoteNum(criteria.quoteId));
-    if (qId && !matchesIdOrNum) return 0;
+  if (targetQuoteId && qId && !hasQuoteIdOverlap && !hasBookingTokenOverlap) {
+    return 0;
   }
 
-  if (targetBookingId) {
-    if (bId && bId !== targetBookingId) return 0;
+  if (
+    targetBookingId &&
+    bId &&
+    bId !== targetBookingId &&
+    !targetBookingTokens.has(bId) &&
+    !itemBookingTokens.has(targetBookingId) &&
+    !hasBookingTokenOverlap &&
+    !hasQuoteIdOverlap
+  ) {
+    return 0;
   }
 
   if (targetBookingCode) {
-    if (bCode && bCode !== targetBookingCode) return 0;
+    if (bCode && bCode !== targetBookingCode && !targetBookingTokens.has(bCode)) return 0;
     if (
       !bCode &&
       cNo &&
       cNo !== targetBookingCode &&
-      (!targetConfirm || cNo !== targetConfirm)
+      (!targetConfirm || cNo !== targetConfirm) &&
+      !targetBookingTokens.has(cNo)
     ) {
       return 0;
     }
   }
 
   if (targetConfirm) {
-    if (cNo && cNo !== targetConfirm) return 0;
+    if (cNo && cNo !== targetConfirm && !targetBookingTokens.has(cNo)) return 0;
     if (
       !cNo &&
       bCode &&
       bCode !== targetConfirm &&
-      (!targetBookingCode || bCode !== targetBookingCode)
+      (!targetBookingCode || bCode !== targetBookingCode) &&
+      !targetBookingTokens.has(bCode)
     ) {
       return 0;
     }
@@ -746,26 +761,31 @@ function recordTombstone(
 
 function clearMatchingTombstones(
   store: StoredData,
-  info: { quotationId?: string; bookingId?: string; bookingCode?: string; confirmationNumber?: string }
+  info: { quotationId?: string; bookingId?: string; bookingCode?: string; confirmationNumber?: string; quotationNumber?: string }
 ): void {
   const map = store.deletedTombstones;
   if (!map) return;
   const qId = normToken(info.quotationId);
-  const bId = normToken(info.bookingId);
-  const bCode = normToken(info.bookingCode);
-  const cNo = normToken(info.confirmationNumber);
+  const bTokens = new Set([normToken(info.bookingId), normToken(info.bookingCode), normToken(info.confirmationNumber)].filter(Boolean));
+  const qNum = info.quotationNumber && isRealQuoteNumberServer(info.quotationNumber) ? normQuoteNum(info.quotationNumber) : '';
+
   for (const [k, t] of Object.entries(map)) {
     if (!t) {
       delete map[k];
       continue;
     }
     const matchesQId = qId && normToken(t.quotationId) === qId;
-    const matchesBooking =
-      (bId && (normToken(t.bookingId) === bId || normToken(t.bookingCode) === bId || normToken(t.confirmationNumber) === bId)) ||
-      (bCode && (normToken(t.bookingCode) === bCode || normToken(t.bookingId) === bCode || normToken(t.confirmationNumber) === bCode)) ||
-      (cNo && (normToken(t.confirmationNumber) === cNo || normToken(t.bookingCode) === cNo || normToken(t.bookingId) === cNo));
+    const tBTokens = [normToken(t.bookingId), normToken(t.bookingCode), normToken(t.confirmationNumber)].filter(Boolean);
+    const matchesBooking = tBTokens.some((tok) => bTokens.has(tok));
     if (matchesQId || matchesBooking) {
       delete map[k];
+      continue;
+    }
+    const tQNum = t.quotationNumber && isRealQuoteNumberServer(t.quotationNumber) ? normQuoteNum(t.quotationNumber) : '';
+    if (qNum && tQNum && qNum === tQNum) {
+      // A different quotation/booking reused this freed number: strip quotationNumber so it won't block the new quote,
+      // while keeping the old booking tombstone intact so the old cancelled booking never returns.
+      map[k] = { ...t, quotationNumber: undefined };
     }
   }
 }
@@ -790,10 +810,36 @@ function isTombstonedEntry(
         0
     ).getTime() || 0;
 
+  const entryId = normToken(quotation?.id || record?.quotationId);
+  const entryBookingSet = new Set(
+    [
+      quotation?.bookingId || record?.bookingId,
+      quotation?.bookingCode || record?.bookingCode,
+      quotation?.confirmationNumber || record?.confirmationNumber,
+    ]
+      .map((v) => normToken(v))
+      .filter(Boolean)
+  );
+
   for (const t of values) {
     if (!t) continue;
     // Allow newer re-saved records with same booking/quote to supersede an older tombstone
     if (entryUpdatedMs > t.deletedAt + 2000) continue;
+
+    const tombId = normToken(t.quotationId);
+    const tombBookings = [t.bookingId, t.bookingCode, t.confirmationNumber]
+      .map((v) => normToken(v))
+      .filter(Boolean);
+    const hasBookingOverlap = tombBookings.some((tok) => entryBookingSet.has(tok));
+    const hasDistinctId =
+      Boolean(entryId && tombId && entryId !== tombId && !entryId.startsWith('rec-') && !tombId.startsWith('rec-'));
+    const hasDistinctBooking =
+      Boolean(entryBookingSet.size > 0 && tombBookings.length > 0 && !hasBookingOverlap);
+
+    if (hasDistinctBooking || (hasDistinctId && !hasBookingOverlap)) {
+      continue;
+    }
+
     const s = scoreEntryMatch(quotation, record, {
       quoteId: t.quotationId,
       bookingId: t.bookingId,
@@ -1844,10 +1890,14 @@ async function startServer() {
       return res.status(404).json({ success: false, found: false, error: 'Not found' });
     }
 
-    let items = Object.values(store.byBookingId).map((e: any) => slimBookingRecordForApi(e.record || e));
+    let items = Object.values(store.byBookingId)
+      .filter((e: any) => !isTombstonedEntry(e?.quotation || e?.record?.quotationData, e?.record || e, store.deletedTombstones))
+      .map((e: any) => slimBookingRecordForApi(e.record || e));
     if (items.length === 0) {
       const fsItems = await listFirestoreDocuments('bookingQuotations', 80);
-      items = fsItems.map((rec: any) => slimBookingRecordForApi(rec));
+      items = fsItems
+        .filter((rec: any) => !isTombstonedEntry(rec?.quotationData || null, rec, store.deletedTombstones))
+        .map((rec: any) => slimBookingRecordForApi(rec));
     }
     items.sort((a: any, b: any) => (b?.updatedAt || '').localeCompare(a?.updatedAt || ''));
     return sendCachedJson(
@@ -1855,6 +1905,19 @@ async function startServer() {
       res,
       { success: true, count: items.length, items },
       'no-store, must-revalidate'
+    );
+  });
+
+  // Lightweight tombstone feed (ETag 304 supported) so signed-in clients sync cancellations with minimal Fast Origin Transfer
+  app.get('/api/booking-quotations/tombstones', (req, res) => {
+    setReadOnlyCors(res);
+    const store = readStore();
+    const tombstones = Object.values(pruneTombstones(store));
+    return sendCachedJson(
+      req,
+      res,
+      { success: true, count: tombstones.length, tombstones },
+      'no-cache, must-revalidate'
     );
   });
 
@@ -2147,6 +2210,7 @@ async function startServer() {
         bookingId: rawBookingId || effectiveBookingId || undefined,
         bookingCode: rawBookingCode || undefined,
         confirmationNumber: rawConfirmNo || undefined,
+        quotationNumber: resolvedQuoteNumber || undefined,
       });
 
       if (normalizedQuotation) {
@@ -2275,15 +2339,28 @@ async function startServer() {
     try {
       const body = req.body && typeof req.body === 'object' ? sanitizePlainObject(req.body) : {};
       const criteriaList: ServerLookupCriteria[] = [];
-      if (Array.isArray(body.criteriaList)) {
-        for (const c of body.criteriaList.slice(0, 100)) {
+      const rawCriteriaArray = Array.isArray(body.criteriaList)
+        ? body.criteriaList
+        : Array.isArray(body.events)
+        ? body.events
+        : Array.isArray(body.cancelledBookings)
+        ? body.cancelledBookings
+        : Array.isArray(body.deletedBookings)
+        ? body.deletedBookings
+        : Array.isArray(body.deletedCalendarEvents)
+        ? body.deletedCalendarEvents
+        : Array.isArray(body.removedCalendarEvents)
+        ? body.removedCalendarEvents
+        : [];
+      if (Array.isArray(rawCriteriaArray)) {
+        for (const c of rawCriteriaArray.slice(0, 100)) {
           if (!c || typeof c !== 'object') continue;
           criteriaList.push({
             quoteId: typeof c.quotationId === 'string' ? c.quotationId.trim() : typeof c.quoteId === 'string' ? c.quoteId.trim() : undefined,
             bookingId: typeof c.bookingId === 'string' ? c.bookingId.trim() : undefined,
             bookingCode: typeof c.bookingCode === 'string' ? c.bookingCode.trim() : undefined,
             confirmationNumber: typeof c.confirmationNumber === 'string' ? c.confirmationNumber.trim() : undefined,
-            quotationNumber: typeof c.quotationNumber === 'string' ? c.quotationNumber.trim() : undefined,
+            quotationNumber: typeof c.quotationNumber === 'string' ? c.quotationNumber.trim() : typeof c.quoteNumber === 'string' ? c.quoteNumber.trim() : undefined,
           });
         }
       }

@@ -42,6 +42,11 @@ import {
   doesBookingPrefillMatchCriteria,
   hasSyncableBookingContent,
   sanitizeSafeHttpUrl,
+  loadPersistedTombstones,
+  recordPersistedTombstones,
+  clearPersistedTombstonesForSavedQuotation,
+  isQuotationBlockedByTombstone,
+  filterQuotationsAgainstTombstones,
 } from '../utils/bookingParams';
 import { compactSignatureDataUrl } from '../utils/signatureProcessor';
 import {
@@ -61,18 +66,21 @@ export function loadQuotationsLocalCache(): Quotation[] {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        return parsed.map((q: Quotation) => sanitizeQuotationFoodItems(q));
+        const sanitized = parsed.map((q: Quotation) => sanitizeQuotationFoodItems(q));
+        return filterQuotationsAgainstTombstones(sanitized).kept;
       }
     }
   } catch (e) {
     console.warn('Failed reading local quotations cache:', e);
   }
-  return INITIAL_QUOTATIONS.map((q) => sanitizeQuotationFoodItems(q));
+  const initialSanitized = INITIAL_QUOTATIONS.map((q) => sanitizeQuotationFoodItems(q));
+  return filterQuotationsAgainstTombstones(initialSanitized).kept;
 }
 
 export function saveQuotationsLocalCache(items: Quotation[]): void {
   try {
-    const compactItems = items.map((q) => createCompactQuotationSnapshot(q));
+    const { kept } = filterQuotationsAgainstTombstones(items);
+    const compactItems = kept.map((q) => createCompactQuotationSnapshot(q));
     localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(compactItems));
   } catch (e) {
     console.warn('Failed writing local quotations cache:', e);
@@ -280,13 +288,64 @@ export function buildBookingQuotationRecord(
 }
 
 const SERVER_LIST_CACHE_TTL_MS = 30_000;
+const SERVER_TOMBSTONES_TTL_MS = 30_000;
 const LOOKUP_CACHE_TTL_MS = 15_000;
 let serverListCache: { expiresAt: number; items: Quotation[] } | null = null;
 let serverListInFlight: Promise<Quotation[]> | null = null;
+let serverTombstonesCache: {
+  expiresAt: number;
+  items: Array<QuotationDeleteNotification & { deletedAt?: number }>;
+} | null = null;
+let serverTombstonesInFlight: Promise<Array<QuotationDeleteNotification & { deletedAt?: number }>> | null =
+  null;
 let lastServerDeletedTombstones: Array<QuotationDeleteNotification & { deletedAt?: number }> = [];
 
 export function getLastServerDeletedTombstones(): Array<QuotationDeleteNotification & { deletedAt?: number }> {
   return lastServerDeletedTombstones;
+}
+
+export async function fetchServerDeletedTombstones(
+  forceRefresh = false
+): Promise<Array<QuotationDeleteNotification & { deletedAt?: number }>> {
+  if (typeof fetch === 'undefined') return lastServerDeletedTombstones;
+  const now = Date.now();
+  if (!forceRefresh && serverTombstonesCache && serverTombstonesCache.expiresAt > now) {
+    return serverTombstonesCache.items;
+  }
+  if (!forceRefresh && serverTombstonesInFlight) {
+    return serverTombstonesInFlight;
+  }
+
+  serverTombstonesInFlight = (async () => {
+    try {
+      const resp = await fetch('/api/booking-quotations/tombstones', {
+        cache: 'no-cache',
+      });
+      if (!resp.ok) {
+        return lastServerDeletedTombstones;
+      }
+      const json = await resp.json();
+      if (Array.isArray(json?.tombstones)) {
+        const list = json.tombstones as Array<QuotationDeleteNotification & { deletedAt?: number }>;
+        lastServerDeletedTombstones = list;
+        if (list.length > 0) {
+          recordPersistedTombstones(list);
+        }
+        serverTombstonesCache = {
+          expiresAt: Date.now() + SERVER_TOMBSTONES_TTL_MS,
+          items: list,
+        };
+        return list;
+      }
+    } catch {
+      // non-blocking
+    } finally {
+      serverTombstonesInFlight = null;
+    }
+    return lastServerDeletedTombstones;
+  })();
+
+  return serverTombstonesInFlight;
 }
 
 type FindQuotationResult = {
@@ -300,6 +359,7 @@ const findSourceInFlight = new Map<string, Promise<FindQuotationResult>>();
 
 export function invalidateServerLookupCaches(): void {
   serverListCache = null;
+  serverTombstonesCache = null;
   findSourceCache.clear();
 }
 
@@ -365,9 +425,13 @@ export async function fetchAllQuotationsFromServerApi(forceRefresh = false): Pro
       lastServerApiReachable = true;
       if (Array.isArray(json?.deletedTombstones)) {
         lastServerDeletedTombstones = json.deletedTombstones;
+        if (json.deletedTombstones.length > 0) {
+          recordPersistedTombstones(json.deletedTombstones);
+        }
       }
       if (Array.isArray(json?.items)) {
-        const cleaned = (json.items as Quotation[]).map((q) => sanitizeQuotationFoodItems(q));
+        const sanitized = (json.items as Quotation[]).map((q) => sanitizeQuotationFoodItems(q));
+        const cleaned = filterQuotationsAgainstTombstones(sanitized, lastServerDeletedTombstones).kept;
         serverListCache = {
           expiresAt: Date.now() + SERVER_LIST_CACHE_TTL_MS,
           items: cleaned,
@@ -390,7 +454,9 @@ const recentReconcileSignatures = new Map<string, number>();
 export async function reconcileDeletedQuotationsOnServerApi(
   criteriaList: QuotationDeleteNotification[]
 ): Promise<void> {
-  if (typeof fetch === 'undefined' || !criteriaList || criteriaList.length === 0) return;
+  if (!criteriaList || criteriaList.length === 0) return;
+  recordPersistedTombstones(criteriaList);
+  if (typeof fetch === 'undefined') return;
   const now = Date.now();
   const pending: QuotationDeleteNotification[] = [];
   for (const c of criteriaList) {
@@ -711,6 +777,9 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
   const fullSanitized = sanitizeForFirestore(updatedQuotation);
   const parsedPayload = JSON.parse(JSON.stringify(fullSanitized)) as Quotation;
 
+  // 0. Clear matching old tombstones when intentionally creating/saving an active quotation
+  clearPersistedTombstonesForSavedQuotation(parsedPayload);
+
   // 1. Always update local fallback cache so changes persist immediately across tabs/reloads
   const cached = loadQuotationsLocalCache();
   const existsInCache = cached.some((q) => q.id === parsedPayload.id);
@@ -823,6 +892,17 @@ async function runWithFirestoreTimeout<T>(
   }
 }
 
+function isEntryTombstoned(
+  quotation: Quotation | null | undefined,
+  record?: BookingQuotationRecord | null
+): boolean {
+  const tombstones = [...loadPersistedTombstones(), ...lastServerDeletedTombstones];
+  if (tombstones.length === 0) return false;
+  if (quotation && tombstones.some((t) => isQuotationBlockedByTombstone(quotation, t))) return true;
+  if (record && tombstones.some((t) => isQuotationBlockedByTombstone(record, t))) return true;
+  return false;
+}
+
 /**
  * Fetch a single quotation by quotation ID from Firestore or server API fallback.
  */
@@ -833,7 +913,8 @@ export async function fetchQuotationById(id: string): Promise<Quotation | null> 
     getDoc(doc(db, QUOTATIONS_COLLECTION, sanitizeDocId(cleanId)))
   );
   if (snap && snap.exists()) {
-    return sanitizeQuotationFoodItems(snap.data() as Quotation);
+    const q = sanitizeQuotationFoodItems(snap.data() as Quotation);
+    return isEntryTombstoned(q) ? null : q;
   }
 
   if (typeof fetch !== 'undefined') {
@@ -843,7 +924,10 @@ export async function fetchQuotationById(id: string): Promise<Quotation | null> 
       });
       if (resp.ok) {
         const json = await resp.json();
-        if (json?.quotation) return sanitizeQuotationFoodItems(json.quotation as Quotation);
+        if (json?.quotation) {
+          const q = sanitizeQuotationFoodItems(json.quotation as Quotation);
+          return isEntryTombstoned(q) ? null : q;
+        }
       }
     } catch {
       // ignore API fallback error
@@ -869,10 +953,12 @@ export async function fetchQuotationByBookingId(
     const record = bookingSnap.data() as BookingQuotationRecord;
     if (record.quotationId) {
       const quote = await fetchQuotationById(record.quotationId);
-      if (quote) return { quotation: quote, record };
+      if (quote && !isEntryTombstoned(quote, record)) return { quotation: quote, record };
     }
     const reconstructed = buildQuotationFromBookingRecord(record);
-    return { quotation: reconstructed, record };
+    if (!isEntryTombstoned(reconstructed, record)) {
+      return { quotation: reconstructed, record };
+    }
   }
 
   // 2. Query quotations collection by bookingId, bookingCode & confirmationNumber
@@ -891,7 +977,10 @@ export async function fetchQuotationByBookingId(
   const matchedSnap = [snapByBooking, snapByCode, snapByConfirm].find((s) => s && !s.empty);
   if (matchedSnap && !matchedSnap.empty) {
     const quote = sanitizeQuotationFoodItems(matchedSnap.docs[0].data() as Quotation);
-    return { quotation: quote, record: buildBookingQuotationRecord(quote) };
+    const rec = buildBookingQuotationRecord(quote);
+    if (!isEntryTombstoned(quote, rec)) {
+      return { quotation: quote, record: rec };
+    }
   }
 
   // 4. Server API fallback
@@ -904,14 +993,17 @@ export async function fetchQuotationByBookingId(
         const json = await resp.json();
         const rawQuote = (json?.quotation as Quotation) || (json?.quotationData as Quotation) || null;
         const rec = (json?.record as BookingQuotationRecord) || null;
-        return {
-          quotation: rawQuote
-            ? sanitizeQuotationFoodItems(rawQuote)
-            : rec
-            ? buildQuotationFromBookingRecord(rec)
-            : null,
-          record: rec,
-        };
+        const resolvedQuote = rawQuote
+          ? sanitizeQuotationFoodItems(rawQuote)
+          : rec
+          ? buildQuotationFromBookingRecord(rec)
+          : null;
+        if (!isEntryTombstoned(resolvedQuote, rec)) {
+          return {
+            quotation: resolvedQuote,
+            record: rec,
+          };
+        }
       }
     } catch {
       // ignore API fallback error
@@ -921,10 +1013,13 @@ export async function fetchQuotationByBookingId(
   // 5. localStorage fallback
   const localRec = loadBookingQuotationFromLocalStorage(key);
   if (localRec) {
-    return {
-      quotation: buildQuotationFromBookingRecord(localRec),
-      record: localRec,
-    };
+    const built = buildQuotationFromBookingRecord(localRec);
+    if (!isEntryTombstoned(built, localRec)) {
+      return {
+        quotation: built,
+        record: localRec,
+      };
+    }
   }
 
   return { quotation: null, record: null };
@@ -1433,13 +1528,35 @@ export async function findQuotationAcrossAllSources(
               if (directResp.status === 404 || directResp.status === 410) {
                 try {
                   const errData = await directResp.json();
-                  const cancelNotif = parseQuotationDeleteNotification(errData);
+                  const enrichedErr =
+                    errData && typeof errData === 'object'
+                      ? {
+                          ...errData,
+                          bookingId: errData.bookingId || cleanBookingId,
+                          bookingCode: errData.bookingCode || cleanBookingCode,
+                          confirmationNumber: errData.confirmationNumber || cleanConfirm,
+                          ...(directResp.status === 410 ? { bookingDeleted: true } : {}),
+                        }
+                      : directResp.status === 410
+                      ? { bookingDeleted: true, bookingId: cleanBookingId, bookingCode: cleanBookingCode, confirmationNumber: cleanConfirm }
+                      : null;
+                  const cancelNotif = enrichedErr ? parseQuotationDeleteNotification(enrichedErr) : null;
                   if (cancelNotif) {
                     bookingCancelledOrDeleted = cancelNotif;
                     return true;
                   }
                 } catch {
-                  // ignore non-JSON 404
+                  if (directResp.status === 410 && hasPrimaryKey) {
+                    bookingCancelledOrDeleted = {
+                      quotationId: cleanQuoteId,
+                      bookingId: cleanBookingId,
+                      bookingCode: cleanBookingCode,
+                      confirmationNumber: cleanConfirm,
+                      quotationNumber: cleanQuoteNum,
+                      reason: 'booking_cancelled',
+                    };
+                    return true;
+                  }
                 }
               }
             } catch {
@@ -1459,13 +1576,35 @@ export async function findQuotationAcrossAllSources(
                 if (proxyResp.status === 404 || proxyResp.status === 410) {
                   try {
                     const proxyErrJson = await proxyResp.json();
-                    const cancelNotif = parseQuotationDeleteNotification(proxyErrJson);
+                    const enrichedErr =
+                      proxyErrJson && typeof proxyErrJson === 'object'
+                        ? {
+                            ...proxyErrJson,
+                            bookingId: proxyErrJson.bookingId || cleanBookingId,
+                            bookingCode: proxyErrJson.bookingCode || cleanBookingCode,
+                            confirmationNumber: proxyErrJson.confirmationNumber || cleanConfirm,
+                            ...(proxyResp.status === 410 ? { bookingDeleted: true } : {}),
+                          }
+                        : proxyResp.status === 410
+                        ? { bookingDeleted: true, bookingId: cleanBookingId, bookingCode: cleanBookingCode, confirmationNumber: cleanConfirm }
+                        : null;
+                    const cancelNotif = enrichedErr ? parseQuotationDeleteNotification(enrichedErr) : null;
                     if (cancelNotif) {
                       bookingCancelledOrDeleted = cancelNotif;
                       return true;
                     }
                   } catch {
-                    // ignore
+                    if (proxyResp.status === 410 && hasPrimaryKey) {
+                      bookingCancelledOrDeleted = {
+                        quotationId: cleanQuoteId,
+                        bookingId: cleanBookingId,
+                        bookingCode: cleanBookingCode,
+                        confirmationNumber: cleanConfirm,
+                        quotationNumber: cleanQuoteNum,
+                        reason: 'booking_cancelled',
+                      };
+                      return true;
+                    }
                   }
                 }
               } catch {
@@ -1503,13 +1642,21 @@ export async function findQuotationAcrossAllSources(
 
   await Promise.all(tasks);
 
+  const activeTombstones = [...loadPersistedTombstones(), ...lastServerDeletedTombstones];
+  const filterBlocked = (list: Quotation[]) =>
+    activeTombstones.length === 0
+      ? list
+      : list.filter((q) => !activeTombstones.some((t) => isQuotationBlockedByTombstone(q, t)));
+
   const pickFromBuckets = (fullList: Quotation[], recList: Quotation[]): Quotation | null => {
+    const aliveFull = filterBlocked(fullList);
+    const aliveRec = filterBlocked(recList);
     const bestFull = hasPrimaryKey
-      ? pickBestMatchingQuotation(fullList, normalizedCriteria)
-      : fullList[0] || null;
+      ? pickBestMatchingQuotation(aliveFull, normalizedCriteria)
+      : aliveFull[0] || null;
     const bestRec = hasPrimaryKey
-      ? pickBestMatchingQuotation(recList, normalizedCriteria)
-      : recList[0] || null;
+      ? pickBestMatchingQuotation(aliveRec, normalizedCriteria)
+      : aliveRec[0] || null;
     if (bestFull && bestRec) {
       const fullTime =
         new Date(bestFull.updatedAt || bestFull.issuedAt || bestFull.createdAt || 0).getTime() || 0;
@@ -1642,6 +1789,16 @@ export async function deleteQuotationFromFirestore(
   quotationNumber?: string
 ): Promise<void> {
   invalidateServerLookupCaches();
+  recordPersistedTombstones([
+    {
+      quotationId: id,
+      bookingId,
+      bookingCode,
+      confirmationNumber,
+      quotationNumber,
+      reason: 'quotation_deleted',
+    },
+  ]);
   const cached = loadQuotationsLocalCache();
   saveQuotationsLocalCache(cached.filter((q) => q.id !== id));
   deleteBookingQuotationFromLocalStorage(id, bookingId, confirmationNumber, bookingCode);
@@ -1661,9 +1818,11 @@ export async function deleteQuotationFromFirestore(
   }
 
   const safeId = sanitizeDocId(id);
+  cleanedCloudDocIds.add(safeId);
   try {
     await deleteDoc(doc(db, QUOTATIONS_COLLECTION, safeId));
   } catch (error) {
+    cleanedCloudDocIds.delete(safeId);
     handleFirestoreError(error, OperationType.DELETE, `${QUOTATIONS_COLLECTION}/${safeId}`);
   }
 
@@ -1679,8 +1838,12 @@ export async function deleteQuotationFromFirestore(
     try {
       const bookingRef = doc(db, BOOKING_QUOTATIONS_COLLECTION, keyId);
       const snap = await getDoc(bookingRef);
-      if (snap.exists() && snap.data()?.quotationId === id) {
-        await deleteDoc(bookingRef);
+      if (snap.exists()) {
+        const data = snap.data() as Record<string, any> | undefined;
+        const docQId = typeof data?.quotationId === 'string' ? data.quotationId.trim().toLowerCase() : '';
+        if (!docQId || docQId === id.trim().toLowerCase()) {
+          await deleteDoc(bookingRef);
+        }
       }
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, `${BOOKING_QUOTATIONS_COLLECTION}/${keyId}`);
@@ -1688,9 +1851,13 @@ export async function deleteQuotationFromFirestore(
   }
 }
 
+const cleanedCloudDocIds = new Set<string>();
+const cleaningCloudDocInFlight = new Map<string, Promise<void>>();
+
 /**
  * Lightweight Firestore document cleanup when a signed-in session receives a local-first
  * booking-cancellation deletion signal (no extra reads, no server API GETs or reloads).
+ * Deduplicated per quotation ID so repeated snapshots never send redundant DELETE calls.
  */
 export async function deleteQuotationDocOnlyIfAuthenticated(
   id: string,
@@ -1702,25 +1869,41 @@ export async function deleteQuotationDocOnlyIfAuthenticated(
     return;
   }
   const safeId = sanitizeDocId(id);
-  try {
-    await deleteDoc(doc(db, QUOTATIONS_COLLECTION, safeId));
-  } catch {
-    // non-blocking local-first cleanup
+  if (cleanedCloudDocIds.has(safeId)) {
+    return;
   }
-  const keysToClean = Array.from(
-    new Set(
-      [bookingId, bookingCode, confirmationNumber]
-        .filter((v): v is string => Boolean(v && v.trim()))
-        .map((v) => sanitizeDocId(v))
-    )
-  );
-  for (const keyId of keysToClean) {
+  const existingPromise = cleaningCloudDocInFlight.get(safeId);
+  if (existingPromise) {
+    return existingPromise;
+  }
+
+  const work = (async () => {
     try {
-      await deleteDoc(doc(db, BOOKING_QUOTATIONS_COLLECTION, keyId));
+      await deleteDoc(doc(db, QUOTATIONS_COLLECTION, safeId));
+      cleanedCloudDocIds.add(safeId);
     } catch {
-      // non-blocking
+      // non-blocking local-first cleanup
     }
-  }
+    const keysToClean = Array.from(
+      new Set(
+        [bookingId, bookingCode, confirmationNumber]
+          .filter((v): v is string => Boolean(v && v.trim()))
+          .map((v) => sanitizeDocId(v))
+      )
+    );
+    for (const keyId of keysToClean) {
+      try {
+        await deleteDoc(doc(db, BOOKING_QUOTATIONS_COLLECTION, keyId));
+      } catch {
+        // non-blocking
+      }
+    }
+  })().finally(() => {
+    cleaningCloudDocInFlight.delete(safeId);
+  });
+
+  cleaningCloudDocInFlight.set(safeId, work);
+  return work;
 }
 
 /**
@@ -1879,7 +2062,7 @@ export function scanLocalStorageQuotations(): Quotation[] {
     } catch (e) {}
   });
 
-  return found;
+  return filterQuotationsAgainstTombstones(found, lastServerDeletedTombstones).kept;
 }
 
 /**

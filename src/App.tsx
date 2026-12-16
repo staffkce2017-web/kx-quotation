@@ -45,6 +45,9 @@ import {
   doesBookingPrefillMatchCriteria,
   scoreQuotationMatch,
   mergeLatestBookingIntoExistingQuotation,
+  recordPersistedTombstones,
+  clearPersistedTombstonesForSavedQuotation,
+  filterQuotationsAgainstTombstones,
 } from './utils/bookingParams';
 import { loadSyncConfig, syncCustomersRealtime, upsertCustomerRecord } from './utils/customerSync';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -74,6 +77,7 @@ import {
   fetchQuotationById,
   fetchQuotationByBookingId,
   fetchAllQuotationsFromServerApi,
+  fetchServerDeletedTombstones,
   findQuotationAcrossAllSources,
   getLastServerDeletedTombstones,
   reconcileDeletedQuotationsOnServerApi,
@@ -416,6 +420,46 @@ function AppContent() {
     if (loading) return;
     let isCancelled = false;
 
+    const toTombstoneNotifications = (
+      tombstones: Array<QuotationDeleteNotification & { deletedAt?: number }>
+    ): QuotationDeleteNotification[] =>
+      tombstones.map((t) => ({
+        quotationId: t.quotationId,
+        bookingId: t.bookingId,
+        bookingCode: t.bookingCode,
+        confirmationNumber: t.confirmationNumber,
+        quotationNumber: t.quotationNumber,
+        customerName: t.customerName,
+        jobTitle: t.jobTitle,
+        reason: t.reason === 'quotation_deleted' ? 'quotation_deleted' : 'booking_cancelled',
+      }));
+
+    const filterAliveList = (
+      rawList: Quotation[],
+      extraTombstones: Array<QuotationDeleteNotification & { deletedAt?: number }> = []
+    ): { kept: Quotation[]; removed: Quotation[] } => {
+      const { kept: notTombstoned, removed: tombRemoved } = filterQuotationsAgainstTombstones(
+        rawList,
+        extraTombstones
+      );
+      const kept: Quotation[] = [];
+      const removed: Quotation[] = [...tombRemoved];
+      for (const q of notTombstoned) {
+        const deletedAt = q?.id ? deletedSessionTombstonesRef.current.get(q.id) : undefined;
+        if (!deletedAt) {
+          kept.push(q);
+          continue;
+        }
+        const updatedAtMs = new Date(q.updatedAt || q.createdAt || 0).getTime() || 0;
+        if (updatedAtMs > deletedAt) {
+          kept.push(q);
+        } else {
+          removed.push(q);
+        }
+      }
+      return { kept, removed };
+    };
+
     const hydrateFallbackSources = async () => {
       const localCached = loadQuotationsLocalCache();
       const serverItems = await fetchAllQuotationsFromServerApi();
@@ -428,32 +472,42 @@ function AppContent() {
           if (!isCancelled) setServerApiReachable(ok);
         });
       }
-      serverFallbackItemsRef.current = serverItems;
       const serverTombstones = getLastServerDeletedTombstones();
-      const filterAlive = (list: Quotation[]) =>
-        list.filter((q) => {
-          const deletedAt = q?.id ? deletedSessionTombstonesRef.current.get(q.id) : undefined;
-          if (!deletedAt) return true;
-          const updatedAtMs = new Date(q.updatedAt || q.createdAt || 0).getTime() || 0;
-          return updatedAtMs > deletedAt;
-        });
-      const merged = filterAlive(mergeQuotationLists(serverItems, localCached));
-      saveQuotationsLocalCache(merged);
-      setQuotations((prev) => (prev.length > 0 ? filterAlive(mergeQuotationLists(prev, merged)) : merged));
-
-      // Apply any server-side deletion tombstones & local booking store cancellations locally (zero extra API calls)
       if (serverTombstones.length > 0) {
-        const tombstoneNotifs: QuotationDeleteNotification[] = serverTombstones.map((t) => ({
-          quotationId: t.quotationId,
-          bookingId: t.bookingId,
-          bookingCode: t.bookingCode,
-          confirmationNumber: t.confirmationNumber,
-          quotationNumber: t.quotationNumber,
-          customerName: t.customerName,
-          jobTitle: t.jobTitle,
-          reason: t.reason === 'quotation_deleted' ? 'quotation_deleted' : 'booking_cancelled',
-        }));
-        handleBatchQuotationDeleteNotificationsRef.current(tombstoneNotifs, {
+        recordPersistedTombstones(serverTombstones);
+      }
+      const { kept: aliveServerItems } = filterAliveList(serverItems, serverTombstones);
+      serverFallbackItemsRef.current = aliveServerItems;
+      const { kept: merged, removed } = filterAliveList(
+        mergeQuotationLists(aliveServerItems, localCached),
+        serverTombstones
+      );
+      saveQuotationsLocalCache(merged);
+      setQuotations((prev) =>
+        prev.length > 0
+          ? filterAliveList(mergeQuotationLists(prev, merged), serverTombstones).kept
+          : merged
+      );
+
+      // Apply any server-side + persisted + local booking store cancellations immediately
+      const pendingNotifs: QuotationDeleteNotification[] = [];
+      if (serverTombstones.length > 0) {
+        pendingNotifs.push(...toTombstoneNotifications(serverTombstones));
+      }
+      for (const q of removed) {
+        pendingNotifs.push({
+          quotationId: q.id,
+          bookingId: q.bookingId,
+          bookingCode: q.bookingCode,
+          confirmationNumber: q.confirmationNumber,
+          quotationNumber: isRealQuotationNumberToken(q.quoteNumber) ? q.quoteNumber : undefined,
+          customerName: q.customer?.name,
+          jobTitle: q.jobTitle,
+          reason: 'booking_cancelled',
+        });
+      }
+      if (pendingNotifs.length > 0) {
+        handleBatchQuotationDeleteNotificationsRef.current(pendingNotifs, {
           skipServerReconcile: true,
           silentIfNothingRemoved: true,
         });
@@ -470,7 +524,7 @@ function AppContent() {
     if (!user && !userProfile) {
       if (showPublicBookingViewer || initialBookingParams.mode === 'print') {
         // Public viewer & print mode already query targeted endpoints directly; only hydrate local cache if needed
-        const localCached = loadQuotationsLocalCache();
+        const localCached = filterAliveList(loadQuotationsLocalCache()).kept;
         if (localCached.length > 0) {
           setQuotations(localCached);
         }
@@ -498,9 +552,9 @@ function AppContent() {
     } else {
       setFirestorePermissionDenied(false);
     }
-    const localCachedNow = loadQuotationsLocalCache();
+    const localCachedNow = filterAliveList(loadQuotationsLocalCache()).kept;
     if (localCachedNow.length > 0) {
-      setQuotations((prev) => (prev.length > 0 ? prev : localCachedNow));
+      setQuotations((prev) => (prev.length > 0 ? filterAliveList(prev).kept : localCachedNow));
     }
     setIsSyncing(true);
 
@@ -519,6 +573,30 @@ function AppContent() {
       };
     }
 
+    // Signed-in Firebase users also sync tiny ETag-cached tombstones once (zero full payload transfer)
+    // so bookings cancelled on server/LINE OA/calendar never remain in Firestore onSnapshot.
+    const syncTinyServerTombstones = async () => {
+      const tombstones = await fetchServerDeletedTombstones();
+      if (isCancelled || tombstones.length === 0) return;
+      handleBatchQuotationDeleteNotificationsRef.current(toTombstoneNotifications(tombstones), {
+        skipServerReconcile: true,
+        silentIfNothingRemoved: true,
+      });
+    };
+    void syncTinyServerTombstones();
+
+    let lastVisibilityTombstoneCheck = Date.now();
+    const onVisibilityTombstoneSync = () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (now - lastVisibilityTombstoneCheck < 60_000) return;
+      lastVisibilityTombstoneCheck = now;
+      void syncTinyServerTombstones();
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityTombstoneSync);
+    }
+
     const unsubscribe = subscribeToQuotations(
       (realtimeQuotes) => {
         if (isCancelled) return;
@@ -527,12 +605,7 @@ function AppContent() {
             ? mergeQuotationLists(realtimeQuotes, serverFallbackItemsRef.current)
             : realtimeQuotes;
         const serverTombstones = getLastServerDeletedTombstones();
-        const merged = rawMerged.filter((q) => {
-          const deletedAt = q?.id ? deletedSessionTombstonesRef.current.get(q.id) : undefined;
-          if (!deletedAt) return true;
-          const updatedAtMs = new Date(q.updatedAt || q.createdAt || 0).getTime() || 0;
-          return updatedAtMs > deletedAt;
-        });
+        const { kept: merged, removed } = filterAliveList(rawMerged, serverTombstones);
         setQuotations(merged);
         saveQuotationsLocalCache(merged);
         setIsLoadingQuotations(false);
@@ -541,16 +614,30 @@ function AppContent() {
         setIsSyncing(false);
 
         const localStoreDeletes = reconcileQuotationsWithLocalBookingStores(merged);
-        const tombstoneNotifs: QuotationDeleteNotification[] = serverTombstones.map((t) => ({
-          quotationId: t.quotationId,
-          bookingId: t.bookingId,
-          bookingCode: t.bookingCode,
-          confirmationNumber: t.confirmationNumber,
-          quotationNumber: t.quotationNumber,
-          customerName: t.customerName,
-          jobTitle: t.jobTitle,
-          reason: t.reason === 'quotation_deleted' ? 'quotation_deleted' : 'booking_cancelled',
-        }));
+        const tombstoneNotifs: QuotationDeleteNotification[] = [
+          ...toTombstoneNotifications(serverTombstones),
+          ...removed.map((q) => ({
+            quotationId: q.id,
+            bookingId: q.bookingId,
+            bookingCode: q.bookingCode,
+            confirmationNumber: q.confirmationNumber,
+            quotationNumber: isRealQuotationNumberToken(q.quoteNumber) ? q.quoteNumber : undefined,
+            customerName: q.customer?.name,
+            jobTitle: q.jobTitle,
+            reason: 'booking_cancelled' as const,
+          })),
+        ];
+        if (removed.length > 0) {
+          for (const q of removed) {
+            if (!q?.id) continue;
+            void deleteQuotationDocOnlyIfAuthenticated(
+              q.id,
+              q.bookingId,
+              q.confirmationNumber,
+              q.bookingCode
+            );
+          }
+        }
         if (tombstoneNotifs.length > 0) {
           handleBatchQuotationDeleteNotificationsRef.current(tombstoneNotifs, {
             skipServerReconcile: true,
@@ -596,6 +683,9 @@ function AppContent() {
 
     return () => {
       isCancelled = true;
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityTombstoneSync);
+      }
       unsubscribe();
     };
   }, [
@@ -707,6 +797,23 @@ function AppContent() {
 
     if (activeNotifications.length === 0) return;
 
+    // Persist tombstones immediately across localStorage so reloads or delayed Firestore snapshots cannot resurrect
+    const tombstonesToPersist: Array<QuotationDeleteNotification & { deletedAt?: number }> = [
+      ...activeNotifications,
+      ...allMatchedQuotes.map((q) => ({
+        quotationId: q.id,
+        bookingId: q.bookingId,
+        bookingCode: q.bookingCode,
+        confirmationNumber: q.confirmationNumber,
+        quotationNumber: isRealQuotationNumberToken(q.quoteNumber) ? q.quoteNumber : undefined,
+        customerName: q.customer?.name,
+        jobTitle: q.jobTitle,
+        reason: 'booking_cancelled' as const,
+        deletedAt: nowTs,
+      })),
+    ];
+    recordPersistedTombstones(tombstonesToPersist);
+
     const matchesAnyNotification = (candidate: {
       id?: string;
       quoteNumber?: string;
@@ -765,6 +872,9 @@ function AppContent() {
     ) {
       setEditingQuotation(null);
       setLatestBookingPrefill(null);
+      if (currentTabRef.current === 'create') {
+        setCurrentTab('list');
+      }
     } else {
       const curPrefill = latestBookingPrefillRef.current;
       if (
@@ -1539,6 +1649,7 @@ function AppContent() {
     const wasCreatingOrEditing = currentTab === 'create';
     const bookingRecord = buildBookingQuotationRecord(enrichedSaved);
 
+    clearPersistedTombstonesForSavedQuotation(enrichedSaved);
     invalidateServerLookupCaches();
     resolvedPrintLookupKeyRef.current = '';
     setIsSyncing(true);
@@ -1673,6 +1784,8 @@ function AppContent() {
       updatedAt: new Date().toISOString(),
     };
 
+    clearPersistedTombstonesForSavedQuotation(duplicated);
+
     try {
       await saveQuotationToFirestore(duplicated);
       setIsCloudConnected(Boolean(user));
@@ -1743,6 +1856,19 @@ function AppContent() {
 
     const nowTs = Date.now();
     deletedSessionTombstonesRef.current.set(id, nowTs);
+    recordPersistedTombstones([
+      {
+        quotationId: id,
+        bookingId: targetBookingId,
+        bookingCode: targetBookingCode,
+        confirmationNumber: targetConfirmNo,
+        quotationNumber: targetQuoteNumber,
+        customerName: targetQuote?.customer?.name,
+        jobTitle: targetQuote?.jobTitle,
+        reason: 'quotation_deleted',
+        deletedAt: nowTs,
+      },
+    ]);
 
     const nextQuotations = quotationsRef.current.filter((q) => q.id !== id);
     quotationsRef.current = nextQuotations;

@@ -1,4 +1,5 @@
 import { Quotation } from '../types';
+import { filterQuotationsAgainstTombstones } from './bookingParams';
 
 export type NumberingFormat = 'KX_SLASH' | 'KX_DASH' | 'YEAR_MONTH_RUNNING' | 'SIMPLE_RUNNING';
 export type ResetFrequency = 'monthly' | 'yearly' | 'continuous';
@@ -242,6 +243,9 @@ export function collectKnownQuotations(existingQuotations: Quotation[] = []): Qu
             addItem({
               id: entry.quotationId,
               quoteNumber: entry.quotationNumber || entry.quoteNumber,
+              bookingId: entry.bookingId,
+              bookingCode: entry.bookingCode,
+              confirmationNumber: entry.confirmationNumber,
               issueDate: entry.issueDate || new Date().toISOString().split('T')[0],
               jobTitle: entry.jobTitle || '',
               customer: {
@@ -265,7 +269,7 @@ export function collectKnownQuotations(existingQuotations: Quotation[] = []): Qu
     }
   }
 
-  return Array.from(byId.values());
+  return filterQuotationsAgainstTombstones(Array.from(byId.values())).kept;
 }
 
 /**

@@ -5,6 +5,8 @@ import { AnnexDocument } from './AnnexDocument';
 import { ScaledDocumentFrame } from './ScaledDocumentFrame';
 import {
   findQuotationAcrossAllSources,
+  reconcileDeletedQuotationsOnServerApi,
+  deleteQuotationDocOnlyIfAuthenticated,
 } from '../services/quotationFirestore';
 import {
   BookingPrefillParams,
@@ -25,6 +27,7 @@ import {
   createCompactQuotationSnapshot,
   deleteQuotationRecordsLocallyByCriteria,
   notifyBookingQuotationDeleted,
+  recordPersistedTombstones,
 } from '../utils/bookingParams';
 import {
   addReusableQuotationNumber,
@@ -294,12 +297,38 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
               freedUnique.push(qNo);
             }
           }
-          notifyBookingQuotationDeleted({
+          const tombstonePayload = {
             quotationId: notif.quotationId || criteria.quoteId,
             bookingId: notif.bookingId || criteria.bookingId,
             bookingCode: notif.bookingCode || criteria.bookingCode,
             confirmationNumber: notif.confirmationNumber || criteria.confirmationNumber,
             quotationNumber: freedUnique[0] || notif.quotationNumber || criteria.quotationNumber,
+            customerName: notif.customerName,
+            jobTitle: notif.jobTitle,
+            reason: notif.reason || ('booking_cancelled' as const),
+            deletedAt: Date.now(),
+          };
+          recordPersistedTombstones([tombstonePayload]);
+          void reconcileDeletedQuotationsOnServerApi([tombstonePayload]);
+          if (authUid) {
+            const docIdsToClean = new Set<string>(
+              [
+                notif.quotationId,
+                criteria.quoteId,
+                ...cleanup.removedQuotations.map((q) => q.id),
+                ...cleanup.removedRecords.map((r) => r.quotationId),
+              ].filter((id): id is string => Boolean(id && id.trim() && !id.startsWith('url-') && !id.startsWith('rec-')))
+            );
+            for (const docId of docIdsToClean) {
+              void deleteQuotationDocOnlyIfAuthenticated(docId);
+            }
+          }
+          notifyBookingQuotationDeleted({
+            quotationId: tombstonePayload.quotationId,
+            bookingId: tombstonePayload.bookingId,
+            bookingCode: tombstonePayload.bookingCode,
+            confirmationNumber: tombstonePayload.confirmationNumber,
+            quotationNumber: tombstonePayload.quotationNumber,
             freedQuoteNumbers: freedUnique,
             reason: 'booking_cancelled',
           });
