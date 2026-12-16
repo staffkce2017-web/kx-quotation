@@ -691,7 +691,48 @@ export function parseBookingParamsFromSearch(
 
   const rawMode = getFirst(['mode', 'action', 'view'], 40)?.toLowerCase();
   const rawEventParam = getFirst(['event', 'type'], 64)?.toLowerCase();
-  const rawCancelFlag = getFirst(['cancelCompleted', 'cancel_completed', 'deleteQuotation', 'delete_quotation', 'bookingCancelled', 'booking_cancelled'], 16)?.toLowerCase();
+  const rawStatusParam = getFirst(['status', 'bookingStatus', 'booking_status', 'bookingState', 'state'], 40)?.toLowerCase();
+  const rawCancelFlag = getFirst(
+    [
+      'cancelCompleted',
+      'cancel_completed',
+      'deleteQuotation',
+      'delete_quotation',
+      'bookingCancelled',
+      'booking_cancelled',
+      'bookingCanceled',
+      'booking_canceled',
+      'cancelled',
+      'canceled',
+      'isCancelled',
+      'is_cancelled',
+      'isCanceled',
+      'is_canceled',
+      'deleted',
+      'isDeleted',
+      'is_deleted',
+      'bookingDeleted',
+      'booking_deleted',
+      'notFound',
+      'not_found',
+      'noBooking',
+      'no_booking',
+    ],
+    16
+  )?.toLowerCase();
+  const rawExistsFlag = getFirst(['bookingExists', 'booking_exists', 'exists'], 16)?.toLowerCase();
+  const CANCEL_OR_DELETE_STATUS_SET = new Set([
+    'cancelled',
+    'canceled',
+    'booking_cancelled',
+    'booking_canceled',
+    'deleted',
+    'booking_deleted',
+    'removed',
+    'void',
+    'not_found',
+    'no_booking',
+  ]);
   let mode: BookingPrefillParams['mode'];
   if (
     rawMode === 'delete' ||
@@ -699,13 +740,26 @@ export function parseBookingParamsFromSearch(
     rawMode === 'cancel' ||
     rawMode === 'cancel_booking' ||
     rawMode === 'booking_cancelled' ||
+    rawMode === 'booking_canceled' ||
+    rawMode === 'booking_deleted' ||
+    rawMode === 'remove' ||
     rawEventParam === 'quotation_deleted' ||
     rawEventParam === 'kx_quotation_deleted' ||
     rawEventParam === 'kx_quotation_delete' ||
     rawEventParam === 'booking_cancelled' ||
+    rawEventParam === 'booking_canceled' ||
     rawEventParam === 'kx_booking_cancelled' ||
+    rawEventParam === 'kx_booking_canceled' ||
+    rawEventParam === 'booking_deleted' ||
+    rawEventParam === 'kx_booking_deleted' ||
+    rawEventParam === 'booking_removed' ||
+    rawEventParam === 'booking_not_found' ||
+    (rawStatusParam && CANCEL_OR_DELETE_STATUS_SET.has(rawStatusParam)) ||
     rawCancelFlag === '1' ||
-    rawCancelFlag === 'true'
+    rawCancelFlag === 'true' ||
+    rawExistsFlag === '0' ||
+    rawExistsFlag === 'false' ||
+    rawExistsFlag === 'no'
   ) {
     mode = 'delete';
   } else if (
@@ -4305,16 +4359,48 @@ const DELETE_EVENT_TOKENS = new Set([
   'delete_quotation',
   'quotation_delete',
   'quotation_deleted',
+  'quotation_cancelled',
+  'quotation_canceled',
   'booking_cancelled',
+  'booking_canceled',
   'kx_booking_cancelled',
+  'kx_booking_canceled',
+  'booking_deleted',
+  'kx_booking_deleted',
+  'booking_removed',
+  'booking_not_found',
   'cancel_booking',
+  'delete_booking',
+  'remove_booking',
   'booking_cancellation_completed',
   'cancel_completed',
+  'sync_booking_deleted',
 ]);
 
+const CANCELLED_OR_MISSING_STATUS_TOKENS = new Set([
+  'cancelled',
+  'canceled',
+  'booking_cancelled',
+  'booking_canceled',
+  'deleted',
+  'booking_deleted',
+  'removed',
+  'void',
+  'not_found',
+  'no_booking',
+]);
+
+function isTruthyFlag(val: unknown): boolean {
+  return val === true || val === 1 || val === 'true' || val === '1';
+}
+
+function isFalseyExistsFlag(val: unknown): boolean {
+  return val === false || val === 0 || val === 'false' || val === '0' || val === 'no';
+}
+
 /**
- * Parse inbound booking-cancellation / quotation-deletion notifications from
- * postMessage, BroadcastChannel, CustomEvent, or localStorage storage events.
+ * Parse inbound booking-cancellation / quotation-deletion / missing-booking notifications from
+ * postMessage, BroadcastChannel, CustomEvent, API payloads, or localStorage storage events.
  */
 export function parseQuotationDeleteNotification(
   rawData: unknown
@@ -4336,9 +4422,11 @@ export function parseQuotationDeleteNotification(
     rawObj = rawData as Record<string, any>;
   }
   if (!rawObj) return null;
+  // Ignore outbound confirmation events emitted by this app itself to avoid cross-tab/iframe echo loops
+  if (rawObj.source === 'kx-quotation-app') return null;
 
   const candidateObjects: Record<string, any>[] = [rawObj];
-  for (const nestedKey of ['data', 'payload', 'record', 'booking', 'quotation', 'detail']) {
+  for (const nestedKey of ['data', 'payload', 'record', 'booking', 'bookingData', 'bookingInfo', 'quotation', 'detail', 'result']) {
     const nested = rawObj[nestedKey];
     if (nested && typeof nested === 'object' && !Array.isArray(nested)) {
       candidateObjects.push(nested as Record<string, any>);
@@ -4359,23 +4447,47 @@ export function parseQuotationDeleteNotification(
 
   const markerTokens = [
     pickStr(['type', 'event', 'action', 'mode'], 64)?.toLowerCase(),
-    typeof rawObj.status === 'string' ? rawObj.status.trim().toLowerCase() : undefined,
+    pickStr(['bookingStatus', 'booking_status', 'bookingState'], 64)?.toLowerCase(),
+    pickStr(['status', 'state'], 64)?.toLowerCase(),
   ].filter((v): v is string => Boolean(v));
 
   const hasDeleteFlag = candidateObjects.some(
     (o) =>
-      o.deleteQuotation === true ||
-      o.delete_quotation === true ||
-      o.cancelCompleted === true ||
-      o.cancel_completed === true ||
-      o.bookingCancelled === true ||
-      o.booking_cancelled === true
+      isTruthyFlag(o.deleteQuotation) ||
+      isTruthyFlag(o.delete_quotation) ||
+      isTruthyFlag(o.deleteLinkedQuotation) ||
+      isTruthyFlag(o.cancelCompleted) ||
+      isTruthyFlag(o.cancel_completed) ||
+      isTruthyFlag(o.bookingCancelled) ||
+      isTruthyFlag(o.booking_cancelled) ||
+      isTruthyFlag(o.bookingCanceled) ||
+      isTruthyFlag(o.booking_canceled) ||
+      isTruthyFlag(o.bookingDeleted) ||
+      isTruthyFlag(o.booking_deleted) ||
+      isTruthyFlag(o.cancelled) ||
+      isTruthyFlag(o.canceled) ||
+      isTruthyFlag(o.isCancelled) ||
+      isTruthyFlag(o.is_cancelled) ||
+      isTruthyFlag(o.isCanceled) ||
+      isTruthyFlag(o.is_canceled) ||
+      isTruthyFlag(o.deleted) ||
+      isTruthyFlag(o.isDeleted) ||
+      isTruthyFlag(o.is_deleted) ||
+      isTruthyFlag(o.noBooking) ||
+      isTruthyFlag(o.no_booking) ||
+      isFalseyExistsFlag(o.bookingExists) ||
+      isFalseyExistsFlag(o.booking_exists) ||
+      (isFalseyExistsFlag(o.exists) &&
+        Boolean(o.bookingId || o.booking_id || o.bookingCode || o.booking_code || o.confirmationNumber || o.confirmNo))
+  );
+
+  const hasCancelledOrMissingStatus = markerTokens.some((t) =>
+    CANCELLED_OR_MISSING_STATUS_TOKENS.has(t)
   );
   const hasDeleteEvent =
     hasDeleteFlag ||
-    markerTokens.some((t) => DELETE_EVENT_TOKENS.has(t)) ||
-    (markerTokens.includes('cancelled') &&
-      candidateObjects.some((o) => o.deleteLinkedQuotation === true || o.cancelCompleted === true));
+    hasCancelledOrMissingStatus ||
+    markerTokens.some((t) => DELETE_EVENT_TOKENS.has(t));
 
   if (!hasDeleteEvent) return null;
 
@@ -4411,10 +4523,271 @@ export function parseQuotationDeleteNotification(
     quotationNumber,
     customerName: pickStr(['customerName', 'customer_name', 'companyName'], 200),
     jobTitle: pickStr(['jobTitle', 'job_title', 'eventTitle', 'event_title'], 300),
-    reason: markerTokens.some((t) => t.includes('cancel'))
+    reason: markerTokens.some((t) => t.includes('cancel') || t.includes('deleted') || t.includes('void') || t.includes('not_found'))
       ? 'booking_cancelled'
       : 'quotation_deleted',
   };
+}
+
+function normalizeDeleteSignature(n: QuotationDeleteNotification): string {
+  return [
+    normalizeLookupToken(n.quotationId),
+    normalizeLookupToken(n.bookingId),
+    normalizeLookupToken(n.bookingCode),
+    normalizeLookupToken(n.confirmationNumber),
+    n.quotationNumber && isRealQuotationNumberToken(n.quotationNumber)
+      ? normalizeQuoteNumberToken(n.quotationNumber)
+      : '',
+  ].join('|');
+}
+
+function dedupeDeleteNotifications(items: QuotationDeleteNotification[]): QuotationDeleteNotification[] {
+  const seen = new Set<string>();
+  const out: QuotationDeleteNotification[] = [];
+  for (const item of items) {
+    const sig = normalizeDeleteSignature(item);
+    if (!sig || sig === '||||' || seen.has(sig)) continue;
+    seen.add(sig);
+    out.push(item);
+  }
+  return out;
+}
+
+function buildActiveKeySetFromBookingEntries(entries: any[]): Set<string> {
+  const active = new Set<string>();
+  for (const entry of entries) {
+    if (!entry) continue;
+    if (typeof entry === 'string') {
+      const tok = normalizeLookupToken(entry);
+      if (tok) active.add(tok);
+      continue;
+    }
+    if (typeof entry !== 'object') continue;
+    if (parseQuotationDeleteNotification(entry)) continue;
+    const keys = [
+      entry.bookingId,
+      entry.booking_id,
+      entry.bookingCode,
+      entry.booking_code,
+      entry.bookingRef,
+      entry.booking_ref,
+      entry.confirmationNumber,
+      entry.confirmation_number,
+      entry.confirmNo,
+      entry.confirm_no,
+      entry.id,
+    ];
+    for (const k of keys) {
+      if (typeof k === 'string' && k.trim()) {
+        active.add(normalizeLookupToken(k));
+      }
+    }
+  }
+  return active;
+}
+
+/**
+ * Reconcile booking-linked quotations against a known authoritative list of active bookings.
+ * Returns delete notifications ONLY for quotations whose booking is missing from the full active set.
+ */
+export function buildOrphanBookingDeleteNotifications(
+  activeQuotations: Quotation[],
+  activeBookingKeySet: Set<string>
+): QuotationDeleteNotification[] {
+  if (!Array.isArray(activeQuotations) || activeQuotations.length === 0) return [];
+  const out: QuotationDeleteNotification[] = [];
+  for (const q of activeQuotations) {
+    if (!q) continue;
+    const keys = [q.bookingId, q.bookingCode, q.confirmationNumber]
+      .map((k) => normalizeLookupToken(k))
+      .filter(Boolean);
+    if (keys.length === 0) continue; // Standalone manual quotations are never auto-removed
+    const stillExists = keys.some((k) => activeBookingKeySet.has(k));
+    if (!stillExists) {
+      out.push({
+        quotationId: q.id,
+        bookingId: q.bookingId,
+        bookingCode: q.bookingCode,
+        confirmationNumber: q.confirmationNumber,
+        quotationNumber: isRealQuotationNumberToken(q.quoteNumber) ? q.quoteNumber : undefined,
+        customerName: q.customer?.name,
+        jobTitle: q.jobTitle,
+        reason: 'booking_cancelled',
+      });
+    }
+  }
+  return dedupeDeleteNotifications(out);
+}
+
+/**
+ * Parse batch booking-cancellation or authoritative full-booking-sync payloads
+ * (zero network calls, O(N) local-first processing).
+ */
+export function parseBatchQuotationDeleteNotifications(
+  rawData: unknown,
+  activeQuotations: Quotation[] = []
+): QuotationDeleteNotification[] {
+  if (!rawData) return [];
+  let parsed: any = rawData;
+  if (typeof rawData === 'string') {
+    const trimmed = rawData.trim();
+    if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) return [];
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      return [];
+    }
+  }
+  if (!parsed || typeof parsed !== 'object') return [];
+  if (!Array.isArray(parsed) && parsed.source === 'kx-quotation-app') return [];
+
+  const collected: QuotationDeleteNotification[] = [];
+
+  if (Array.isArray(parsed)) {
+    for (const item of parsed) {
+      const notif = parseQuotationDeleteNotification(item);
+      if (notif) collected.push(notif);
+    }
+    return dedupeDeleteNotifications(collected);
+  }
+
+  const single = parseQuotationDeleteNotification(parsed);
+  if (single) collected.push(single);
+
+  const root =
+    parsed.payload && typeof parsed.payload === 'object' && !Array.isArray(parsed.payload)
+      ? parsed.payload
+      : parsed.data && typeof parsed.data === 'object' && !Array.isArray(parsed.data)
+      ? parsed.data
+      : parsed;
+
+  const pushEntryOrKey = (item: unknown) => {
+    if (!item) return;
+    if (typeof item === 'string' && item.trim()) {
+      const k = item.trim();
+      collected.push({
+        bookingId: k,
+        bookingCode: k,
+        confirmationNumber: k,
+        reason: 'booking_cancelled',
+      });
+      return;
+    }
+    if (typeof item === 'object' && !Array.isArray(item)) {
+      const obj = item as Record<string, any>;
+      const direct = parseQuotationDeleteNotification({ ...obj, bookingCancelled: true });
+      if (direct) collected.push(direct);
+    }
+  };
+
+  for (const key of ['cancelledBookings', 'canceledBookings', 'deletedBookings', 'removedBookings']) {
+    if (Array.isArray(root[key])) {
+      for (const item of root[key]) pushEntryOrKey(item);
+    }
+  }
+  for (const key of ['deletedBookingIds', 'cancelledBookingIds', 'canceledBookingIds', 'missingBookingIds']) {
+    if (Array.isArray(root[key])) {
+      for (const item of root[key]) pushEntryOrKey(item);
+    }
+  }
+
+  const listArray = Array.isArray(root.bookings)
+    ? root.bookings
+    : Array.isArray(root.records)
+    ? root.records
+    : Array.isArray(root.list)
+    ? root.list
+    : Array.isArray(root.items)
+    ? root.items
+    : null;
+
+  if (listArray) {
+    for (const item of listArray) {
+      const notif = parseQuotationDeleteNotification(item);
+      if (notif) collected.push(notif);
+    }
+  }
+
+  const hasFullSyncFlag =
+    isTruthyFlag(parsed.isFullSync) ||
+    isTruthyFlag(parsed.fullSync) ||
+    isTruthyFlag(parsed.reconcileMissing) ||
+    isTruthyFlag(root.isFullSync) ||
+    isTruthyFlag(root.fullSync) ||
+    isTruthyFlag(root.reconcileMissing) ||
+    parsed.syncMode === 'full' ||
+    root.syncMode === 'full' ||
+    parsed.type === 'KX_BOOKING_FULL_SYNC' ||
+    parsed.event === 'BOOKING_FULL_SYNC';
+
+  const explicitActiveIds = Array.isArray(root.activeBookingIds)
+    ? root.activeBookingIds
+    : Array.isArray(root.existingBookingIds)
+    ? root.existingBookingIds
+    : null;
+
+  if ((hasFullSyncFlag && listArray) || explicitActiveIds) {
+    const activeEntries = [...(listArray || []), ...(explicitActiveIds || [])];
+    const activeSet = buildActiveKeySetFromBookingEntries(activeEntries);
+    collected.push(...buildOrphanBookingDeleteNotifications(activeQuotations, activeSet));
+  }
+
+  return dedupeDeleteNotifications(collected);
+}
+
+/**
+ * Purely local-first check against same-origin booking stores in localStorage (if present).
+ * Performs zero network calls and never deletes unless an authoritative local booking store
+ * explicitly marks a booking cancelled/deleted or carries `_isFullSnapshot: true` without it.
+ */
+export function reconcileQuotationsWithLocalBookingStores(
+  activeQuotations: Quotation[]
+): QuotationDeleteNotification[] {
+  if (typeof window === 'undefined' || !window.localStorage) return [];
+  if (!activeQuotations || activeQuotations.length === 0) return [];
+
+  const candidateStoreKeys = [
+    'kx_bookings',
+    'kx_bookings_v1',
+    'line_oa_kx_bookings',
+    'line_oa_kx_bookings_v1',
+    'booking_records_v1',
+  ];
+
+  const notifications: QuotationDeleteNotification[] = [];
+  for (const key of candidateStoreKeys) {
+    try {
+      const raw = window.localStorage.getItem(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw);
+      if (!parsed) continue;
+      const list = Array.isArray(parsed)
+        ? parsed
+        : Array.isArray(parsed.bookings)
+        ? parsed.bookings
+        : Array.isArray(parsed.items)
+        ? parsed.items
+        : null;
+      if (!list) continue;
+
+      for (const item of list) {
+        const notif = parseQuotationDeleteNotification(item);
+        if (notif) notifications.push(notif);
+      }
+
+      if (
+        !Array.isArray(parsed) &&
+        (parsed._isFullSnapshot === true || parsed.isFullSync === true)
+      ) {
+        const activeSet = buildActiveKeySetFromBookingEntries(list);
+        notifications.push(...buildOrphanBookingDeleteNotifications(activeQuotations, activeSet));
+      }
+    } catch {
+      // ignore malformed local keys
+    }
+  }
+
+  return dedupeDeleteNotifications(notifications);
 }
 
 /**

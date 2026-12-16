@@ -1,7 +1,12 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useDeferredValue } from 'react';
 import { Quotation, QuotationStatus, CustomerRecord } from '../types';
 import { formatCurrency, formatThaiDate } from '../utils/thaiBahtText';
-import { getNextQuotationNumber } from '../utils/numberGenerator';
+import {
+  getNextQuotationNumber,
+  getAvailableReusableQuotationNumbers,
+  REUSABLE_QUOTE_NUMBERS_STORAGE_KEY,
+  REUSABLE_QUOTE_NUMBERS_UPDATED_EVENT,
+} from '../utils/numberGenerator';
 import { NumberingSettingsModal } from './NumberingSettingsModal';
 import { CustomerSyncModal } from './CustomerSyncModal';
 import { ManagePreparedByModal } from './ManagePreparedByModal';
@@ -51,12 +56,14 @@ interface QuotationListProps {
   onSelectQuotation: (quotation: Quotation) => void;
   onEditQuotation: (quotation: Quotation) => void;
   onCreateNew: () => void;
+  onCreateWithQuoteNumber?: (quoteNumber: string) => void;
   onDuplicateQuotation: (quotation: Quotation) => void;
   onDeleteQuotation: (id: string) => void;
   onOpenStatusModal: (quotation: Quotation) => void;
   onOpenSlipModal: (quotation: Quotation) => void;
   onRestoreDemo?: () => void;
   onClearAll?: () => void;
+  postDeleteResetTick?: number;
 }
 
 export const QuotationList: React.FC<QuotationListProps> = ({
@@ -65,12 +72,14 @@ export const QuotationList: React.FC<QuotationListProps> = ({
   onSelectQuotation,
   onEditQuotation,
   onCreateNew,
+  onCreateWithQuoteNumber,
   onDuplicateQuotation,
   onDeleteQuotation,
   onOpenStatusModal,
   onOpenSlipModal,
   onRestoreDemo,
   onClearAll,
+  postDeleteResetTick = 0,
 }) => {
   const [activeTab, setActiveTab] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -119,6 +128,34 @@ export const QuotationList: React.FC<QuotationListProps> = ({
     }
   }, [preparedByFilter, preparedByOptions]);
 
+  // Clear lingering search/status/author filters right after a quotation deletion finishes
+  useEffect(() => {
+    if (postDeleteResetTick <= 0) return;
+    setSearchQuery('');
+    setActiveTab('ALL');
+    setPreparedByFilter('ALL');
+  }, [postDeleteResetTick]);
+
+  const [reusableTick, setReusableTick] = useState(0);
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+
+  // Sync listener to track freed/reusable quotation numbers count without re-reading storage per render
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onUpdated = () => setReusableTick((t) => t + 1);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === REUSABLE_QUOTE_NUMBERS_STORAGE_KEY) {
+        setReusableTick((t) => t + 1);
+      }
+    };
+    window.addEventListener(REUSABLE_QUOTE_NUMBERS_UPDATED_EVENT, onUpdated);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(REUSABLE_QUOTE_NUMBERS_UPDATED_EVENT, onUpdated);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
   // Sync listener to update customer count
   useEffect(() => {
     const handleUpdate = (e: Event) => {
@@ -131,34 +168,60 @@ export const QuotationList: React.FC<QuotationListProps> = ({
     return () => window.removeEventListener('kx_customers_updated', handleUpdate);
   }, []);
 
-  const nextQuoteNumber = getNextQuotationNumber(quotations);
+  const nextQuoteNumber = useMemo(
+    () => getNextQuotationNumber(quotations),
+    [quotations, reusableTick]
+  );
 
-  const statusTabConfig = [
-    { key: 'ALL', label: 'ทั้งหมด', count: quotations.length },
-    { key: 'DRAFT', label: 'ร่าง', count: quotations.filter((q) => q.status === 'DRAFT').length },
-    { key: 'SENT', label: 'ส่งแล้ว', count: quotations.filter((q) => q.status === 'SENT').length },
-    { key: 'CONFIRMED', label: 'ลงนามแล้ว', count: quotations.filter((q) => q.status === 'CONFIRMED').length },
-    { key: 'PAID', label: 'ชำระเงินแล้ว', count: quotations.filter((q) => q.status === 'PAID').length },
-    { key: 'COMPLETED', label: 'เสร็จสิ้น', count: quotations.filter((q) => q.status === 'COMPLETED').length },
-  ];
+  const reusableCount = useMemo(
+    () => getAvailableReusableQuotationNumbers(quotations).length,
+    [quotations, reusableTick]
+  );
 
-  const filteredQuotations = quotations.filter((q) => {
-    const matchesTab = activeTab === 'ALL' || q.status === activeTab;
-    const qSearch = (searchQuery || '').toLowerCase();
-    const matchesSearch =
-      !qSearch ||
-      (q.quoteNumber || '').toLowerCase().includes(qSearch) ||
-      (q.customer?.name || '').toLowerCase().includes(qSearch) ||
-      (q.jobTitle || '').toLowerCase().includes(qSearch) ||
-      (q.customer?.contactPerson || '').toLowerCase().includes(qSearch) ||
-      (q.bookingId || '').toLowerCase().includes(qSearch) ||
-      (q.confirmationNumber || '').toLowerCase().includes(qSearch);
+  const statusTabConfig = useMemo(() => {
+    let draft = 0;
+    let sent = 0;
+    let confirmed = 0;
+    let paid = 0;
+    let completed = 0;
+    for (const q of quotations) {
+      if (q.status === 'DRAFT') draft++;
+      else if (q.status === 'SENT') sent++;
+      else if (q.status === 'CONFIRMED') confirmed++;
+      else if (q.status === 'PAID') paid++;
+      else if (q.status === 'COMPLETED') completed++;
+    }
+    return [
+      { key: 'ALL', label: 'ทั้งหมด', count: quotations.length },
+      { key: 'DRAFT', label: 'ร่าง', count: draft },
+      { key: 'SENT', label: 'ส่งแล้ว', count: sent },
+      { key: 'CONFIRMED', label: 'ลงนามแล้ว', count: confirmed },
+      { key: 'PAID', label: 'ชำระเงินแล้ว', count: paid },
+      { key: 'COMPLETED', label: 'เสร็จสิ้น', count: completed },
+    ];
+  }, [quotations]);
 
-    const qPrep = getQuotationPreparedBy(q);
-    const matchesPreparedBy = isMatchingPreparedBy(qPrep, preparedByFilter);
-
-    return matchesTab && matchesSearch && matchesPreparedBy;
-  });
+  const filteredQuotations = useMemo(() => {
+    const qSearch = (deferredSearchQuery || '').trim().toLowerCase();
+    return quotations.filter((q) => {
+      if (activeTab !== 'ALL' && q.status !== activeTab) return false;
+      if (qSearch) {
+        const matchesSearch =
+          (q.quoteNumber || '').toLowerCase().includes(qSearch) ||
+          (q.customer?.name || '').toLowerCase().includes(qSearch) ||
+          (q.jobTitle || '').toLowerCase().includes(qSearch) ||
+          (q.customer?.contactPerson || '').toLowerCase().includes(qSearch) ||
+          (q.bookingId || '').toLowerCase().includes(qSearch) ||
+          (q.confirmationNumber || '').toLowerCase().includes(qSearch);
+        if (!matchesSearch) return false;
+      }
+      if (preparedByFilter !== 'ALL') {
+        const qPrep = getQuotationPreparedBy(q);
+        if (!isMatchingPreparedBy(qPrep, preparedByFilter)) return false;
+      }
+      return true;
+    });
+  }, [quotations, activeTab, deferredSearchQuery, preparedByFilter]);
 
   const getStatusBadge = (status: QuotationStatus) => {
     switch (status) {
@@ -260,18 +323,23 @@ export const QuotationList: React.FC<QuotationListProps> = ({
             </span>
           </button>
 
-          {/* Quick badge showing the next sequential quotation number */}
+          {/* Quick badge showing the next sequential quotation number & reusable pool */}
           <button
             type="button"
             onClick={() => setIsNumberSettingsOpen(true)}
             className="group flex items-center gap-2.5 px-4 py-2 bg-[#ffffff] hover:bg-[#f8f9fa] border border-[#999ca3]/55 hover:border-[#e16236] rounded-lg text-sm transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            title="คลิกเพื่อดูและตั้งค่าระบบรันเลขที่ใบเสนอราคาอัตโนมัติ"
+            title="คลิกเพื่อดูและตั้งค่าระบบรันเลขที่ใบเสนอราคาอัตโนมัติ รวมถึงคลังเลขที่ว่าง"
           >
             <Sparkles className="w-4 h-4 text-[#e16236] shrink-0" />
             <div className="text-left leading-snug">
               <span className="text-[13px] text-[#31393b]/85 block font-semibold leading-tight">เลขรันถัดไป</span>
               <span className="font-mono font-bold text-[15px] text-[#000000] leading-tight tabular-nums">{nextQuoteNumber}</span>
             </div>
+            {reusableCount > 0 && (
+              <span className="text-[11px] font-bold px-2 py-0.5 bg-[#e16236]/12 text-[#e16236] border border-[#e16236]/30 rounded-md tabular-nums">
+                ว่าง {reusableCount}
+              </span>
+            )}
             <Settings className="w-4 h-4 text-[#999ca3] group-hover:text-[#31393b] ml-0.5 shrink-0" />
           </button>
 
@@ -527,6 +595,15 @@ export const QuotationList: React.FC<QuotationListProps> = ({
         isOpen={isNumberSettingsOpen}
         onClose={() => setIsNumberSettingsOpen(false)}
         quotations={quotations}
+        onSettingsSaved={() => setReusableTick((t) => t + 1)}
+        onUseReusableNumber={
+          onCreateWithQuoteNumber
+            ? (quoteNum) => {
+                setIsNumberSettingsOpen(false);
+                onCreateWithQuoteNumber(quoteNum);
+              }
+            : undefined
+        }
       />
 
       <CustomerSyncModal

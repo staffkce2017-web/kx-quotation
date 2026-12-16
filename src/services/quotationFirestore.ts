@@ -28,6 +28,7 @@ import {
   loadBookingQuotationFromLocalStorage,
   deleteBookingQuotationFromLocalStorage,
   QuotationLookupCriteria,
+  QuotationDeleteNotification,
   BookingPrefillParams,
   pickBestMatchingQuotation,
   buildQuotationFromBookingRecord,
@@ -36,6 +37,7 @@ import {
   normalizeQuoteNumberToken,
   isRealQuotationNumberToken,
   parseBookingPrefillFromObject,
+  parseQuotationDeleteNotification,
   mergeBookingPrefillParams,
   doesBookingPrefillMatchCriteria,
   hasSyncableBookingContent,
@@ -281,11 +283,17 @@ const SERVER_LIST_CACHE_TTL_MS = 30_000;
 const LOOKUP_CACHE_TTL_MS = 15_000;
 let serverListCache: { expiresAt: number; items: Quotation[] } | null = null;
 let serverListInFlight: Promise<Quotation[]> | null = null;
+let lastServerDeletedTombstones: Array<QuotationDeleteNotification & { deletedAt?: number }> = [];
+
+export function getLastServerDeletedTombstones(): Array<QuotationDeleteNotification & { deletedAt?: number }> {
+  return lastServerDeletedTombstones;
+}
 
 type FindQuotationResult = {
   quotation: Quotation | null;
   record: BookingQuotationRecord | null;
   syncedPrefill: BookingPrefillParams | null;
+  bookingCancelledOrDeleted?: QuotationDeleteNotification | null;
 };
 const findSourceCache = new Map<string, { expiresAt: number; result: FindQuotationResult }>();
 const findSourceInFlight = new Map<string, Promise<FindQuotationResult>>();
@@ -355,6 +363,9 @@ export async function fetchAllQuotationsFromServerApi(forceRefresh = false): Pro
       }
       const json = await resp.json();
       lastServerApiReachable = true;
+      if (Array.isArray(json?.deletedTombstones)) {
+        lastServerDeletedTombstones = json.deletedTombstones;
+      }
       if (Array.isArray(json?.items)) {
         const cleaned = (json.items as Quotation[]).map((q) => sanitizeQuotationFoodItems(q));
         serverListCache = {
@@ -372,6 +383,41 @@ export async function fetchAllQuotationsFromServerApi(forceRefresh = false): Pro
   })();
 
   return serverListInFlight;
+}
+
+const recentReconcileSignatures = new Map<string, number>();
+
+export async function reconcileDeletedQuotationsOnServerApi(
+  criteriaList: QuotationDeleteNotification[]
+): Promise<void> {
+  if (typeof fetch === 'undefined' || !criteriaList || criteriaList.length === 0) return;
+  const now = Date.now();
+  const pending: QuotationDeleteNotification[] = [];
+  for (const c of criteriaList) {
+    const sig = [
+      (c.quotationId || '').trim().toLowerCase(),
+      (c.bookingId || '').trim().toLowerCase(),
+      (c.bookingCode || '').trim().toLowerCase(),
+      (c.confirmationNumber || '').trim().toLowerCase(),
+      (c.quotationNumber || '').trim().toLowerCase(),
+    ].join('|');
+    if (!sig || sig === '||||') continue;
+    const prevTs = recentReconcileSignatures.get(sig);
+    if (prevTs && now - prevTs < 3000) continue;
+    recentReconcileSignatures.set(sig, now);
+    pending.push(c);
+  }
+  if (pending.length === 0) return;
+  invalidateServerLookupCaches();
+  try {
+    await fetch('/api/booking-quotations/reconcile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ criteriaList: pending }),
+    });
+  } catch {
+    // non-blocking
+  }
 }
 
 export function mergeQuotationLists(primary: Quotation[], secondary: Quotation[]): Quotation[] {
@@ -964,6 +1010,7 @@ export async function findQuotationAcrossAllSources(
   const externalRecordQuotes: Quotation[] = [];
   const recordCandidates: BookingQuotationRecord[] = [];
   let matchedApiBookingPrefill: BookingPrefillParams | null = null;
+  let bookingCancelledOrDeleted: QuotationDeleteNotification | null = null;
 
   const normalizedCriteria: QuotationLookupCriteria = {
     quoteId: cleanQuoteId,
@@ -1025,11 +1072,21 @@ export async function findQuotationAcrossAllSources(
 
   const consumeApiPayload = (rawPayload: unknown, sourceUrl: string) => {
     if (!rawPayload || typeof rawPayload !== 'object') return;
+    const rawCancelSignal = parseQuotationDeleteNotification(rawPayload);
+    if (rawCancelSignal) {
+      bookingCancelledOrDeleted = rawCancelSignal;
+      return;
+    }
     const root =
       (rawPayload as any).payload && typeof (rawPayload as any).payload === 'object'
         ? (rawPayload as any).payload
         : rawPayload;
     if (!root || typeof root !== 'object') return;
+    const rootCancelSignal = parseQuotationDeleteNotification(root);
+    if (rootCancelSignal) {
+      bookingCancelledOrDeleted = rootCancelSignal;
+      return;
+    }
     if ((root as any).found === false || (root as any).success === false || (root as any).ok === false) {
       return;
     }
@@ -1373,6 +1430,18 @@ export async function findQuotationAcrossAllSources(
                 consumeApiPayload(data, targetUrl);
                 return true;
               }
+              if (directResp.status === 404 || directResp.status === 410) {
+                try {
+                  const errData = await directResp.json();
+                  const cancelNotif = parseQuotationDeleteNotification(errData);
+                  if (cancelNotif) {
+                    bookingCancelledOrDeleted = cancelNotif;
+                    return true;
+                  }
+                } catch {
+                  // ignore non-JSON 404
+                }
+              }
             } catch {
               // CORS or network issue in LINE In-App Browser -> fall through to server proxy
             }
@@ -1386,6 +1455,18 @@ export async function findQuotationAcrossAllSources(
                   const proxyJson = await proxyResp.json();
                   consumeApiPayload(proxyJson, targetUrl);
                   return true;
+                }
+                if (proxyResp.status === 404 || proxyResp.status === 410) {
+                  try {
+                    const proxyErrJson = await proxyResp.json();
+                    const cancelNotif = parseQuotationDeleteNotification(proxyErrJson);
+                    if (cancelNotif) {
+                      bookingCancelledOrDeleted = cancelNotif;
+                      return true;
+                    }
+                  } catch {
+                    // ignore
+                  }
                 }
               } catch {
                 // ignore proxy error
@@ -1507,6 +1588,20 @@ export async function findQuotationAcrossAllSources(
     bestRemote = pickBestRemote();
   }
 
+  if (bookingCancelledOrDeleted) {
+    const cancelResult: FindQuotationResult = {
+      quotation: null,
+      record: null,
+      syncedPrefill: null,
+      bookingCancelledOrDeleted,
+    };
+    findSourceCache.set(lookupCacheKey, {
+      expiresAt: Date.now() + LOOKUP_CACHE_TTL_MS,
+      result: cancelResult,
+    });
+    return cancelResult;
+  }
+
   // 4. Only check localStorage as offline fallback when remote sources returned nothing
   const bestQuote = bestRemote || (hasPrimaryKey ? findQuotationInLocalStorage(normalizedCriteria) : null);
 
@@ -1519,6 +1614,7 @@ export async function findQuotationAcrossAllSources(
     quotation: bestQuote,
     record: matchedRecord,
     syncedPrefill: matchedApiBookingPrefill,
+    bookingCancelledOrDeleted: null,
   };
   findSourceCache.set(lookupCacheKey, {
     expiresAt: Date.now() + LOOKUP_CACHE_TTL_MS,
@@ -1542,7 +1638,8 @@ export async function deleteQuotationFromFirestore(
   id: string,
   bookingId?: string,
   confirmationNumber?: string,
-  bookingCode?: string
+  bookingCode?: string,
+  quotationNumber?: string
 ): Promise<void> {
   invalidateServerLookupCaches();
   const cached = loadQuotationsLocalCache();
@@ -1550,7 +1647,13 @@ export async function deleteQuotationFromFirestore(
   deleteBookingQuotationFromLocalStorage(id, bookingId, confirmationNumber, bookingCode);
 
   if (typeof fetch !== 'undefined') {
-    fetch(`/api/quotations/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
+    const qs = new URLSearchParams();
+    if (id) qs.set('quotationId', id);
+    if (bookingId) qs.set('bookingId', bookingId);
+    if (bookingCode) qs.set('bookingCode', bookingCode);
+    if (confirmationNumber) qs.set('confirmationNumber', confirmationNumber);
+    if (quotationNumber) qs.set('quotationNumber', quotationNumber);
+    fetch(`/api/booking-quotations?${qs.toString()}`, { method: 'DELETE' }).catch(() => {});
   }
 
   if (!auth.currentUser) {

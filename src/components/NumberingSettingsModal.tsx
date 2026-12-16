@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   NumberingSettings,
   NumberingFormat,
@@ -8,15 +8,20 @@ import {
   getNextQuotationNumber,
   getUpcomingNumbersPreview,
   collectKnownQuotations,
+  getAvailableReusableQuotationNumbers,
+  removeReusableQuotationNumber,
+  REUSABLE_QUOTE_NUMBERS_STORAGE_KEY,
+  REUSABLE_QUOTE_NUMBERS_UPDATED_EVENT,
 } from '../utils/numberGenerator';
 import { Quotation } from '../types';
-import { X, Hash, Sparkles, Check, RotateCcw } from 'lucide-react';
+import { X, Hash, Sparkles, Check, RotateCcw, Trash2, ArrowUpRight } from 'lucide-react';
 
 interface NumberingSettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
   quotations: Quotation[];
   onSettingsSaved?: (newSettings: NumberingSettings) => void;
+  onUseReusableNumber?: (quoteNumber: string) => void;
 }
 
 export const NumberingSettingsModal: React.FC<NumberingSettingsModalProps> = ({
@@ -24,9 +29,11 @@ export const NumberingSettingsModal: React.FC<NumberingSettingsModalProps> = ({
   onClose,
   quotations,
   onSettingsSaved,
+  onUseReusableNumber,
 }) => {
-  const [settings, setSettings] = useState<NumberingSettings>(loadNumberingSettings());
+  const [settings, setSettings] = useState<NumberingSettings>(loadNumberingSettings);
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [reusableTick, setReusableTick] = useState(0);
 
   useEffect(() => {
     if (isOpen) {
@@ -35,12 +42,41 @@ export const NumberingSettingsModal: React.FC<NumberingSettingsModalProps> = ({
     }
   }, [isOpen]);
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    if (!isOpen || typeof window === 'undefined') return;
+    const onUpdated = () => setReusableTick((t) => t + 1);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === REUSABLE_QUOTE_NUMBERS_STORAGE_KEY) {
+        setReusableTick((t) => t + 1);
+      }
+    };
+    window.addEventListener(REUSABLE_QUOTE_NUMBERS_UPDATED_EVENT, onUpdated);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(REUSABLE_QUOTE_NUMBERS_UPDATED_EVENT, onUpdated);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [isOpen]);
 
   const today = new Date().toISOString().split('T')[0];
-  const knownQuotations = collectKnownQuotations(quotations);
-  const nextNumber = getNextQuotationNumber(knownQuotations, today, settings);
-  const previews = getUpcomingNumbersPreview(5, knownQuotations, today, settings);
+
+  const { nextNumber, previews, availableReusableNumbers } = useMemo(() => {
+    if (!isOpen) {
+      return {
+        nextNumber: '',
+        previews: [] as string[],
+        availableReusableNumbers: [],
+      };
+    }
+    const known = collectKnownQuotations(quotations);
+    return {
+      nextNumber: getNextQuotationNumber(known, today, settings),
+      previews: getUpcomingNumbersPreview(5, known, today, settings),
+      availableReusableNumbers: getAvailableReusableQuotationNumbers(known),
+    };
+  }, [isOpen, quotations, today, settings, reusableTick]);
+
+  if (!isOpen) return null;
 
   const handleSave = () => {
     saveNumberingSettings(settings);
@@ -108,6 +144,77 @@ export const NumberingSettingsModal: React.FC<NumberingSettingsModalProps> = ({
             <p className="text-xs text-[#31393b] mt-2 leading-relaxed">
               คำนวณจากใบเสนอราคา {quotations.length} รายการที่มีอยู่ในระบบ และวันที่ปัจจุบัน
             </p>
+          </div>
+
+          {/* Reusable / Freed Quotation Numbers Pool */}
+          <div className="bg-[#f8f9fa] border border-[#999ca3]/40 rounded-xl p-4 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[13px] font-bold text-[#31393b] flex items-center gap-1.5">
+                <RotateCcw className="w-4 h-4 text-[#e16236] shrink-0" />
+                <span>คลังเลขที่ใบเสนอราคาว่าง ({availableReusableNumbers.length})</span>
+              </span>
+              <span className="text-[11px] text-[#31393b]/70">
+                จากรายการจองที่ยกเลิก/ลบ (Local)
+              </span>
+            </div>
+
+            {availableReusableNumbers.length === 0 ? (
+              <p className="text-xs text-[#31393b]/70 leading-relaxed">
+                ยังไม่มีเลขที่ว่างในคลัง — เมื่อลบใบเสนอราคาหรือรายการจองถูกยกเลิก เลขที่เดิมจะถูกเก็บไว้ที่นี่เพื่อนำกลับมาใช้ใหม่ได้ทันที
+              </p>
+            ) : (
+              <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                {availableReusableNumbers.map((entry) => {
+                  const refTag =
+                    entry.sourceBookingCode || entry.sourceConfirmNo || entry.sourceBookingId || '';
+                  return (
+                    <div
+                      key={entry.quoteNumber}
+                      className="flex flex-wrap items-center justify-between gap-2 bg-[#ffffff] border border-[#999ca3]/35 rounded-lg px-3 py-2"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="font-mono font-bold text-[13px] text-[#000000] tabular-nums">
+                          {entry.quoteNumber}
+                        </div>
+                        {(refTag || entry.customerName) && (
+                          <div className="text-[11px] text-[#31393b]/75 truncate">
+                            {[refTag ? `จอง ${refTag}` : '', entry.customerName || '']
+                              .filter(Boolean)
+                              .join(' • ')}
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {onUseReusableNumber && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onUseReusableNumber(entry.quoteNumber);
+                              onClose();
+                            }}
+                            className="px-2.5 py-1 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-md text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                          >
+                            <span>นำเลขนี้ไปใช้</span>
+                            <ArrowUpRight className="w-3 h-3" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            removeReusableQuotationNumber(entry.quoteNumber);
+                            setReusableTick((t) => t + 1);
+                          }}
+                          title="นำออกจากคลังเลขว่าง"
+                          className="p-1.5 text-[#999ca3] hover:text-[#e16236] hover:bg-[#e16236]/10 rounded-md transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Form Settings */}

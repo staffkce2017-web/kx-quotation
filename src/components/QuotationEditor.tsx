@@ -3092,29 +3092,41 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     }
   };
 
-  const availability = checkQuoteNumberAvailability(quoteNumber, quotations, initialQuotation?.id);
+  const availability = useMemo(
+    () => checkQuoteNumberAvailability(quoteNumber, quotations, initialQuotation?.id),
+    [quoteNumber, quotations, initialQuotation?.id]
+  );
 
-  const existingBookingQuotation =
-    !isEditing &&
-    (initialQuotation?.bookingId ||
-      initialQuotation?.bookingCode ||
-      initialQuotation?.confirmationNumber)
-      ? quotations.find(
-          (q) =>
-            (initialQuotation.bookingId &&
-              (q.bookingId === initialQuotation.bookingId ||
-                q.bookingCode === initialQuotation.bookingId ||
-                q.confirmationNumber === initialQuotation.bookingId)) ||
-            (initialQuotation.bookingCode &&
-              (q.bookingCode === initialQuotation.bookingCode ||
-                q.bookingId === initialQuotation.bookingCode ||
-                q.confirmationNumber === initialQuotation.bookingCode)) ||
-            (initialQuotation.confirmationNumber &&
-              (q.confirmationNumber === initialQuotation.confirmationNumber ||
-                q.bookingCode === initialQuotation.confirmationNumber ||
-                q.bookingId === initialQuotation.confirmationNumber))
-        )
-      : undefined;
+  const existingBookingQuotation = useMemo(
+    () =>
+      !isEditing &&
+      (initialQuotation?.bookingId ||
+        initialQuotation?.bookingCode ||
+        initialQuotation?.confirmationNumber)
+        ? quotations.find(
+            (q) =>
+              (initialQuotation.bookingId &&
+                (q.bookingId === initialQuotation.bookingId ||
+                  q.bookingCode === initialQuotation.bookingId ||
+                  q.confirmationNumber === initialQuotation.bookingId)) ||
+              (initialQuotation.bookingCode &&
+                (q.bookingCode === initialQuotation.bookingCode ||
+                  q.bookingId === initialQuotation.bookingCode ||
+                  q.confirmationNumber === initialQuotation.bookingCode)) ||
+              (initialQuotation.confirmationNumber &&
+                (q.confirmationNumber === initialQuotation.confirmationNumber ||
+                  q.bookingCode === initialQuotation.confirmationNumber ||
+                  q.bookingId === initialQuotation.confirmationNumber))
+          )
+        : undefined,
+    [
+      isEditing,
+      initialQuotation?.bookingId,
+      initialQuotation?.bookingCode,
+      initialQuotation?.confirmationNumber,
+      quotations,
+    ]
+  );
 
   const hasSyncableLatestBooking = Boolean(
     latestBookingPrefill && hasSyncableBookingContent(latestBookingPrefill)
@@ -6289,23 +6301,41 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     </div>
                   )}
 
-                  {/* Reusable Quotation Numbers Selector (Create New Quotation) */}
-                  {!isEditing && availableReusableNumbers.length > 0 && (
+                  {/* Reusable Quotation Numbers Selector (Create New & Edit Booking/Quotation) */}
+                  {availableReusableNumbers.length > 0 && (
                     <div className="mt-2.5 p-2.5 rounded-lg bg-[#f8f9fa] border border-[#999ca3]/40 space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-[12px] font-semibold text-[#31393b] flex items-center gap-1.5">
                           <RotateCcw className="w-3.5 h-3.5 text-[#e16236] shrink-0" />
                           <span>เลขที่เดิมที่ว่างจากงานที่ยกเลิก/ลบ ({availableReusableNumbers.length})</span>
                         </span>
-                        {selectedReusableEntry && (
-                          <button
-                            type="button"
-                            onClick={() => handleAutoGenerateNumber()}
-                            className="text-[12px] font-semibold text-[#e16236] hover:underline cursor-pointer shrink-0"
-                          >
-                            กลับไปใช้เลขรันใหม่
-                          </button>
-                        )}
+                        <div className="flex items-center gap-2 shrink-0">
+                          {isEditing &&
+                            initialQuotation?.quoteNumber &&
+                            initialQuotation.quoteNumber.trim() !== quoteNumber.trim() && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setQuoteNumber(initialQuotation.quoteNumber || '');
+                                  setHasManuallyEditedQuoteNumber(true);
+                                  setPendingDuplicateConfirm(false);
+                                  setFormValidationError(null);
+                                }}
+                                className="text-[12px] font-semibold text-[#31393b] hover:underline cursor-pointer"
+                              >
+                                คืนเลขเดิม ({initialQuotation.quoteNumber})
+                              </button>
+                            )}
+                          {selectedReusableEntry && (
+                            <button
+                              type="button"
+                              onClick={() => handleAutoGenerateNumber()}
+                              className="text-[12px] font-semibold text-[#e16236] hover:underline cursor-pointer"
+                            >
+                              ใช้เลขรันใหม่
+                            </button>
+                          )}
+                        </div>
                       </div>
 
                       <div className="flex items-center gap-1.5">
@@ -6339,7 +6369,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                             type="button"
                             onClick={() => {
                               removeReusableQuotationNumber(selectedReusableEntry.quoteNumber);
-                              handleAutoGenerateNumber();
+                              if (isEditing && initialQuotation?.quoteNumber) {
+                                setQuoteNumber(initialQuotation.quoteNumber);
+                              } else {
+                                handleAutoGenerateNumber();
+                              }
                             }}
                             title="นำเลขนี้ออกจากรายการเลขว่าง (ไม่เก็บไว้ใช้ซ้ำ)"
                             className="p-1.5 rounded-md border border-[#999ca3]/40 bg-[#ffffff] hover:bg-[#e16236]/10 text-[#31393b] hover:text-[#e16236] transition-colors cursor-pointer shrink-0"
@@ -11947,6 +11981,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
             handleAutoGenerateNumber();
           }
         }}
+        onUseReusableNumber={(num) => handleSelectReusableNumber(num)}
       />
 
       {/* Customer Sync & Import Modal */}

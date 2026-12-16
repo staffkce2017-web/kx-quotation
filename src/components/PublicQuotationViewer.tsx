@@ -23,7 +23,13 @@ import {
   buildFallbackQuotationFromPrefill,
   loadPendingBookingPrefillFromLocalStorage,
   createCompactQuotationSnapshot,
+  deleteQuotationRecordsLocallyByCriteria,
+  notifyBookingQuotationDeleted,
 } from '../utils/bookingParams';
+import {
+  addReusableQuotationNumber,
+  isValidReusableQuoteNumber,
+} from '../utils/numberGenerator';
 import { sanitizeQuotationFoodItems, computeItemsTotalAmount } from '../utils/foodDeduplication';
 import {
   generateAndDownloadPDF,
@@ -95,6 +101,7 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
   const [pdfError, setPdfError] = useState<string>('');
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [resolvedFromPersistentSource, setResolvedFromPersistentSource] = useState<boolean>(false);
+  const [isCancelledOrDeletedBooking, setIsCancelledOrDeletedBooking] = useState<boolean>(false);
   const hasTriggeredAutoPdfRef = useRef<boolean>(false);
   const quotationsRef = useRef<Quotation[]>(quotations);
   quotationsRef.current = quotations;
@@ -248,6 +255,7 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
         setIsLoading(true);
         setResolvedQuotation(null);
         setResolvedFromPersistentSource(false);
+        setIsCancelledOrDeletedBooking(false);
       }
 
       try {
@@ -260,7 +268,48 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
                 forceRefresh: Boolean(urlCacheBuster || authUid),
                 authUid,
               })
-            : { quotation: null, record: null, syncedPrefill: null };
+            : { quotation: null, record: null, syncedPrefill: null, bookingCancelledOrDeleted: null };
+
+        if (remote.bookingCancelledOrDeleted) {
+          const notif = remote.bookingCancelledOrDeleted;
+          const cleanup = deleteQuotationRecordsLocallyByCriteria(notif, []);
+          const freedCandidates = [
+            notif.quotationNumber,
+            ...cleanup.removedQuotations.map((q) => q.quoteNumber),
+            ...cleanup.removedRecords.map((r) => r.quotationNumber || r.quoteNumber),
+          ].filter((n): n is string => Boolean(n && isValidReusableQuoteNumber(n)));
+          const freedUnique: string[] = [];
+          for (const qNo of freedCandidates) {
+            if (
+              addReusableQuotationNumber({
+                quoteNumber: qNo,
+                sourceBookingId: notif.bookingId || criteria.bookingId,
+                sourceBookingCode: notif.bookingCode || criteria.bookingCode,
+                sourceConfirmNo: notif.confirmationNumber || criteria.confirmationNumber,
+                customerName: notif.customerName,
+                jobTitle: notif.jobTitle,
+                reason: 'booking_cancelled',
+              })
+            ) {
+              freedUnique.push(qNo);
+            }
+          }
+          notifyBookingQuotationDeleted({
+            quotationId: notif.quotationId || criteria.quoteId,
+            bookingId: notif.bookingId || criteria.bookingId,
+            bookingCode: notif.bookingCode || criteria.bookingCode,
+            confirmationNumber: notif.confirmationNumber || criteria.confirmationNumber,
+            quotationNumber: freedUnique[0] || notif.quotationNumber || criteria.quotationNumber,
+            freedQuoteNumbers: freedUnique,
+            reason: 'booking_cancelled',
+          });
+          if (!cancelled) {
+            setIsCancelledOrDeletedBooking(true);
+            setResolvedFromPersistentSource(false);
+            setResolvedQuotation(null);
+          }
+          return;
+        }
 
         // 2. Also check live authenticated in-memory quotations with strict criteria
         const memMatch = hasPrimaryCriteria
@@ -381,7 +430,7 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
         criteria.confirmationNumber ||
         criteria.quotationNumber
     );
-    if (!hasPrimary || quotations.length === 0) return;
+    if (isCancelledOrDeletedBooking || !hasPrimary || quotations.length === 0) return;
 
     const memMatch = pickBestMatchingQuotation(quotations, criteria);
     if (!memMatch) return;
@@ -399,7 +448,7 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
       return prev;
     });
     setResolvedFromPersistentSource(true);
-  }, [quotations, bookingId, bookingCode, confirmationNumber, quotationNumber, customerCode, quoteId, prefillParams]);
+  }, [quotations, bookingId, bookingCode, confirmationNumber, quotationNumber, customerCode, quoteId, prefillParams, isCancelledOrDeletedBooking]);
 
   const shortDocumentUrl = resolvedQuotation
     ? sanitizeShortQuotationUrl(resolvedQuotation.documentUrl, {
@@ -642,7 +691,9 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
           </div>
           <div className="space-y-2">
             <h2 className="text-lg font-bold text-[#000000]">
-              ยังไม่พบใบเสนอราคาสำหรับรายการนี้
+              {isCancelledOrDeletedBooking
+                ? 'รายการจองนี้ถูกยกเลิกหรือไม่มีอยู่ในระบบแล้ว'
+                : 'ยังไม่พบใบเสนอราคาสำหรับรายการนี้'}
             </h2>
             {requestedTags.length > 0 && (
               <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
@@ -657,21 +708,25 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
               </div>
             )}
             <p className="text-sm text-[#31393b] pt-1 leading-relaxed">
-              ยังไม่พบใบเสนอราคาที่ตรงกับรหัสการจองนี้ หรือเอกสารยังไม่ได้ถูกบันทึกเชื่อมโยงเข้าระบบ
+              {isCancelledOrDeletedBooking
+                ? 'ใบเสนอราคาที่เชื่อมโยงกับรายการจองนี้ถูกลบออกจากระบบแล้ว และคืนเลขที่ใบเสนอราคาเป็นเลขที่ว่างเรียบร้อย'
+                : 'ยังไม่พบใบเสนอราคาที่ตรงกับรหัสการจองนี้ หรือเอกสารยังไม่ได้ถูกบันทึกเชื่อมโยงเข้าระบบ'}
             </p>
           </div>
 
           <div className="flex flex-col gap-2.5 pt-2">
-            {onCreateFromBooking && (bookingId || bookingCode || confirmationNumber) && (
-              <button
-                type="button"
-                onClick={onCreateFromBooking}
-                className="w-full px-4 py-2.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-xl text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors whitespace-nowrap"
-              >
-                <Plus className="w-4 h-4 shrink-0" />
-                <span>ออกใบเสนอราคาสำหรับรายการจองนี้</span>
-              </button>
-            )}
+            {!isCancelledOrDeletedBooking &&
+              onCreateFromBooking &&
+              (bookingId || bookingCode || confirmationNumber) && (
+                <button
+                  type="button"
+                  onClick={onCreateFromBooking}
+                  className="w-full px-4 py-2.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] rounded-xl text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors whitespace-nowrap"
+                >
+                  <Plus className="w-4 h-4 shrink-0" />
+                  <span>ออกใบเสนอราคาสำหรับรายการจองนี้</span>
+                </button>
+              )}
             <button
               type="button"
               onClick={onBackHome}
