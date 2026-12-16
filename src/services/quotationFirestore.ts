@@ -1586,6 +1586,41 @@ export async function deleteQuotationFromFirestore(
 }
 
 /**
+ * Lightweight Firestore document cleanup when a signed-in session receives a local-first
+ * booking-cancellation deletion signal (no extra reads, no server API GETs or reloads).
+ */
+export async function deleteQuotationDocOnlyIfAuthenticated(
+  id: string,
+  bookingId?: string,
+  confirmationNumber?: string,
+  bookingCode?: string
+): Promise<void> {
+  if (!auth.currentUser || !id || id.startsWith('url-') || id.startsWith('rec-')) {
+    return;
+  }
+  const safeId = sanitizeDocId(id);
+  try {
+    await deleteDoc(doc(db, QUOTATIONS_COLLECTION, safeId));
+  } catch {
+    // non-blocking local-first cleanup
+  }
+  const keysToClean = Array.from(
+    new Set(
+      [bookingId, bookingCode, confirmationNumber]
+        .filter((v): v is string => Boolean(v && v.trim()))
+        .map((v) => sanitizeDocId(v))
+    )
+  );
+  for (const keyId of keysToClean) {
+    try {
+      await deleteDoc(doc(db, BOOKING_QUOTATIONS_COLLECTION, keyId));
+    } catch {
+      // non-blocking
+    }
+  }
+}
+
+/**
  * Update quotation status and history logs directly in Firebase Cloud Firestore.
  */
 export async function updateQuotationStatusInFirestore(

@@ -2041,31 +2041,99 @@ async function startServer() {
     }
   });
 
+  const deleteStoreEntriesByCriteria = (criteria: ServerLookupCriteria) => {
+    const store = readStore();
+    const matchedQuoteIds = new Set<string>();
+    const freedNumbers = new Set<string>();
+    let deletedCount = 0;
+
+    for (const [bKey, entry] of Object.entries(store.byBookingId)) {
+      if (scoreEntryMatch(entry?.quotation, entry?.record, criteria) > 0) {
+        const qId = entry?.record?.quotationId || entry?.quotation?.id;
+        const qNum = entry?.quotation?.quoteNumber || entry?.record?.quotationNumber || entry?.record?.quoteNumber;
+        if (qId) matchedQuoteIds.add(qId);
+        if (qNum && isRealQuoteNumberServer(qNum)) freedNumbers.add(String(qNum).trim());
+        if (entry?.record?.confirmationNumber) delete store.confirmationIndex[entry.record.confirmationNumber];
+        if (entry?.record?.bookingCode) delete store.confirmationIndex[entry.record.bookingCode];
+        for (const [ck, mapped] of Object.entries(store.confirmationIndex)) {
+          if (mapped === bKey) delete store.confirmationIndex[ck];
+        }
+        delete store.byBookingId[bKey];
+        deletedCount += 1;
+      }
+    }
+
+    for (const [qId, q] of Object.entries(store.byQuotationId)) {
+      if (matchedQuoteIds.has(qId) || scoreEntryMatch(q, null, criteria) > 0) {
+        if (q?.quoteNumber && isRealQuoteNumberServer(q.quoteNumber)) {
+          freedNumbers.add(String(q.quoteNumber).trim());
+        }
+        delete store.byQuotationId[qId];
+        deletedCount += 1;
+      }
+    }
+
+    if (deletedCount > 0) {
+      writeStore(store);
+    }
+    return {
+      deletedCount,
+      freedQuoteNumbers: Array.from(freedNumbers),
+    };
+  };
+
+  // Delete booking-quotation link by bookingId / bookingCode / confirmationNumber / quotationNumber (query or body)
+  app.delete('/api/booking-quotations', (req, res) => {
+    const body = req.body && typeof req.body === 'object' ? sanitizePlainObject(req.body) : {};
+    const pick = (keys: string[]): string | undefined => {
+      for (const k of keys) {
+        const qv = req.query[k];
+        if (typeof qv === 'string' && qv.trim()) return qv.trim();
+        const bv = body[k];
+        if (typeof bv === 'string' && bv.trim()) return bv.trim();
+      }
+      return undefined;
+    };
+
+    const quoteId = pick(['quotationId', 'quotation_id', 'quoteId', 'quote_id']);
+    const bookingId = pick(['bookingId', 'booking_id']);
+    const bookingCode = pick(['bookingCode', 'booking_code', 'bookingRef', 'booking_ref']);
+    const confirmationNumber = pick(['confirmationNumber', 'confirmation_number', 'confirmNo', 'confirm_no']);
+    const quotationNumber = pick(['quotationNumber', 'quotation_number', 'quoteNumber', 'quote_number']);
+
+    const vals = [quoteId, bookingId, bookingCode, confirmationNumber, quotationNumber].filter(
+      (v): v is string => Boolean(v)
+    );
+    if (vals.length === 0) {
+      return res.status(400).json({ success: false, error: 'Missing booking or quotation identifier' });
+    }
+    if (vals.some((v) => !isSafeQueryValue(v))) {
+      return res.status(400).json({ success: false, error: 'Invalid identifier parameter' });
+    }
+
+    try {
+      const result = deleteStoreEntriesByCriteria({
+        quoteId,
+        bookingId,
+        bookingCode,
+        confirmationNumber,
+        quotationNumber,
+      });
+      return res.json({ success: true, ...result });
+    } catch {
+      return res.status(500).json({ success: false, error: 'Failed to delete booking record' });
+    }
+  });
+
   // Delete booking-quotation link
   app.delete('/api/booking-quotations/:bookingId', (req, res) => {
     const bookingId = req.params.bookingId;
-    if (!isSafeId(bookingId)) {
+    if (!isSafeId(bookingId) && !isSafeQueryValue(bookingId)) {
       return res.status(400).json({ success: false, error: 'Invalid bookingId' });
     }
     try {
-      const store = readStore();
-      const targetKey = store.confirmationIndex[bookingId] || bookingId;
-      const existing = store.byBookingId[targetKey];
-      if (existing?.record?.confirmationNumber) {
-        delete store.confirmationIndex[existing.record.confirmationNumber];
-      }
-      if (existing?.record?.bookingCode) {
-        delete store.confirmationIndex[existing.record.bookingCode];
-      }
-      for (const [ck, mapped] of Object.entries(store.confirmationIndex)) {
-        if (mapped === targetKey || ck === bookingId) {
-          delete store.confirmationIndex[ck];
-        }
-      }
-      delete store.byBookingId[targetKey];
-      delete store.byBookingId[bookingId];
-      writeStore(store);
-      return res.json({ success: true });
+      const result = deleteStoreEntriesByCriteria({ anyBookingKey: bookingId.trim() });
+      return res.json({ success: true, ...result });
     } catch (err) {
       return res.status(500).json({ success: false, error: 'Failed to delete booking record' });
     }

@@ -377,3 +377,151 @@ export function getUpcomingNumbersPreview(
   }
   return results;
 }
+
+// ---------------------------------------------------------------------------
+// Local-first Reusable / Freed Quotation Numbers Pool
+// ---------------------------------------------------------------------------
+
+export const REUSABLE_QUOTE_NUMBERS_STORAGE_KEY = 'kx_reusable_quotation_numbers_v1';
+export const REUSABLE_QUOTE_NUMBERS_UPDATED_EVENT = 'kx_reusable_numbers_updated';
+
+export interface ReusableQuotationNumberEntry {
+  quoteNumber: string;
+  freedAt: string;
+  sourceBookingId?: string;
+  sourceBookingCode?: string;
+  sourceConfirmNo?: string;
+  customerName?: string;
+  jobTitle?: string;
+  reason?: 'booking_cancelled' | 'quotation_deleted' | 'manual';
+}
+
+export function isValidReusableQuoteNumber(quoteNumber?: string | null): boolean {
+  if (!quoteNumber) return false;
+  const trimmed = quoteNumber.trim();
+  if (!trimmed || trimmed.length > 80) return false;
+  const lower = trimmed.toLowerCase();
+  if (['draft', 'ใบเสนอราคา', 'quotation', '-', 'n/a', 'none', 'null', 'undefined'].includes(lower)) {
+    return false;
+  }
+  if (/^(url-|bk-|cf-|quote-)/i.test(trimmed)) {
+    return false;
+  }
+  return /\d/.test(trimmed);
+}
+
+export function loadReusableQuotationNumbers(): ReusableQuotationNumberEntry[] {
+  if (typeof window === 'undefined' || !window.localStorage) return [];
+  try {
+    const raw = window.localStorage.getItem(REUSABLE_QUOTE_NUMBERS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set<string>();
+    const results: ReusableQuotationNumberEntry[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item !== 'object') continue;
+      const qNo = typeof item.quoteNumber === 'string' ? item.quoteNumber.trim() : '';
+      if (!isValidReusableQuoteNumber(qNo)) continue;
+      const key = qNo.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      results.push({
+        quoteNumber: qNo,
+        freedAt: typeof item.freedAt === 'string' && item.freedAt ? item.freedAt : new Date().toISOString(),
+        sourceBookingId: typeof item.sourceBookingId === 'string' ? item.sourceBookingId : undefined,
+        sourceBookingCode: typeof item.sourceBookingCode === 'string' ? item.sourceBookingCode : undefined,
+        sourceConfirmNo: typeof item.sourceConfirmNo === 'string' ? item.sourceConfirmNo : undefined,
+        customerName: typeof item.customerName === 'string' ? item.customerName : undefined,
+        jobTitle: typeof item.jobTitle === 'string' ? item.jobTitle : undefined,
+        reason: item.reason,
+      });
+    }
+    return results;
+  } catch {
+    return [];
+  }
+}
+
+export function saveReusableQuotationNumbers(entries: ReusableQuotationNumberEntry[]): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(REUSABLE_QUOTE_NUMBERS_STORAGE_KEY, JSON.stringify(entries));
+    try {
+      window.dispatchEvent(new CustomEvent(REUSABLE_QUOTE_NUMBERS_UPDATED_EVENT, { detail: entries }));
+    } catch {
+      // ignore
+    }
+  } catch (e) {
+    console.warn('Failed to save reusable quotation numbers:', e);
+  }
+}
+
+/**
+ * บันทึกเลขที่ใบเสนอราคาที่ถูกยกเลิก/ลบ ลงในรายการเลขที่ว่าง (Local-first)
+ */
+export function addReusableQuotationNumber(
+  entry: Omit<ReusableQuotationNumberEntry, 'freedAt'> & { freedAt?: string }
+): boolean {
+  const cleanNumber = (entry.quoteNumber || '').trim();
+  if (!isValidReusableQuoteNumber(cleanNumber)) return false;
+
+  const existing = loadReusableQuotationNumbers();
+  const key = cleanNumber.toLowerCase();
+  const prev = existing.find((item) => item.quoteNumber.trim().toLowerCase() === key);
+  const nextEntry: ReusableQuotationNumberEntry = {
+    quoteNumber: cleanNumber,
+    freedAt: entry.freedAt || new Date().toISOString(),
+    sourceBookingId: entry.sourceBookingId?.trim() || prev?.sourceBookingId,
+    sourceBookingCode: entry.sourceBookingCode?.trim() || prev?.sourceBookingCode,
+    sourceConfirmNo: entry.sourceConfirmNo?.trim() || prev?.sourceConfirmNo,
+    customerName: entry.customerName?.trim() || prev?.customerName,
+    jobTitle: entry.jobTitle?.trim() || prev?.jobTitle,
+    reason: entry.reason || prev?.reason || 'quotation_deleted',
+  };
+
+  const filtered = existing.filter((item) => item.quoteNumber.trim().toLowerCase() !== key);
+  saveReusableQuotationNumbers([nextEntry, ...filtered].slice(0, 100));
+  return true;
+}
+
+/**
+ * ลบเลขที่ใบเสนอราคาออกจากรายการเลขที่ว่าง เมื่อถูกนำกลับมาใช้แล้วหรือลบออกด้วยตนเอง
+ */
+export function consumeReusableQuotationNumber(quoteNumber?: string | null): void {
+  if (!quoteNumber) return;
+  const key = quoteNumber.trim().toLowerCase();
+  if (!key) return;
+  const existing = loadReusableQuotationNumbers();
+  const next = existing.filter((item) => item.quoteNumber.trim().toLowerCase() !== key);
+  if (next.length !== existing.length) {
+    saveReusableQuotationNumbers(next);
+  }
+}
+
+export const removeReusableQuotationNumber = consumeReusableQuotationNumber;
+
+/**
+ * คืนรายการเลขที่ว่างที่พร้อมให้นำกลับมาใช้ใหม่ โดยกรองเลขที่ยังถูกใช้งานอยู่ในปัจจุบันออกทั้งหมด
+ */
+export function getAvailableReusableQuotationNumbers(
+  activeQuotations: Quotation[] = [],
+  currentQuoteId?: string
+): ReusableQuotationNumberEntry[] {
+  const pool = loadReusableQuotationNumbers();
+  if (pool.length === 0) return [];
+
+  const allKnownActive = collectKnownQuotations(activeQuotations);
+  const activeUsedSet = new Set(
+    allKnownActive
+      .filter((q) => !currentQuoteId || q.id !== currentQuoteId)
+      .map((q) => (q.quoteNumber || '').trim().toLowerCase())
+      .filter(Boolean)
+  );
+
+  return pool.filter((entry) => {
+    const key = entry.quoteNumber.trim().toLowerCase();
+    return Boolean(key) && !activeUsedSet.has(key);
+  });
+}
+

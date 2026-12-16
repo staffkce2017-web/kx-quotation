@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Quotation,
   QuotationItem,
@@ -28,6 +28,10 @@ import {
   checkQuoteNumberAvailability,
   loadNumberingSettings,
   NumberingSettings,
+  getAvailableReusableQuotationNumbers,
+  removeReusableQuotationNumber,
+  REUSABLE_QUOTE_NUMBERS_STORAGE_KEY,
+  REUSABLE_QUOTE_NUMBERS_UPDATED_EVENT,
 } from '../utils/numberGenerator';
 import { translateQuotationToEnglish, restoreQuotationToThai, translatePhrase } from '../utils/quotationTranslator';
 import { NumberingSettingsModal } from './NumberingSettingsModal';
@@ -3021,6 +3025,54 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
       clearTimeout(safetyTimer);
       setIsTranslating(false);
     }
+  };
+
+  // Reusable / freed quotation numbers from cancelled or deleted quotations (local-first)
+  const [reusableNumbersTick, setReusableNumbersTick] = useState(0);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onUpdated = () => setReusableNumbersTick((t) => t + 1);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === REUSABLE_QUOTE_NUMBERS_STORAGE_KEY) {
+        setReusableNumbersTick((t) => t + 1);
+      }
+    };
+    window.addEventListener(REUSABLE_QUOTE_NUMBERS_UPDATED_EVENT, onUpdated);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(REUSABLE_QUOTE_NUMBERS_UPDATED_EVENT, onUpdated);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  const availableReusableNumbers = useMemo(
+    () => getAvailableReusableQuotationNumbers(quotations, initialQuotation?.id),
+    [quotations, initialQuotation?.id, reusableNumbersTick]
+  );
+
+  const selectedReusableEntry = useMemo(
+    () =>
+      availableReusableNumbers.find(
+        (entry) => entry.quoteNumber.trim().toLowerCase() === quoteNumber.trim().toLowerCase()
+      ) || null,
+    [availableReusableNumbers, quoteNumber]
+  );
+
+  const handleSelectReusableNumber = (selectedNum: string) => {
+    const cleanNum = selectedNum.trim();
+    if (!cleanNum) return;
+    const check = checkQuoteNumberAvailability(cleanNum, quotations, initialQuotation?.id);
+    if (check.isDuplicate) {
+      setReusableNumbersTick((t) => t + 1);
+      setFormValidationError(
+        `เลขที่ใบเสนอราคา "${cleanNum}" ถูกใช้งานในระบบแล้ว กรุณาเลือกเลขอื่น`
+      );
+      return;
+    }
+    setQuoteNumber(cleanNum);
+    setHasManuallyEditedQuoteNumber(true);
+    setPendingDuplicateConfirm(false);
+    setFormValidationError(null);
   };
 
   // Auto-running handlers
@@ -6226,8 +6278,76 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     </div>
                   ) : (
                     <div className="mt-1.5 text-[13px] text-[#31393b] flex items-center justify-between">
-                      <span>✓ เลขที่พร้อมใช้งาน</span>
-                      <span className="font-mono text-[#999ca3]">Auto-running</span>
+                      <span>
+                        {selectedReusableEntry
+                          ? '✓ ใช้เลขเดิมที่ว่างอยู่ (ตรวจสอบแล้ว ยังไม่ถูกใช้งาน)'
+                          : '✓ เลขที่พร้อมใช้งาน'}
+                      </span>
+                      <span className="font-mono text-[#999ca3]">
+                        {selectedReusableEntry ? 'Reused' : 'Auto-running'}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Reusable Quotation Numbers Selector (Create New Quotation) */}
+                  {!isEditing && availableReusableNumbers.length > 0 && (
+                    <div className="mt-2.5 p-2.5 rounded-lg bg-[#f8f9fa] border border-[#999ca3]/40 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[12px] font-semibold text-[#31393b] flex items-center gap-1.5">
+                          <RotateCcw className="w-3.5 h-3.5 text-[#e16236] shrink-0" />
+                          <span>เลขที่เดิมที่ว่างจากงานที่ยกเลิก/ลบ ({availableReusableNumbers.length})</span>
+                        </span>
+                        {selectedReusableEntry && (
+                          <button
+                            type="button"
+                            onClick={() => handleAutoGenerateNumber()}
+                            className="text-[12px] font-semibold text-[#e16236] hover:underline cursor-pointer shrink-0"
+                          >
+                            กลับไปใช้เลขรันใหม่
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <select
+                          aria-label="เลือกใช้เลขที่ใบเสนอราคาเดิมที่เคยถูกยกเลิกหรือลบไปแล้ว"
+                          value={selectedReusableEntry ? selectedReusableEntry.quoteNumber : ''}
+                          onChange={(e) => {
+                            if (e.target.value) {
+                              handleSelectReusableNumber(e.target.value);
+                            }
+                          }}
+                          className="w-full px-2.5 py-1.5 text-[12px] font-mono font-semibold border border-[#999ca3]/50 rounded-md bg-[#ffffff] text-[#000000] focus:outline-none focus:border-[#e16236]"
+                        >
+                          <option value="">-- เลือกนำเลขที่เดิมที่ว่างกลับมาใช้ใหม่ --</option>
+                          {availableReusableNumbers.map((entry) => {
+                            const refTag = entry.sourceBookingCode || entry.sourceConfirmNo || entry.sourceBookingId || '';
+                            const detailParts = [
+                              refTag ? `จอง ${refTag}` : '',
+                              entry.customerName ? entry.customerName : '',
+                            ].filter(Boolean);
+                            return (
+                              <option key={entry.quoteNumber} value={entry.quoteNumber}>
+                                {entry.quoteNumber}
+                                {detailParts.length > 0 ? ` — ${detailParts.join(' • ')}` : ''}
+                              </option>
+                            );
+                          })}
+                        </select>
+                        {selectedReusableEntry && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              removeReusableQuotationNumber(selectedReusableEntry.quoteNumber);
+                              handleAutoGenerateNumber();
+                            }}
+                            title="นำเลขนี้ออกจากรายการเลขว่าง (ไม่เก็บไว้ใช้ซ้ำ)"
+                            className="p-1.5 rounded-md border border-[#999ca3]/40 bg-[#ffffff] hover:bg-[#e16236]/10 text-[#31393b] hover:text-[#e16236] transition-colors cursor-pointer shrink-0"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>

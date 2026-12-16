@@ -105,7 +105,7 @@ export interface BookingPrefillParams {
   purpose?: string;
   customerCode?: string;
   department?: string;
-  mode?: 'create' | 'view' | 'edit' | 'print';
+  mode?: 'create' | 'view' | 'edit' | 'print' | 'delete';
   viewQuoteId?: string;
   issueDate?: string;
   preparedBy?: string;
@@ -689,9 +689,26 @@ export function parseBookingParamsFromSearch(
     return undefined;
   };
 
-  const rawMode = getFirst(['mode', 'action', 'view'], 32)?.toLowerCase();
+  const rawMode = getFirst(['mode', 'action', 'view'], 40)?.toLowerCase();
+  const rawEventParam = getFirst(['event', 'type'], 64)?.toLowerCase();
+  const rawCancelFlag = getFirst(['cancelCompleted', 'cancel_completed', 'deleteQuotation', 'delete_quotation', 'bookingCancelled', 'booking_cancelled'], 16)?.toLowerCase();
   let mode: BookingPrefillParams['mode'];
   if (
+    rawMode === 'delete' ||
+    rawMode === 'delete_quotation' ||
+    rawMode === 'cancel' ||
+    rawMode === 'cancel_booking' ||
+    rawMode === 'booking_cancelled' ||
+    rawEventParam === 'quotation_deleted' ||
+    rawEventParam === 'kx_quotation_deleted' ||
+    rawEventParam === 'kx_quotation_delete' ||
+    rawEventParam === 'booking_cancelled' ||
+    rawEventParam === 'kx_booking_cancelled' ||
+    rawCancelFlag === '1' ||
+    rawCancelFlag === 'true'
+  ) {
+    mode = 'delete';
+  } else if (
     rawMode === 'view' ||
     rawMode === 'quotation' ||
     rawMode === 'preview' ||
@@ -3541,7 +3558,7 @@ export function buildBookingPrefillQuotation(
 
   return {
     id: '', // Empty id signals QuotationEditor to treat this as a NEW quotation
-    quoteNumber: params.quoteNumber?.trim() || '', // Preserve explicit/real quoteNumber if provided, otherwise auto-run
+    quoteNumber: isRealQuotationNumberToken(params.quoteNumber) ? params.quoteNumber!.trim() : '', // Preserve explicit/real quoteNumber if provided, otherwise auto-run
     issueDate: today,
     jobTitle: resolvedJobTitle,
     eventDate,
@@ -4242,7 +4259,7 @@ export function deleteBookingQuotationFromLocalStorage(
       const raw = window.localStorage.getItem(`${KX_BOOKING_QUOTATION_PREFIX}${k}`);
       if (raw) {
         const parsed = JSON.parse(raw) as BookingQuotationRecord;
-        if (parsed.quotationId === quotationId) {
+        if (!quotationId || parsed.quotationId === quotationId) {
           window.localStorage.removeItem(`${KX_BOOKING_QUOTATION_PREFIX}${k}`);
         }
       }
@@ -4265,6 +4282,473 @@ export function deleteBookingQuotationFromLocalStorage(
       if (changed) {
         window.localStorage.setItem(KX_BOOKING_QUOTATIONS_MAP_KEY, JSON.stringify(map));
       }
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export interface QuotationDeleteNotification {
+  quotationId?: string;
+  bookingId?: string;
+  bookingCode?: string;
+  confirmationNumber?: string;
+  quotationNumber?: string;
+  customerName?: string;
+  jobTitle?: string;
+  reason?: 'booking_cancelled' | 'quotation_deleted';
+}
+
+const DELETE_EVENT_TOKENS = new Set([
+  'kx_quotation_delete',
+  'kx_quotation_deleted',
+  'delete_quotation',
+  'quotation_delete',
+  'quotation_deleted',
+  'booking_cancelled',
+  'kx_booking_cancelled',
+  'cancel_booking',
+  'booking_cancellation_completed',
+  'cancel_completed',
+]);
+
+/**
+ * Parse inbound booking-cancellation / quotation-deletion notifications from
+ * postMessage, BroadcastChannel, CustomEvent, or localStorage storage events.
+ */
+export function parseQuotationDeleteNotification(
+  rawData: unknown
+): QuotationDeleteNotification | null {
+  if (!rawData) return null;
+  let rawObj: Record<string, any> | null = null;
+  if (typeof rawData === 'string') {
+    const trimmed = rawData.trim();
+    if (!trimmed.startsWith('{')) return null;
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        rawObj = parsed as Record<string, any>;
+      }
+    } catch {
+      return null;
+    }
+  } else if (typeof rawData === 'object' && !Array.isArray(rawData)) {
+    rawObj = rawData as Record<string, any>;
+  }
+  if (!rawObj) return null;
+
+  const candidateObjects: Record<string, any>[] = [rawObj];
+  for (const nestedKey of ['data', 'payload', 'record', 'booking', 'quotation', 'detail']) {
+    const nested = rawObj[nestedKey];
+    if (nested && typeof nested === 'object' && !Array.isArray(nested)) {
+      candidateObjects.push(nested as Record<string, any>);
+    }
+  }
+
+  const pickStr = (keys: string[], maxLen = 128): string | undefined => {
+    for (const obj of candidateObjects) {
+      for (const k of keys) {
+        const val = obj[k];
+        if (typeof val === 'string' && val.trim()) {
+          return val.trim().slice(0, maxLen);
+        }
+      }
+    }
+    return undefined;
+  };
+
+  const markerTokens = [
+    pickStr(['type', 'event', 'action', 'mode'], 64)?.toLowerCase(),
+    typeof rawObj.status === 'string' ? rawObj.status.trim().toLowerCase() : undefined,
+  ].filter((v): v is string => Boolean(v));
+
+  const hasDeleteFlag = candidateObjects.some(
+    (o) =>
+      o.deleteQuotation === true ||
+      o.delete_quotation === true ||
+      o.cancelCompleted === true ||
+      o.cancel_completed === true ||
+      o.bookingCancelled === true ||
+      o.booking_cancelled === true
+  );
+  const hasDeleteEvent =
+    hasDeleteFlag ||
+    markerTokens.some((t) => DELETE_EVENT_TOKENS.has(t)) ||
+    (markerTokens.includes('cancelled') &&
+      candidateObjects.some((o) => o.deleteLinkedQuotation === true || o.cancelCompleted === true));
+
+  if (!hasDeleteEvent) return null;
+
+  const quotationId = pickStr(['quotationId', 'quotation_id', 'quoteId', 'quote_id'], 128);
+  const genericId = pickStr(['id'], 128);
+  const bookingId =
+    pickStr(['bookingId', 'booking_id'], 128) ||
+    (genericId && /^bk[-_]/i.test(genericId) ? genericId : undefined);
+  const bookingCode = pickStr(
+    ['bookingCode', 'booking_code', 'bookingRef', 'booking_ref', 'refCode', 'ref_code'],
+    128
+  );
+  const confirmationNumber = pickStr(
+    ['confirmationNumber', 'confirmation_number', 'confirmNo', 'confirm_no', 'bookingNumber', 'booking_number'],
+    128
+  );
+  const rawQuoteNo = pickStr(
+    ['quotationNumber', 'quotation_number', 'quoteNumber', 'quote_number', 'quotationNo', 'quoteNo'],
+    128
+  );
+  const quotationNumber =
+    rawQuoteNo && isRealQuotationNumberToken(rawQuoteNo) ? rawQuoteNo : undefined;
+
+  if (!quotationId && !bookingId && !bookingCode && !confirmationNumber && !quotationNumber) {
+    return null;
+  }
+
+  return {
+    quotationId,
+    bookingId,
+    bookingCode,
+    confirmationNumber,
+    quotationNumber,
+    customerName: pickStr(['customerName', 'customer_name', 'companyName'], 200),
+    jobTitle: pickStr(['jobTitle', 'job_title', 'eventTitle', 'event_title'], 300),
+    reason: markerTokens.some((t) => t.includes('cancel'))
+      ? 'booking_cancelled'
+      : 'quotation_deleted',
+  };
+}
+
+/**
+ * Parse a delete/cancellation notification directly from URL query/hash params.
+ */
+export function parseQuotationDeleteNotificationFromLocation(
+  search: string,
+  hash?: string,
+  pathname?: string
+): QuotationDeleteNotification | null {
+  const params = parseBookingParamsFromSearch(search, hash, pathname);
+  if (params.mode !== 'delete') return null;
+
+  const quotationId = params.viewQuoteId?.trim() || undefined;
+  const bookingId = params.bookingId?.trim() || undefined;
+  const bookingCode = params.bookingCode?.trim() || undefined;
+  const confirmationNumber = params.confirmationNumber?.trim() || undefined;
+  const quotationNumber = isRealQuotationNumberToken(params.quoteNumber)
+    ? params.quoteNumber!.trim()
+    : undefined;
+
+  if (!quotationId && !bookingId && !bookingCode && !confirmationNumber && !quotationNumber) {
+    return null;
+  }
+
+  return {
+    quotationId,
+    bookingId,
+    bookingCode,
+    confirmationNumber,
+    quotationNumber,
+    customerName: params.customerName?.trim() || undefined,
+    jobTitle: params.jobTitle?.trim() || params.eventTitle?.trim() || undefined,
+    reason: 'booking_cancelled',
+  };
+}
+
+export function doesRecordOrQuotationMatchDeleteCriteria(
+  item: {
+    id?: string;
+    quotationId?: string;
+    quoteNumber?: string;
+    quotationNumber?: string;
+    bookingId?: string;
+    bookingCode?: string;
+    confirmationNumber?: string;
+  },
+  criteria: QuotationDeleteNotification,
+  matchedIds: Set<string> = new Set()
+): boolean {
+  const itemId = normalizeLookupToken(item.id || item.quotationId);
+  if (itemId && matchedIds.has(itemId)) return true;
+
+  const targetQuoteId = normalizeLookupToken(criteria.quotationId);
+  const targetBookingId = normalizeLookupToken(criteria.bookingId);
+  const targetBookingCode = normalizeLookupToken(criteria.bookingCode);
+  const targetConfirm = normalizeLookupToken(criteria.confirmationNumber);
+  const targetQuoteNum =
+    criteria.quotationNumber && isRealQuotationNumberToken(criteria.quotationNumber)
+      ? normalizeQuoteNumberToken(criteria.quotationNumber)
+      : '';
+
+  if (!targetQuoteId && !targetBookingId && !targetBookingCode && !targetConfirm && !targetQuoteNum) {
+    return false;
+  }
+
+  const itemBookingId = normalizeLookupToken(item.bookingId);
+  const itemBookingCode = normalizeLookupToken(item.bookingCode);
+  const itemConfirm = normalizeLookupToken(item.confirmationNumber);
+  const rawItemQuoteNum = (item.quoteNumber || item.quotationNumber || '').trim();
+  const itemQuoteNum = isRealQuotationNumberToken(rawItemQuoteNum)
+    ? normalizeQuoteNumberToken(rawItemQuoteNum)
+    : '';
+
+  // Strict conflict guard so unrelated bookings are never removed
+  if (targetQuoteId && itemId && itemId !== targetQuoteId) return false;
+  if (targetBookingId && itemBookingId && itemBookingId !== targetBookingId) return false;
+  if (targetBookingCode && itemBookingCode && itemBookingCode !== targetBookingCode) return false;
+  if (targetConfirm && itemConfirm && itemConfirm !== targetConfirm) return false;
+
+  const hasBookingOrIdMatch = Boolean(
+    (targetQuoteId && itemId && itemId === targetQuoteId) ||
+      (targetBookingId &&
+        ((itemBookingId && itemBookingId === targetBookingId) ||
+          (!itemBookingId &&
+            ((itemBookingCode && itemBookingCode === targetBookingId) ||
+              (itemConfirm && itemConfirm === targetBookingId))))) ||
+      (targetBookingCode &&
+        ((itemBookingCode && itemBookingCode === targetBookingCode) ||
+          (!itemBookingCode && (itemConfirm === targetBookingCode || itemBookingId === targetBookingCode)))) ||
+      (targetConfirm &&
+        ((itemConfirm && itemConfirm === targetConfirm) ||
+          (!itemConfirm && (itemBookingCode === targetConfirm || itemBookingId === targetConfirm))))
+  );
+
+  if (hasBookingOrIdMatch) return true;
+  if (targetQuoteNum && itemQuoteNum && itemQuoteNum === targetQuoteNum) {
+    return true;
+  }
+  return false;
+}
+
+export interface LocalDeleteCleanupResult {
+  removedQuotations: Quotation[];
+  removedRecords: BookingQuotationRecord[];
+  matchedIds: string[];
+}
+
+/**
+ * Remove only quotations and booking-linked records strictly matching `criteria` across localStorage.
+ * Leaves all unrelated bookings intact and performs zero network requests.
+ */
+export function deleteQuotationRecordsLocallyByCriteria(
+  criteria: QuotationDeleteNotification,
+  extraMatchedIds: string[] = []
+): LocalDeleteCleanupResult {
+  const removedQuotations: Quotation[] = [];
+  const removedRecords: BookingQuotationRecord[] = [];
+  const matchedIdSet = new Set<string>(
+    extraMatchedIds.map((id) => normalizeLookupToken(id)).filter(Boolean)
+  );
+  if (criteria.quotationId) {
+    matchedIdSet.add(normalizeLookupToken(criteria.quotationId));
+  }
+
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return { removedQuotations, removedRecords, matchedIds: Array.from(matchedIdSet) };
+  }
+
+  const listKeys = [
+    'kx_quotations_fallback_cache_v1',
+    'kx_quotations_app_v1',
+    'kx_quotations_data_v2',
+    'kx_quotations_realtime_cache',
+  ];
+
+  // First pass: collect matching IDs from quotation lists & booking map
+  for (const key of listKeys) {
+    try {
+      const raw = window.localStorage.getItem(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) continue;
+      const kept: Quotation[] = [];
+      let changed = false;
+      for (const q of parsed as Quotation[]) {
+        if (q && doesRecordOrQuotationMatchDeleteCriteria(q, criteria, matchedIdSet)) {
+          removedQuotations.push(q);
+          if (q.id) matchedIdSet.add(normalizeLookupToken(q.id));
+          changed = true;
+        } else {
+          kept.push(q);
+        }
+      }
+      if (changed) {
+        window.localStorage.setItem(key, JSON.stringify(kept));
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  // Clean booking map
+  try {
+    const rawMap = window.localStorage.getItem(KX_BOOKING_QUOTATIONS_MAP_KEY);
+    if (rawMap) {
+      const map = JSON.parse(rawMap) as Record<string, BookingQuotationRecord>;
+      let changed = false;
+      for (const [k, rec] of Object.entries(map)) {
+        if (rec && doesRecordOrQuotationMatchDeleteCriteria(rec, criteria, matchedIdSet)) {
+          removedRecords.push(rec);
+          if (rec.quotationId) matchedIdSet.add(normalizeLookupToken(rec.quotationId));
+          if (rec.quotationData) removedQuotations.push(rec.quotationData);
+          delete map[k];
+          changed = true;
+        }
+      }
+      if (changed) {
+        window.localStorage.setItem(KX_BOOKING_QUOTATIONS_MAP_KEY, JSON.stringify(map));
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  // Clean per-booking keys, latest pointers, print snapshots, and matching pending prefill keys
+  try {
+    const keysToScan: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (k) keysToScan.push(k);
+    }
+
+    for (const key of keysToScan) {
+      const lowerKey = key.toLowerCase();
+      const isPerBookingQuote = key.startsWith(KX_BOOKING_QUOTATION_PREFIX);
+      const isLatestKey =
+        key === KX_LATEST_BOOKING_QUOTATION_KEY ||
+        key === LINE_OA_KX_QUOTATION_KEY ||
+        key === 'print_quotation_data';
+      const isPrefillKey =
+        lowerKey.startsWith('kx_quotation_prefill_') ||
+        lowerKey.startsWith('line_oa_kx_booking_') ||
+        lowerKey.startsWith('kx_booking_prefill_') ||
+        lowerKey.startsWith('booking_prefill_') ||
+        BOOKING_PREFILL_LOCAL_KEYS.includes(key);
+
+      if (!isPerBookingQuote && !isLatestKey && !isPrefillKey) continue;
+
+      try {
+        const raw = window.localStorage.getItem(key);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') continue;
+
+        if (isPrefillKey) {
+          const prefill = parseBookingPrefillFromObject(parsed);
+          const prefillIdTarget = {
+            id: prefill?.viewQuoteId,
+            quoteNumber: prefill?.quoteNumber,
+            bookingId: prefill?.bookingId,
+            bookingCode: prefill?.bookingCode,
+            confirmationNumber: prefill?.confirmationNumber,
+          };
+          if (doesRecordOrQuotationMatchDeleteCriteria(prefillIdTarget, criteria, matchedIdSet)) {
+            window.localStorage.removeItem(key);
+          }
+          continue;
+        }
+
+        const targetObj = parsed.record && typeof parsed.record === 'object' ? parsed.record : parsed;
+        if (doesRecordOrQuotationMatchDeleteCriteria(targetObj, criteria, matchedIdSet)) {
+          if (targetObj.quotationId) {
+            removedRecords.push(targetObj as BookingQuotationRecord);
+            matchedIdSet.add(normalizeLookupToken(targetObj.quotationId));
+          } else if (Array.isArray(targetObj.items)) {
+            removedQuotations.push(targetObj as Quotation);
+            if (targetObj.id) matchedIdSet.add(normalizeLookupToken(targetObj.id));
+          }
+          window.localStorage.removeItem(key);
+        }
+      } catch {
+        // ignore invalid JSON
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  // Second pass on listKeys if booking map discovered additional quotationIds
+  if (matchedIdSet.size > 0) {
+    for (const key of listKeys) {
+      try {
+        const raw = window.localStorage.getItem(key);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) continue;
+        const kept: Quotation[] = [];
+        let changed = false;
+        for (const q of parsed as Quotation[]) {
+          if (q?.id && matchedIdSet.has(normalizeLookupToken(q.id))) {
+            removedQuotations.push(q);
+            changed = true;
+          } else {
+            kept.push(q);
+          }
+        }
+        if (changed) {
+          window.localStorage.setItem(key, JSON.stringify(kept));
+        }
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  return {
+    removedQuotations,
+    removedRecords,
+    matchedIds: Array.from(matchedIdSet),
+  };
+}
+
+/**
+ * Notify same-origin tabs/windows when a booking-linked quotation is deleted and its number freed.
+ */
+export function notifyBookingQuotationDeleted(info: {
+  quotationId?: string;
+  bookingId?: string;
+  bookingCode?: string;
+  confirmationNumber?: string;
+  quotationNumber?: string;
+  freedQuoteNumbers?: string[];
+  reason?: 'booking_cancelled' | 'quotation_deleted';
+}): void {
+  if (typeof window === 'undefined') return;
+  const payload = {
+    type: 'KX_QUOTATION_DELETED',
+    event: 'QUOTATION_DELETED',
+    source: 'kx-quotation-app',
+    ...info,
+    timestamp: Date.now(),
+  };
+
+  try {
+    window.dispatchEvent(new CustomEvent('kx-quotation-deleted', { detail: payload }));
+  } catch {
+    // ignore
+  }
+
+  if (typeof BroadcastChannel !== 'undefined') {
+    const channels = ['kx-quotation-events', 'kx_booking_quotations', 'line-oa-kx-quotation'];
+    for (const channelName of channels) {
+      try {
+        const bc = new BroadcastChannel(channelName);
+        bc.postMessage(payload);
+        bc.close();
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  try {
+    if (window.opener && !window.opener.closed) {
+      window.opener.postMessage(payload, '*');
+    }
+  } catch {
+    // ignore
+  }
+
+  try {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage(payload, '*');
     }
   } catch {
     // ignore

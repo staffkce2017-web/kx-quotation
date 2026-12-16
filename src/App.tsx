@@ -3,10 +3,16 @@ import { Quotation, QuotationStatus, PaymentSlip, StatusAttachment, WorkspaceApp
 import { Navbar } from './components/Navbar';
 import { Sidebar } from './components/Sidebar';
 import { QuotationList } from './components/QuotationList';
-import { getNextQuotationNumber } from './utils/numberGenerator';
+import {
+  getNextQuotationNumber,
+  addReusableQuotationNumber,
+  consumeReusableQuotationNumber,
+  isValidReusableQuoteNumber,
+} from './utils/numberGenerator';
 import {
   BookingPrefillParams,
   QuotationLookupCriteria,
+  QuotationDeleteNotification,
   parseBookingParamsFromSearch,
   buildSearchParamsWithHash,
   extractAttachedQuotationFromLocation,
@@ -18,6 +24,11 @@ import {
   mergeBookingRecordIntoPrefill,
   mergeBookingPrefillParams,
   parseBookingPrefillFromObject,
+  parseQuotationDeleteNotification,
+  parseQuotationDeleteNotificationFromLocation,
+  doesRecordOrQuotationMatchDeleteCriteria,
+  deleteQuotationRecordsLocallyByCriteria,
+  notifyBookingQuotationDeleted,
   loadPendingBookingPrefillFromLocalStorage,
   syncCustomerFromPrefillParams,
   loadBookingQuotationFromLocalStorage,
@@ -52,6 +63,7 @@ import {
   subscribeToQuotations,
   saveQuotationToFirestore,
   deleteQuotationFromFirestore,
+  deleteQuotationDocOnlyIfAuthenticated,
   clearAllQuotationsFromFirestore,
   restoreDemoQuotationsToFirestore,
   autoSyncLocalStorageToFirestore,
@@ -196,6 +208,15 @@ function AppContent() {
     );
   }, []);
 
+  const initialDeleteNotification = useMemo<QuotationDeleteNotification | null>(() => {
+    if (typeof window === 'undefined') return null;
+    return parseQuotationDeleteNotificationFromLocation(
+      window.location.search,
+      window.location.hash,
+      window.location.pathname
+    );
+  }, []);
+
   const initialBookingParams = useMemo<BookingPrefillParams>(() => {
     if (typeof window === 'undefined') return {};
     const fromUrl = parseBookingParamsFromSearch(
@@ -203,6 +224,9 @@ function AppContent() {
       window.location.hash,
       window.location.pathname
     );
+    if (fromUrl.mode === 'delete') {
+      return { mode: 'delete' };
+    }
     if (fromUrl.mode === 'view' || fromUrl.mode === 'print' || fromUrl.viewQuoteId) {
       return fromUrl;
     }
@@ -225,12 +249,14 @@ function AppContent() {
   const [hasDismissedPublicView, setHasDismissedPublicView] = useState<boolean>(false);
   const [isPublicViewActive, setIsPublicViewActive] = useState<boolean>(() =>
     Boolean(
-      initialBookingParams.mode === 'view' ||
-        initialBookingParams.viewQuoteId ||
-        (attachedUrlQuotation &&
-          initialBookingParams.mode !== 'create' &&
-          initialBookingParams.mode !== 'edit' &&
-          initialBookingParams.mode !== 'print')
+      !initialDeleteNotification &&
+        initialBookingParams.mode !== 'delete' &&
+        (initialBookingParams.mode === 'view' ||
+          initialBookingParams.viewQuoteId ||
+          (attachedUrlQuotation &&
+            initialBookingParams.mode !== 'create' &&
+            initialBookingParams.mode !== 'edit' &&
+            initialBookingParams.mode !== 'print'))
     )
   );
   const hasExplicitBookingTarget = Boolean(
@@ -243,13 +269,15 @@ function AppContent() {
       hasSyncableBookingContent(initialBookingParams)
   );
   const showPublicBookingViewer = Boolean(
-    isPublicViewActive ||
-      (!userProfile &&
-        !hasDismissedPublicView &&
-        hasExplicitBookingTarget &&
-        initialBookingParams.mode !== 'create' &&
-        initialBookingParams.mode !== 'edit' &&
-        initialBookingParams.mode !== 'print')
+    !initialDeleteNotification &&
+      initialBookingParams.mode !== 'delete' &&
+      (isPublicViewActive ||
+        (!userProfile &&
+          !hasDismissedPublicView &&
+          hasExplicitBookingTarget &&
+          initialBookingParams.mode !== 'create' &&
+          initialBookingParams.mode !== 'edit' &&
+          initialBookingParams.mode !== 'print'))
   );
   const [activeCallbackUrl, setActiveCallbackUrl] = useState<string | undefined>(
     initialBookingParams.callbackUrl
@@ -257,8 +285,10 @@ function AppContent() {
   const [remotePrintQuotation, setRemotePrintQuotation] = useState<Quotation | null>(null);
   const [isResolvingRemotePrint, setIsResolvingRemotePrint] = useState<boolean>(false);
   const hasAppliedBookingPrefillRef = useRef<boolean>(false);
+  const hasAppliedInitialDeleteRef = useRef<boolean>(false);
   const hasRunInitialCustomerSyncRef = useRef<boolean>(false);
   const serverFallbackItemsRef = useRef<Quotation[]>([]);
+  const deletedSessionTombstonesRef = useRef<Map<string, number>>(new Map());
   const resolvedPrintLookupKeyRef = useRef<string>('');
   const quotationsRef = useRef<Quotation[]>([]);
   const currentTabRef = useRef<'list' | 'analytics' | 'create'>(currentTab);
@@ -351,9 +381,16 @@ function AppContent() {
         });
       }
       serverFallbackItemsRef.current = serverItems;
-      const merged = mergeQuotationLists(serverItems, localCached);
+      const filterAlive = (list: Quotation[]) =>
+        list.filter((q) => {
+          const deletedAt = q?.id ? deletedSessionTombstonesRef.current.get(q.id) : undefined;
+          if (!deletedAt) return true;
+          const updatedAtMs = new Date(q.updatedAt || q.createdAt || 0).getTime() || 0;
+          return updatedAtMs > deletedAt;
+        });
+      const merged = filterAlive(mergeQuotationLists(serverItems, localCached));
       saveQuotationsLocalCache(merged);
-      setQuotations((prev) => (prev.length > 0 ? mergeQuotationLists(prev, merged) : merged));
+      setQuotations((prev) => (prev.length > 0 ? filterAlive(mergeQuotationLists(prev, merged)) : merged));
     };
 
     // Wait for sign-in before subscribing when not in public/print mode
@@ -412,10 +449,16 @@ function AppContent() {
     const unsubscribe = subscribeToQuotations(
       (realtimeQuotes) => {
         if (isCancelled) return;
-        const merged =
+        const rawMerged =
           serverFallbackItemsRef.current.length > 0
             ? mergeQuotationLists(realtimeQuotes, serverFallbackItemsRef.current)
             : realtimeQuotes;
+        const merged = rawMerged.filter((q) => {
+          const deletedAt = q?.id ? deletedSessionTombstonesRef.current.get(q.id) : undefined;
+          if (!deletedAt) return true;
+          const updatedAtMs = new Date(q.updatedAt || q.createdAt || 0).getTime() || 0;
+          return updatedAtMs > deletedAt;
+        });
         setQuotations(merged);
         saveQuotationsLocalCache(merged);
         setIsLoadingQuotations(false);
@@ -468,13 +511,236 @@ function AppContent() {
     firestoreReconnectTick,
   ]);
 
-  // Listen for inbound booking / customerCode prefill from line-oa-kx via postMessage, BroadcastChannel, and localStorage
+  // Local-first deletion handler when a booking cancellation or quotation-delete notification arrives
+  const handleBookingQuotationDeleteNotificationRef = useRef<
+    (notification: QuotationDeleteNotification) => void
+  >(() => {});
+
+  handleBookingQuotationDeleteNotificationRef.current = (
+    notification: QuotationDeleteNotification
+  ) => {
+    const combinedLocal = mergeQuotationLists(
+      quotationsRef.current,
+      loadQuotationsLocalCache()
+    );
+    const stateMatches = combinedLocal.filter((q) =>
+      doesRecordOrQuotationMatchDeleteCriteria(q, notification)
+    );
+    const preMatchedIds = stateMatches.map((q) => q.id).filter(Boolean);
+    const localCleanup = deleteQuotationRecordsLocallyByCriteria(notification, preMatchedIds);
+
+    const allMatchedIdLowerSet = new Set<string>(
+      [...preMatchedIds, ...localCleanup.matchedIds]
+        .map((id) => id.trim().toLowerCase())
+        .filter(Boolean)
+    );
+
+    const nowTs = Date.now();
+    for (const q of [...stateMatches, ...localCleanup.removedQuotations]) {
+      if (q?.id) {
+        deletedSessionTombstonesRef.current.set(q.id, nowTs);
+      }
+    }
+    for (const mid of localCleanup.matchedIds) {
+      if (mid) {
+        deletedSessionTombstonesRef.current.set(mid, nowTs);
+      }
+    }
+
+    const filterRemaining = (list: Quotation[]) =>
+      list.filter(
+        (q) =>
+          !((q.id && allMatchedIdLowerSet.has(q.id.trim().toLowerCase())) ||
+            doesRecordOrQuotationMatchDeleteCriteria(q, notification, allMatchedIdLowerSet))
+      );
+
+    const remainingQuotations = filterRemaining(quotationsRef.current);
+    quotationsRef.current = remainingQuotations;
+    setQuotations(remainingQuotations);
+    saveQuotationsLocalCache(remainingQuotations);
+    if (serverFallbackItemsRef.current.length > 0) {
+      serverFallbackItemsRef.current = filterRemaining(serverFallbackItemsRef.current);
+    }
+
+    // Close open viewer/editor/modals if they belong to the deleted quotation
+    const curView = viewingQuotationRef.current;
+    if (
+      curView &&
+      ((curView.id && allMatchedIdLowerSet.has(curView.id.trim().toLowerCase())) ||
+        doesRecordOrQuotationMatchDeleteCriteria(curView, notification, allMatchedIdLowerSet))
+    ) {
+      setViewingQuotation(null);
+    }
+    const curStatus = statusModalQuotationRef.current;
+    if (
+      curStatus &&
+      ((curStatus.id && allMatchedIdLowerSet.has(curStatus.id.trim().toLowerCase())) ||
+        doesRecordOrQuotationMatchDeleteCriteria(curStatus, notification, allMatchedIdLowerSet))
+    ) {
+      setStatusModalQuotation(null);
+    }
+    const curEditing = editingQuotationRef.current;
+    if (
+      curEditing &&
+      doesRecordOrQuotationMatchDeleteCriteria(
+        {
+          id: curEditing.id,
+          quoteNumber: curEditing.quoteNumber,
+          bookingId: curEditing.bookingId,
+          bookingCode: curEditing.bookingCode,
+          confirmationNumber: curEditing.confirmationNumber,
+        },
+        notification,
+        allMatchedIdLowerSet
+      )
+    ) {
+      setEditingQuotation(null);
+      setLatestBookingPrefill(null);
+    }
+
+    // Collect freed quotation numbers and register them into the local reusable pool
+    const remainingActiveSet = new Set(
+      remainingQuotations.map((q) => (q.quoteNumber || '').trim().toLowerCase()).filter(Boolean)
+    );
+    const freedMap = new Map<string, string>();
+    const tryAddFreedNumber = (
+      rawNo: string | undefined,
+      meta: {
+        bookingId?: string;
+        bookingCode?: string;
+        confirmationNumber?: string;
+        customerName?: string;
+        jobTitle?: string;
+      }
+    ) => {
+      const cleanNo = (rawNo || '').trim();
+      if (!isValidReusableQuoteNumber(cleanNo)) return;
+      const lower = cleanNo.toLowerCase();
+      if (remainingActiveSet.has(lower)) return;
+      const added = addReusableQuotationNumber({
+        quoteNumber: cleanNo,
+        sourceBookingId: meta.bookingId || notification.bookingId,
+        sourceBookingCode: meta.bookingCode || notification.bookingCode,
+        sourceConfirmNo: meta.confirmationNumber || notification.confirmationNumber,
+        customerName: meta.customerName || notification.customerName,
+        jobTitle: meta.jobTitle || notification.jobTitle,
+        reason: notification.reason || 'booking_cancelled',
+      });
+      if (added) {
+        freedMap.set(lower, cleanNo);
+      }
+    };
+
+    for (const q of [...stateMatches, ...localCleanup.removedQuotations]) {
+      tryAddFreedNumber(q.quoteNumber, {
+        bookingId: q.bookingId,
+        bookingCode: q.bookingCode,
+        confirmationNumber: q.confirmationNumber,
+        customerName: q.customer?.name,
+        jobTitle: q.jobTitle,
+      });
+    }
+    for (const rec of localCleanup.removedRecords) {
+      tryAddFreedNumber(rec.quotationNumber || rec.quoteNumber, {
+        bookingId: rec.bookingId,
+        bookingCode: rec.bookingCode,
+        confirmationNumber: rec.confirmationNumber,
+        customerName: rec.customerName,
+        jobTitle: rec.jobTitle,
+      });
+    }
+    if (notification.quotationNumber) {
+      tryAddFreedNumber(notification.quotationNumber, {
+        bookingId: notification.bookingId,
+        bookingCode: notification.bookingCode,
+        confirmationNumber: notification.confirmationNumber,
+        customerName: notification.customerName,
+        jobTitle: notification.jobTitle,
+      });
+    }
+
+    const freedQuoteNumbers = Array.from(freedMap.values());
+
+    // Only clean matching cloud docs quietly if already signed in (zero extra reads or API GETs)
+    if (user) {
+      for (const q of stateMatches) {
+        void deleteQuotationDocOnlyIfAuthenticated(
+          q.id,
+          q.bookingId || notification.bookingId,
+          q.confirmationNumber || notification.confirmationNumber,
+          q.bookingCode || notification.bookingCode
+        );
+      }
+    }
+
+    notifyBookingQuotationDeleted({
+      quotationId: stateMatches[0]?.id || notification.quotationId,
+      bookingId: notification.bookingId || stateMatches[0]?.bookingId,
+      bookingCode: notification.bookingCode || stateMatches[0]?.bookingCode,
+      confirmationNumber: notification.confirmationNumber || stateMatches[0]?.confirmationNumber,
+      quotationNumber: freedQuoteNumbers[0] || notification.quotationNumber,
+      freedQuoteNumbers,
+      reason: notification.reason || 'booking_cancelled',
+    });
+
+    const totalRemoved = stateMatches.length + localCleanup.removedRecords.length;
+    if (freedQuoteNumbers.length > 0) {
+      showStatusToast(
+        `ลบใบเสนอราคา ${freedQuoteNumbers.join(', ')} ตามการยกเลิกแล้ว และบันทึกเป็นเลขที่ว่างพร้อมนำกลับมาใช้ใหม่`
+      );
+    } else if (totalRemoved > 0) {
+      showStatusToast('ลบใบเสนอราคาที่ผูกกับรายการจองที่ยกเลิกเรียบร้อยแล้ว');
+    }
+  };
+
+  // Apply URL-based delete notification once on startup (purely local-first, no extra API fetch)
+  useEffect(() => {
+    if (!initialDeleteNotification || hasAppliedInitialDeleteRef.current) return;
+    hasAppliedInitialDeleteRef.current = true;
+    handleBookingQuotationDeleteNotificationRef.current(initialDeleteNotification);
+    try {
+      if (window.location.search || window.location.hash) {
+        window.history.replaceState({}, '', window.location.pathname);
+      }
+    } catch {
+      // ignore
+    }
+  }, [initialDeleteNotification]);
+
+  // Listen for inbound booking / customerCode prefill & delete notifications from line-oa-kx via postMessage, BroadcastChannel, and localStorage
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
     const handleIncomingRawPayload = (rawData: unknown) => {
+      const deleteNotif = parseQuotationDeleteNotification(rawData);
+      if (deleteNotif) {
+        handleBookingQuotationDeleteNotificationRef.current(deleteNotif);
+        return;
+      }
       const parsed = parseBookingPrefillFromObject(rawData);
       if (!parsed || parsed.mode === 'view' || parsed.mode === 'print') return;
+      if (parsed.mode === 'delete') {
+        const asDelete: QuotationDeleteNotification = {
+          quotationId: parsed.viewQuoteId,
+          bookingId: parsed.bookingId,
+          bookingCode: parsed.bookingCode,
+          confirmationNumber: parsed.confirmationNumber,
+          quotationNumber: isRealQuotationNumberToken(parsed.quoteNumber) ? parsed.quoteNumber : undefined,
+          customerName: parsed.customerName,
+          jobTitle: parsed.jobTitle || parsed.eventTitle,
+          reason: 'booking_cancelled',
+        };
+        if (
+          asDelete.quotationId ||
+          asDelete.bookingId ||
+          asDelete.bookingCode ||
+          asDelete.confirmationNumber ||
+          asDelete.quotationNumber
+        ) {
+          handleBookingQuotationDeleteNotificationRef.current(asDelete);
+        }
+        return;
+      }
       syncCustomerFromPrefillParams(parsed);
       setInboundPrefillQueue((prev) => (prev ? mergeBookingPrefillParams(parsed, prev) : parsed));
     };
@@ -489,6 +755,9 @@ function AppContent() {
       if (
         k.includes('line_oa_kx') ||
         k.includes('kx_quotation_prefill') ||
+        k.includes('kx_quotation_delete') ||
+        k.includes('kx_booking_cancel') ||
+        k.includes('booking_cancel') ||
         k.includes('booking_prefill') ||
         k.includes('customer_prefill') ||
         k === 'kx_selected_customer'
@@ -505,6 +774,8 @@ function AppContent() {
     window.addEventListener('message', onWindowMessage);
     window.addEventListener('storage', onStorageEvent);
     window.addEventListener('kx-booking-prefill', onCustomPrefillEvent);
+    window.addEventListener('kx-quotation-delete', onCustomPrefillEvent);
+    window.addEventListener('kx-booking-cancelled', onCustomPrefillEvent);
 
     const channels: BroadcastChannel[] = [];
     if (typeof BroadcastChannel !== 'undefined') {
@@ -533,6 +804,8 @@ function AppContent() {
       window.removeEventListener('message', onWindowMessage);
       window.removeEventListener('storage', onStorageEvent);
       window.removeEventListener('kx-booking-prefill', onCustomPrefillEvent);
+      window.removeEventListener('kx-quotation-delete', onCustomPrefillEvent);
+      window.removeEventListener('kx-booking-cancelled', onCustomPrefillEvent);
       for (const bc of channels) {
         try {
           bc.close();
@@ -1061,6 +1334,8 @@ function AppContent() {
       }
       setIsCloudConnected(false);
     } finally {
+      // Mark any reused quotation number as consumed now that it is active
+      consumeReusableQuotationNumber(enrichedSaved.quoteNumber);
       setIsSyncing(false);
       setEditingQuotation(null);
       setLatestBookingPrefill(null);
@@ -1120,6 +1395,7 @@ function AppContent() {
       console.warn('Failed to save duplicate quotation to Firestore:', error);
       setIsCloudConnected(false);
     } finally {
+      consumeReusableQuotationNumber(duplicated.quoteNumber);
       setQuotations((prev) => [duplicated, ...prev]);
       setIsSyncing(false);
       setEditingQuotation(duplicated);
@@ -1135,13 +1411,60 @@ function AppContent() {
     }
   };
 
-  // Confirm Delete directly from Firestore (+ booking link cleanup)
+  // Confirm Delete directly from Firestore (+ booking link cleanup & release quoteNumber for reuse)
   const handleConfirmDeleteQuotation = async (id: string) => {
     setIsSyncing(true);
-    const targetBookingId = deletingQuotation?.bookingId;
-    const targetBookingCode = deletingQuotation?.bookingCode;
-    const targetConfirmNo = deletingQuotation?.confirmationNumber;
-    setQuotations((prev) => prev.filter((q) => q.id !== id));
+    const targetQuote = deletingQuotation || quotationsRef.current.find((q) => q.id === id) || null;
+    const targetBookingId = targetQuote?.bookingId;
+    const targetBookingCode = targetQuote?.bookingCode;
+    const targetConfirmNo = targetQuote?.confirmationNumber;
+    const targetQuoteNumber = targetQuote?.quoteNumber?.trim();
+
+    deletedSessionTombstonesRef.current.set(id, Date.now());
+    setQuotations((prev) => {
+      const next = prev.filter((q) => q.id !== id);
+      saveQuotationsLocalCache(next);
+      return next;
+    });
+    if (serverFallbackItemsRef.current.length > 0) {
+      serverFallbackItemsRef.current = serverFallbackItemsRef.current.filter((q) => q.id !== id);
+    }
+
+    deleteQuotationRecordsLocallyByCriteria(
+      {
+        quotationId: id,
+        bookingId: targetBookingId,
+        bookingCode: targetBookingCode,
+        confirmationNumber: targetConfirmNo,
+        quotationNumber: targetQuoteNumber,
+      },
+      [id]
+    );
+
+    const freedNumberAdded = targetQuoteNumber
+      ? addReusableQuotationNumber({
+          quoteNumber: targetQuoteNumber,
+          sourceBookingId: targetBookingId,
+          sourceBookingCode: targetBookingCode,
+          sourceConfirmNo: targetConfirmNo,
+          customerName: targetQuote?.customer?.name,
+          jobTitle: targetQuote?.jobTitle,
+          reason: 'quotation_deleted',
+        })
+      : false;
+
+    if (targetBookingId || targetBookingCode || targetConfirmNo || freedNumberAdded) {
+      notifyBookingQuotationDeleted({
+        quotationId: id,
+        bookingId: targetBookingId,
+        bookingCode: targetBookingCode,
+        confirmationNumber: targetConfirmNo,
+        quotationNumber: targetQuoteNumber,
+        freedQuoteNumbers: freedNumberAdded && targetQuoteNumber ? [targetQuoteNumber] : [],
+        reason: 'quotation_deleted',
+      });
+    }
+
     try {
       await deleteQuotationFromFirestore(id, targetBookingId, targetConfirmNo, targetBookingCode);
       if (user) {
@@ -1158,6 +1481,11 @@ function AppContent() {
       setIsSyncing(false);
       if (viewingQuotation?.id === id) setViewingQuotation(null);
       setDeletingQuotation(null);
+      if (freedNumberAdded && targetQuoteNumber) {
+        showStatusToast(
+          `ลบใบเสนอราคา ${targetQuoteNumber} แล้ว และบันทึกเป็นเลขที่ว่างพร้อมนำกลับมาใช้ใหม่ได้`
+        );
+      }
     }
   };
 
