@@ -30,31 +30,69 @@ export const ScaledDocumentFrame: React.FC<ScaledDocumentFrameProps> = ({
     const inner = innerRef.current;
     if (!outer || !inner) return;
 
-    const updateDimensions = () => {
-      const outerWidth = outer.clientWidth || (typeof window !== 'undefined' ? window.innerWidth - 20 : baseWidth);
-      const nextScale = outerWidth > 0 && outerWidth < baseWidth
-        ? Math.max(0.32, outerWidth / baseWidth)
-        : 1;
-      setScale(nextScale);
+    let rafId: number | null = null;
+    let isPrinting =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('print').matches
+        : false;
+
+    const measureNow = () => {
+      rafId = null;
+      if (isPrinting) return;
+      const outerWidth =
+        outer.clientWidth || (typeof window !== 'undefined' ? window.innerWidth - 20 : baseWidth);
+      const nextScale =
+        outerWidth > 0 && outerWidth < baseWidth ? Math.max(0.32, outerWidth / baseWidth) : 1;
+
+      setScale((prev) => (Math.abs(prev - nextScale) >= 0.002 ? nextScale : prev));
+
       const measuredHeight = inner.offsetHeight || inner.scrollHeight || 0;
       if (measuredHeight > 0) {
-        setInnerHeight(measuredHeight);
+        setInnerHeight((prev) => (Math.abs(prev - measuredHeight) >= 1 ? measuredHeight : prev));
       }
     };
 
-    updateDimensions();
+    const scheduleMeasure = () => {
+      if (isPrinting || rafId !== null) return;
+      if (typeof requestAnimationFrame !== 'undefined') {
+        rafId = requestAnimationFrame(measureNow);
+      } else {
+        measureNow();
+      }
+    };
+
+    measureNow();
+
+    const handleBeforePrint = () => {
+      isPrinting = true;
+      if (rafId !== null && typeof cancelAnimationFrame !== 'undefined') {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    };
+    const handleAfterPrint = () => {
+      isPrinting = false;
+      scheduleMeasure();
+    };
 
     let ro: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(() => updateDimensions());
+      ro = new ResizeObserver(() => scheduleMeasure());
       ro.observe(outer);
       ro.observe(inner);
     }
-    window.addEventListener('resize', updateDimensions);
+    window.addEventListener('resize', scheduleMeasure);
+    window.addEventListener('beforeprint', handleBeforePrint);
+    window.addEventListener('afterprint', handleAfterPrint);
 
     return () => {
+      if (rafId !== null && typeof cancelAnimationFrame !== 'undefined') {
+        cancelAnimationFrame(rafId);
+      }
       if (ro) ro.disconnect();
-      window.removeEventListener('resize', updateDimensions);
+      window.removeEventListener('resize', scheduleMeasure);
+      window.removeEventListener('beforeprint', handleBeforePrint);
+      window.removeEventListener('afterprint', handleAfterPrint);
     };
   }, [baseWidth]);
 

@@ -48,6 +48,7 @@ import {
   recordPersistedTombstones,
   clearPersistedTombstonesForSavedQuotation,
   filterQuotationsAgainstTombstones,
+  purgeTombstonedAndCancelledLocalCaches,
 } from './utils/bookingParams';
 import { loadSyncConfig, syncCustomersRealtime, upsertCustomerRecord } from './utils/customerSync';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -450,8 +451,8 @@ function AppContent() {
           kept.push(q);
           continue;
         }
-        const updatedAtMs = new Date(q.updatedAt || q.createdAt || 0).getTime() || 0;
-        if (updatedAtMs > deletedAt) {
+        const createdAtMs = q.createdAt ? new Date(q.createdAt).getTime() || 0 : 0;
+        if (createdAtMs > deletedAt + 10_000) {
           kept.push(q);
         } else {
           removed.push(q);
@@ -460,8 +461,34 @@ function AppContent() {
       return { kept, removed };
     };
 
+    const releaseFreedFromPurgeResult = (
+      purgeRes: ReturnType<typeof purgeTombstonedAndCancelledLocalCaches>,
+      activeList: Quotation[]
+    ) => {
+      if (purgeRes.freedQuoteNumbers.length === 0) return;
+      const activeNumberSet = new Set(
+        activeList.map((q) => (q.quoteNumber || '').trim().toLowerCase()).filter(Boolean)
+      );
+      for (const entry of purgeRes.freedQuoteNumbers) {
+        if (!isValidReusableQuoteNumber(entry.quoteNumber)) continue;
+        if (activeNumberSet.has(entry.quoteNumber.trim().toLowerCase())) continue;
+        addReusableQuotationNumber({
+          quoteNumber: entry.quoteNumber,
+          sourceBookingId: entry.bookingId,
+          sourceBookingCode: entry.bookingCode,
+          sourceConfirmNo: entry.confirmationNumber,
+          customerName: entry.customerName,
+          jobTitle: entry.jobTitle,
+          reason: entry.reason,
+        });
+      }
+    };
+
     const hydrateFallbackSources = async () => {
+      const initialPurge = purgeTombstonedAndCancelledLocalCaches();
       const localCached = loadQuotationsLocalCache();
+      releaseFreedFromPurgeResult(initialPurge, localCached);
+
       const serverItems = await fetchAllQuotationsFromServerApi();
       if (isCancelled) return;
       const reachable = getLastServerApiReachable();
@@ -476,12 +503,14 @@ function AppContent() {
       if (serverTombstones.length > 0) {
         recordPersistedTombstones(serverTombstones);
       }
+      const serverPurge = purgeTombstonedAndCancelledLocalCaches(serverTombstones);
       const { kept: aliveServerItems } = filterAliveList(serverItems, serverTombstones);
       serverFallbackItemsRef.current = aliveServerItems;
       const { kept: merged, removed } = filterAliveList(
         mergeQuotationLists(aliveServerItems, localCached),
         serverTombstones
       );
+      releaseFreedFromPurgeResult(serverPurge, merged);
       saveQuotationsLocalCache(merged);
       setQuotations((prev) =>
         prev.length > 0
@@ -524,7 +553,9 @@ function AppContent() {
     if (!user && !userProfile) {
       if (showPublicBookingViewer || initialBookingParams.mode === 'print') {
         // Public viewer & print mode already query targeted endpoints directly; only hydrate local cache if needed
+        const localPurge = purgeTombstonedAndCancelledLocalCaches();
         const localCached = filterAliveList(loadQuotationsLocalCache()).kept;
+        releaseFreedFromPurgeResult(localPurge, localCached);
         if (localCached.length > 0) {
           setQuotations(localCached);
         }
@@ -552,8 +583,24 @@ function AppContent() {
     } else {
       setFirestorePermissionDenied(false);
     }
+    const startupPurge = purgeTombstonedAndCancelledLocalCaches();
     const localCachedNow = filterAliveList(loadQuotationsLocalCache()).kept;
-    if (localCachedNow.length > 0) {
+    releaseFreedFromPurgeResult(startupPurge, localCachedNow);
+    const startupLocalStoreDeletes = reconcileQuotationsWithLocalBookingStores(localCachedNow);
+    if (startupLocalStoreDeletes.length > 0) {
+      recordPersistedTombstones(startupLocalStoreDeletes);
+      const afterStorePurge = purgeTombstonedAndCancelledLocalCaches(startupLocalStoreDeletes);
+      const afterCleanList = filterAliveList(localCachedNow, startupLocalStoreDeletes).kept;
+      releaseFreedFromPurgeResult(afterStorePurge, afterCleanList);
+      saveQuotationsLocalCache(afterCleanList);
+      if (afterCleanList.length > 0) {
+        setQuotations((prev) =>
+          prev.length > 0
+            ? filterAliveList(prev, startupLocalStoreDeletes).kept
+            : afterCleanList
+        );
+      }
+    } else if (localCachedNow.length > 0) {
       setQuotations((prev) => (prev.length > 0 ? filterAliveList(prev).kept : localCachedNow));
     }
     setIsSyncing(true);
@@ -578,6 +625,9 @@ function AppContent() {
     const syncTinyServerTombstones = async () => {
       const tombstones = await fetchServerDeletedTombstones();
       if (isCancelled || tombstones.length === 0) return;
+      recordPersistedTombstones(tombstones);
+      const purgeRes = purgeTombstonedAndCancelledLocalCaches(tombstones);
+      releaseFreedFromPurgeResult(purgeRes, quotationsRef.current);
       handleBatchQuotationDeleteNotificationsRef.current(toTombstoneNotifications(tombstones), {
         skipServerReconcile: true,
         silentIfNothingRemoved: true,
@@ -606,6 +656,10 @@ function AppContent() {
             : realtimeQuotes;
         const serverTombstones = getLastServerDeletedTombstones();
         const { kept: merged, removed } = filterAliveList(rawMerged, serverTombstones);
+        if (removed.length > 0) {
+          const purgeRes = purgeTombstonedAndCancelledLocalCaches(serverTombstones);
+          releaseFreedFromPurgeResult(purgeRes, merged);
+        }
         setQuotations(merged);
         saveQuotationsLocalCache(merged);
         setIsLoadingQuotations(false);
@@ -1962,6 +2016,8 @@ function AppContent() {
   // Clear all quotations directly from Firestore
   const handleClearAllQuotations = async () => {
     setIsSyncing(true);
+    quotationsRef.current = [];
+    serverFallbackItemsRef.current = [];
     setQuotations([]);
     try {
       await clearAllQuotationsFromFirestore();
@@ -2264,12 +2320,13 @@ function AppContent() {
         const cached = localStorage.getItem('print_quotation_data') || sessionStorage.getItem('print_quotation_data');
         if (cached) {
           const parsed = JSON.parse(cached) as Quotation;
+          const aliveParsed = parsed ? filterQuotationsAgainstTombstones([parsed]).kept[0] : undefined;
           if (
-            parsed &&
-            ((printId && parsed.id === printId) ||
-              (hasPrintCriteria && scoreQuotationMatch(parsed, printCriteria) > 0))
+            aliveParsed &&
+            ((printId && aliveParsed.id === printId) ||
+              (hasPrintCriteria && scoreQuotationMatch(aliveParsed, printCriteria) > 0))
           ) {
-            printQuotation = parsed;
+            printQuotation = aliveParsed;
           }
         }
       } catch (e) {
@@ -2316,7 +2373,7 @@ function AppContent() {
           }
         >
           <PrintView
-            quotation={sanitizeQuotationFoodItems(printQuotation)}
+            quotation={printQuotation}
             page={printPage}
             autoDownloadPdf={autoDownloadPdf}
             onClose={() => {

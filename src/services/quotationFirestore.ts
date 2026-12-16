@@ -47,6 +47,8 @@ import {
   clearPersistedTombstonesForSavedQuotation,
   isQuotationBlockedByTombstone,
   filterQuotationsAgainstTombstones,
+  hasExplicitCancelledBookingMarker,
+  purgeTombstonedAndCancelledLocalCaches,
 } from '../utils/bookingParams';
 import { compactSignatureDataUrl } from '../utils/signatureProcessor';
 import {
@@ -59,6 +61,7 @@ import { getQuotationDriveUrl } from '../utils/driveQuotationUpload';
 export const QUOTATIONS_COLLECTION = 'quotations';
 export const BOOKING_QUOTATIONS_COLLECTION = 'bookingQuotations';
 const LOCAL_CACHE_KEY = 'kx_quotations_fallback_cache_v1';
+const INITIAL_DEMO_CLEARED_KEY = 'kx_initial_demo_cleared_v1';
 
 export function loadQuotationsLocalCache(): Quotation[] {
   try {
@@ -67,8 +70,16 @@ export function loadQuotationsLocalCache(): Quotation[] {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
         const sanitized = parsed.map((q: Quotation) => sanitizeQuotationFoodItems(q));
-        return filterQuotationsAgainstTombstones(sanitized).kept;
+        const { kept, removed } = filterQuotationsAgainstTombstones(sanitized);
+        if (removed.length > 0) {
+          const compactItems = kept.map((q) => createCompactQuotationSnapshot(q));
+          localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(compactItems));
+        }
+        return kept;
       }
+    }
+    if (localStorage.getItem(INITIAL_DEMO_CLEARED_KEY) === '1') {
+      return [];
     }
   } catch (e) {
     console.warn('Failed reading local quotations cache:', e);
@@ -416,7 +427,7 @@ export async function fetchAllQuotationsFromServerApi(forceRefresh = false): Pro
 
   serverListInFlight = (async () => {
     try {
-      const resp = await fetch('/api/quotations', { cache: 'no-store' });
+      const resp = await fetch('/api/quotations', { cache: 'no-cache' });
       if (!resp.ok) {
         lastServerApiReachable = false;
         return [];
@@ -427,6 +438,7 @@ export async function fetchAllQuotationsFromServerApi(forceRefresh = false): Pro
         lastServerDeletedTombstones = json.deletedTombstones;
         if (json.deletedTombstones.length > 0) {
           recordPersistedTombstones(json.deletedTombstones);
+          purgeTombstonedAndCancelledLocalCaches(json.deletedTombstones);
         }
       }
       if (Array.isArray(json?.items)) {
@@ -896,6 +908,9 @@ function isEntryTombstoned(
   quotation: Quotation | null | undefined,
   record?: BookingQuotationRecord | null
 ): boolean {
+  if (hasExplicitCancelledBookingMarker(quotation) || hasExplicitCancelledBookingMarker(record)) {
+    return true;
+  }
   const tombstones = [...loadPersistedTombstones(), ...lastServerDeletedTombstones];
   if (tombstones.length === 0) return false;
   if (quotation && tombstones.some((t) => isQuotationBlockedByTombstone(quotation, t))) return true;
@@ -920,7 +935,7 @@ export async function fetchQuotationById(id: string): Promise<Quotation | null> 
   if (typeof fetch !== 'undefined') {
     try {
       const resp = await fetch(`/api/quotations/${encodeURIComponent(cleanId)}`, {
-        cache: 'no-store',
+        cache: 'no-cache',
       });
       if (resp.ok) {
         const json = await resp.json();
@@ -987,7 +1002,7 @@ export async function fetchQuotationByBookingId(
   if (typeof fetch !== 'undefined') {
     try {
       const resp = await fetch(`/api/booking-quotations/${encodeURIComponent(key)}`, {
-        cache: 'no-store',
+        cache: 'no-cache',
       });
       if (resp.ok) {
         const json = await resp.json();
@@ -1473,7 +1488,7 @@ export async function findQuotationAcrossAllSources(
     // Single unified Origin API call (server resolves across bookingQuotations & quotations)
     if (qsStr) {
       tasks.push(
-        fetch(`/api/booking-quotations?${qsStr}`, { cache: 'no-store' })
+        fetch(`/api/booking-quotations?${qsStr}`, { cache: 'no-cache' })
           .then(async (resp) => {
             if (!resp.ok) return;
             const json = await resp.json();
@@ -1487,7 +1502,7 @@ export async function findQuotationAcrossAllSources(
       );
     } else if (bookingKeys[0]) {
       tasks.push(
-        fetch(`/api/booking-quotations/${encodeURIComponent(bookingKeys[0])}`, { cache: 'no-store' })
+        fetch(`/api/booking-quotations/${encodeURIComponent(bookingKeys[0])}`, { cache: 'no-cache' })
           .then(async (resp) => {
             if (!resp.ok) return;
             const json = await resp.json();
@@ -1644,9 +1659,12 @@ export async function findQuotationAcrossAllSources(
 
   const activeTombstones = [...loadPersistedTombstones(), ...lastServerDeletedTombstones];
   const filterBlocked = (list: Quotation[]) =>
-    activeTombstones.length === 0
-      ? list
-      : list.filter((q) => !activeTombstones.some((t) => isQuotationBlockedByTombstone(q, t)));
+    list.filter(
+      (q) =>
+        !hasExplicitCancelledBookingMarker(q) &&
+        (activeTombstones.length === 0 ||
+          !activeTombstones.some((t) => isQuotationBlockedByTombstone(q, t)))
+    );
 
   const pickFromBuckets = (fullList: Quotation[], recList: Quotation[]): Quotation | null => {
     const aliveFull = filterBlocked(fullList);
@@ -1972,6 +1990,11 @@ export async function savePaymentSlipInFirestore(
  * Clears all quotation documents directly from Firebase Cloud Firestore.
  */
 export async function clearAllQuotationsFromFirestore(): Promise<void> {
+  try {
+    localStorage.setItem(INITIAL_DEMO_CLEARED_KEY, '1');
+  } catch {
+    // ignore
+  }
   saveQuotationsLocalCache([]);
   if (!auth.currentUser) return;
 
@@ -1993,6 +2016,11 @@ export async function clearAllQuotationsFromFirestore(): Promise<void> {
  * Restores initial demo quotations directly to Firebase Cloud Firestore.
  */
 export async function restoreDemoQuotationsToFirestore(): Promise<void> {
+  try {
+    localStorage.removeItem(INITIAL_DEMO_CLEARED_KEY);
+  } catch {
+    // ignore
+  }
   saveQuotationsLocalCache([...INITIAL_QUOTATIONS]);
   if (!auth.currentUser) return;
 
@@ -2021,6 +2049,7 @@ export async function restoreDemoQuotationsToFirestore(): Promise<void> {
  * Allows users to migrate their local browser quotations to Firebase Cloud Firestore.
  */
 export function scanLocalStorageQuotations(): Quotation[] {
+  purgeTombstonedAndCancelledLocalCaches(lastServerDeletedTombstones);
   const found: Quotation[] = [];
   const candidateKeys: string[] = [
     'kx_quotations_app_v1',

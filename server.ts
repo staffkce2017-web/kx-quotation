@@ -283,7 +283,7 @@ function sendCachedJson(
   req: express.Request,
   res: express.Response,
   payload: unknown,
-  cacheControl = 'no-store, must-revalidate'
+  cacheControl = 'no-cache, must-revalidate'
 ) {
   const jsonStr = JSON.stringify(payload);
   const etag = `W/"${crypto.createHash('sha1').update(jsonStr).digest('base64url')}"`;
@@ -799,44 +799,63 @@ function isTombstonedEntry(
   const values = Object.values(tombstones);
   if (values.length === 0) return false;
 
-  const entryUpdatedMs =
-    new Date(
-      quotation?.updatedAt ||
-        record?.updatedAt ||
-        quotation?.issuedAt ||
-        record?.issuedAt ||
-        quotation?.createdAt ||
-        record?.createdAt ||
-        0
-    ).getTime() || 0;
+  const entryCreatedMs =
+    new Date(quotation?.createdAt || record?.createdAt || 0).getTime() || 0;
 
   const entryId = normToken(quotation?.id || record?.quotationId);
-  const entryBookingSet = new Set(
-    [
-      quotation?.bookingId || record?.bookingId,
-      quotation?.bookingCode || record?.bookingCode,
-      quotation?.confirmationNumber || record?.confirmationNumber,
-    ]
-      .map((v) => normToken(v))
-      .filter(Boolean)
-  );
+  const entryBookingId = normToken(quotation?.bookingId || record?.bookingId);
+  const entryBookingCode = normToken(quotation?.bookingCode || record?.bookingCode);
+  const entryConfirm = normToken(quotation?.confirmationNumber || record?.confirmationNumber);
+  const entryBookingSet = new Set([entryBookingId, entryBookingCode, entryConfirm].filter(Boolean));
+
+  const rawEntryQuoteNum = String(
+    quotation?.quoteNumber ||
+      quotation?.quotationNumber ||
+      record?.quotationNumber ||
+      record?.quoteNumber ||
+      ''
+  ).trim();
+  const entryQuoteNum = isRealQuoteNumberServer(rawEntryQuoteNum) ? normQuoteNum(rawEntryQuoteNum) : '';
 
   for (const t of values) {
     if (!t) continue;
-    // Allow newer re-saved records with same booking/quote to supersede an older tombstone
-    if (entryUpdatedMs > t.deletedAt + 2000) continue;
+    // Never let updatedAt bumps or clock skew resurrect a deleted/cancelled booking.
+    // Only ignore if explicitly newly created strictly after deletion (re-saves also clear tombstones).
+    if (entryCreatedMs > t.deletedAt + 10_000) continue;
 
     const tombId = normToken(t.quotationId);
-    const tombBookings = [t.bookingId, t.bookingCode, t.confirmationNumber]
-      .map((v) => normToken(v))
-      .filter(Boolean);
+    const tombBookingId = normToken(t.bookingId);
+    const tombBookingCode = normToken(t.bookingCode);
+    const tombConfirm = normToken(t.confirmationNumber);
+    const tombBookings = [tombBookingId, tombBookingCode, tombConfirm].filter(Boolean);
     const hasBookingOverlap = tombBookings.some((tok) => entryBookingSet.has(tok));
-    const hasDistinctId =
-      Boolean(entryId && tombId && entryId !== tombId && !entryId.startsWith('rec-') && !tombId.startsWith('rec-'));
-    const hasDistinctBooking =
-      Boolean(entryBookingSet.size > 0 && tombBookings.length > 0 && !hasBookingOverlap);
+    const tombQuoteNum =
+      t.quotationNumber && isRealQuoteNumberServer(t.quotationNumber)
+        ? normQuoteNum(t.quotationNumber)
+        : '';
+    const hasQuoteNumOverlap = Boolean(entryQuoteNum && tombQuoteNum && entryQuoteNum === tombQuoteNum);
 
-    if (hasDistinctBooking || (hasDistinctId && !hasBookingOverlap)) {
+    const hasSameFieldConflict =
+      !hasBookingOverlap &&
+      Boolean(
+        (entryBookingId && tombBookingId && entryBookingId !== tombBookingId) ||
+          (entryBookingCode && tombBookingCode && entryBookingCode !== tombBookingCode) ||
+          (entryConfirm && tombConfirm && entryConfirm !== tombConfirm)
+      );
+    const hasDistinctCrossBooking =
+      !hasBookingOverlap &&
+      entryBookingSet.size > 0 &&
+      tombBookings.length > 0 &&
+      !hasQuoteNumOverlap;
+
+    if (hasSameFieldConflict || hasDistinctCrossBooking) {
+      continue;
+    }
+
+    const hasDistinctId = Boolean(
+      entryId && tombId && entryId !== tombId && !entryId.startsWith('rec-') && !tombId.startsWith('rec-')
+    );
+    if (hasDistinctId && !hasBookingOverlap && !hasQuoteNumOverlap) {
       continue;
     }
 
@@ -1825,7 +1844,7 @@ async function startServer() {
       req,
       res,
       { success: true, count: items.length, items, deletedTombstones },
-      'no-store, must-revalidate'
+      'no-cache, must-revalidate'
     );
   });
 
@@ -1904,7 +1923,7 @@ async function startServer() {
       req,
       res,
       { success: true, count: items.length, items },
-      'no-store, must-revalidate'
+      'no-cache, must-revalidate'
     );
   });
 

@@ -1249,65 +1249,49 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     };
   }, []);
 
-  // Throttled Background Sync with Google Sheets (on Mount if stale, Tab Visibility & 5m visible interval)
+  // Throttled Background Sync with Google Sheets (respects global 2m cooldown across tabs)
   useEffect(() => {
     let isMounted = true;
-    let isSyncInFlight = false;
-    let lastSyncTimestamp = 0;
-    const AUTO_SYNC_COOLDOWN_MS = 60 * 1000;
+    const AUTO_SYNC_COOLDOWN_MS = 3 * 60 * 1000;
     const AUTO_SYNC_INTERVAL_MS = 5 * 60 * 1000;
 
-    const performBackgroundSync = async (force = false) => {
-      if (isSyncInFlight) return;
-      if (!force && typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      const now = Date.now();
-      if (!force && now - lastSyncTimestamp < AUTO_SYNC_COOLDOWN_MS) return;
-
+    const performBackgroundSync = async () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       const config = loadSyncConfig();
       if (!config.sheetUrl || config.autoSync === false) return;
 
-      if (!force && config.lastSyncedAt) {
+      if (config.lastSyncedAt) {
         const prevSyncTime = new Date(config.lastSyncedAt).getTime();
-        if (!Number.isNaN(prevSyncTime) && now - prevSyncTime < AUTO_SYNC_COOLDOWN_MS) {
-          lastSyncTimestamp = prevSyncTime;
+        if (!Number.isNaN(prevSyncTime) && Date.now() - prevSyncTime < AUTO_SYNC_COOLDOWN_MS) {
           return;
         }
       }
 
-      isSyncInFlight = true;
-      lastSyncTimestamp = now;
       try {
-        const res = await syncCustomersRealtime();
+        const res = await syncCustomersRealtime(false);
         if (isMounted && res.success && res.customers) {
           setCustomers(res.customers);
           setSyncConfig(loadSyncConfig());
         }
       } catch {
         // Silent background sync
-      } finally {
-        isSyncInFlight = false;
       }
     };
 
-    // 1. Initial sync on editor open (respects recent sync cooldown)
-    performBackgroundSync();
+    void performBackgroundSync();
 
-    // 2. Sync when tab becomes visible again (throttled by 60s cooldown)
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        performBackgroundSync();
+        void performBackgroundSync();
       }
     };
     document.addEventListener('visibilitychange', handleVisibility);
-    window.addEventListener('focus', handleVisibility);
 
-    // 3. Reduced periodic interval (5 minutes, only when tab is visible)
-    const timer = setInterval(() => performBackgroundSync(), AUTO_SYNC_INTERVAL_MS);
+    const timer = setInterval(() => void performBackgroundSync(), AUTO_SYNC_INTERVAL_MS);
 
     return () => {
       isMounted = false;
       document.removeEventListener('visibilitychange', handleVisibility);
-      window.removeEventListener('focus', handleVisibility);
       clearInterval(timer);
     };
   }, []);

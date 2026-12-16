@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Quotation } from '../types';
 import { QuotationDocument } from './QuotationDocument';
 import { AnnexDocument } from './AnnexDocument';
@@ -11,6 +11,7 @@ import {
   resolveQuotationUsageDate,
 } from '../utils/pdfExport';
 import { getVersionedDriveUrl } from '../utils/driveQuotationUpload';
+import { sanitizeQuotationFoodItems } from '../utils/foodDeduplication';
 
 interface PrintViewProps {
   quotation: Quotation;
@@ -20,7 +21,7 @@ interface PrintViewProps {
 }
 
 export const PrintView: React.FC<PrintViewProps> = ({
-  quotation,
+  quotation: rawQuotation,
   page = 'both',
   autoDownloadPdf = false,
   onClose,
@@ -28,23 +29,25 @@ export const PrintView: React.FC<PrintViewProps> = ({
   const [isDownloading, setIsDownloading] = useState(false);
   const [pdfError, setPdfError] = useState('');
 
+  const quotation = useMemo(() => sanitizeQuotationFoodItems(rawQuotation), [rawQuotation]);
+
   const selectedPage: PDFPageSelection = page === 'quotation' || page === 'annex' ? page : 'both';
   const drivePdfUrl = getVersionedDriveUrl(quotation);
+  const resolvedUsageDate = resolveQuotationUsageDate(quotation);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const prevTitle = document.title;
-    const usageDate = resolveQuotationUsageDate(quotation);
     document.title = buildQuotationPdfBaseName(
       quotation.quoteNumber || 'Quotation',
       selectedPage,
-      usageDate,
+      resolvedUsageDate,
       quotation.issueDate
     );
     return () => {
       document.title = prevTitle;
     };
-  }, [quotation, selectedPage]);
+  }, [quotation.quoteNumber, quotation.issueDate, resolvedUsageDate, selectedPage]);
 
   const handleDownloadPDF = async () => {
     setIsDownloading(true);

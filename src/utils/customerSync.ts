@@ -2021,10 +2021,22 @@ export async function fetchCustomerDataFromUrl(url: string): Promise<{
   };
 }
 
+let realtimeCustomerSyncInFlight: Promise<{
+  success: boolean;
+  recordsCount?: number;
+  addedCount?: number;
+  updatedCount?: number;
+  error?: string;
+  customers?: CustomerRecord[];
+}> | null = null;
+let lastRealtimeCustomerSyncAt = 0;
+const REALTIME_CUSTOMER_SYNC_COOLDOWN_MS = 2 * 60 * 1000;
+
 /**
  * Real-time Background / Instant Sync with Google Sheet
+ * Deduplicates concurrent calls and respects a 2-minute cooldown unless forced manually.
  */
-export async function syncCustomersRealtime(): Promise<{
+export async function syncCustomersRealtime(force = false): Promise<{
   success: boolean;
   recordsCount?: number;
   addedCount?: number;
@@ -2032,37 +2044,57 @@ export async function syncCustomersRealtime(): Promise<{
   error?: string;
   customers?: CustomerRecord[];
 }> {
+  if (realtimeCustomerSyncInFlight) {
+    return realtimeCustomerSyncInFlight;
+  }
+
   const config = loadSyncConfig();
   const targetUrl = (config.sheetUrl || '').trim() || DEFAULT_CUSTOMER_SHEET_URL;
   if (!targetUrl) {
     return { success: false, error: 'ยังไม่ได้ระบุลิงก์ Google Sheets' };
   }
 
-  try {
-    const result = await fetchCustomerDataFromUrl(targetUrl);
-    if (result.records && result.records.length > 0) {
-      const currentList = loadCustomers();
-      const { merged, addedCount, updatedCount } = mergeCustomers(currentList, result.records);
-      // Re-read latest config so any user edit to sheetUrl while syncing is never overwritten
-      const latestConfig = loadSyncConfig();
-      const newConfig: CustomerSyncConfig = {
-        ...latestConfig,
-        sheetUrl: (latestConfig.sheetUrl || '').trim() || targetUrl,
-        lastSyncedAt: new Date().toISOString(),
-      };
-      saveSyncConfig(newConfig);
-      return {
-        success: true,
-        recordsCount: result.records.length,
-        addedCount,
-        updatedCount,
-        customers: merged,
-      };
+  const now = Date.now();
+  if (!force) {
+    const configLastSync = config.lastSyncedAt ? new Date(config.lastSyncedAt).getTime() || 0 : 0;
+    const effectiveLastSync = Math.max(lastRealtimeCustomerSyncAt, configLastSync);
+    if (effectiveLastSync > 0 && now - effectiveLastSync < REALTIME_CUSTOMER_SYNC_COOLDOWN_MS) {
+      return { success: true, customers: loadCustomers() };
     }
-    return { success: false, error: 'ไม่พบข้อมูลลูกค้าในชีต' };
-  } catch (err: any) {
-    return { success: false, error: err?.message || 'เกิดข้อผิดพลาดในการดึงข้อมูล' };
   }
+
+  lastRealtimeCustomerSyncAt = now;
+  realtimeCustomerSyncInFlight = (async () => {
+    try {
+      const result = await fetchCustomerDataFromUrl(targetUrl);
+      if (result.records && result.records.length > 0) {
+        const currentList = loadCustomers();
+        const { merged, addedCount, updatedCount } = mergeCustomers(currentList, result.records);
+        // Re-read latest config so any user edit to sheetUrl while syncing is never overwritten
+        const latestConfig = loadSyncConfig();
+        const newConfig: CustomerSyncConfig = {
+          ...latestConfig,
+          sheetUrl: (latestConfig.sheetUrl || '').trim() || targetUrl,
+          lastSyncedAt: new Date().toISOString(),
+        };
+        saveSyncConfig(newConfig);
+        return {
+          success: true,
+          recordsCount: result.records.length,
+          addedCount,
+          updatedCount,
+          customers: merged,
+        };
+      }
+      return { success: false, error: 'ไม่พบข้อมูลลูกค้าในชีต' };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'เกิดข้อผิดพลาดในการดึงข้อมูล' };
+    } finally {
+      realtimeCustomerSyncInFlight = null;
+    }
+  })();
+
+  return realtimeCustomerSyncInFlight;
 }
 
 /**

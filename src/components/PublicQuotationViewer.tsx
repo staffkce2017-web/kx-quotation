@@ -498,20 +498,23 @@ export const PublicQuotationViewer: React.FC<PublicQuotationViewerProps> = ({
     : '';
   const drivePdfUrl = resolvedQuotation ? getVersionedDriveUrl(resolvedQuotation) : undefined;
 
+  const resolvedPublicUsageDate = resolvedQuotation
+    ? resolveQuotationUsageDate(resolvedQuotation)
+    : '';
+
   useEffect(() => {
     if (!resolvedQuotation || typeof document === 'undefined') return;
     const prevTitle = document.title;
-    const usageDate = resolveQuotationUsageDate(resolvedQuotation);
     document.title = buildQuotationPdfBaseName(
       resolvedQuotation.quoteNumber || 'Quotation',
       activePage,
-      usageDate,
+      resolvedPublicUsageDate,
       resolvedQuotation.issueDate
     );
     return () => {
       document.title = prevTitle;
     };
-  }, [resolvedQuotation, activePage]);
+  }, [resolvedQuotation?.quoteNumber, resolvedQuotation?.issueDate, resolvedPublicUsageDate, activePage]);
 
   // Clean bloated query parameters from browser URL once persistent quotation data is loaded
   useEffect(() => {

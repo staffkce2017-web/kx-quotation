@@ -100,22 +100,23 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
     }
   }, [quotation]);
 
+  const resolvedDocUsageDate = docQuotation ? resolveQuotationUsageDate(docQuotation) : '';
+
   useEffect(() => {
     if (!isOpen || !docQuotation || typeof document === 'undefined') return;
     const prevTitle = document.title;
-    const usageDate = resolveQuotationUsageDate(docQuotation);
     const pageSel: PDFPageSelection =
       activePage === 'quotation' ? 'quotation' : activePage === 'annex' ? 'annex' : 'both';
     document.title = buildQuotationPdfBaseName(
       docQuotation.quoteNumber || 'Quotation',
       pageSel,
-      usageDate,
+      resolvedDocUsageDate,
       docQuotation.issueDate
     );
     return () => {
       document.title = prevTitle;
     };
-  }, [isOpen, docQuotation, activePage]);
+  }, [isOpen, docQuotation?.quoteNumber, docQuotation?.issueDate, resolvedDocUsageDate, activePage]);
 
   // Quick QR Editor Modal State
   const [isQREditModalOpen, setIsQREditModalOpen] = useState(false);
