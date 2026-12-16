@@ -38,6 +38,7 @@ import {
   cleanItemDescription,
   normalizeQuotationItemUnit,
   sanitizeQuotationFoodItems,
+  computeItemsTotalAmount,
 } from './foodDeduplication';
 
 export interface BookingIncomingLineItem {
@@ -2569,9 +2570,17 @@ export function mergeBookingRecordIntoPrefill(
       params.customerCode || q?.customer?.customerCode || record?.customerCode,
     department: params.department || q?.customer?.department,
     roomName: params.roomName || storedRoomName,
-    roomCode: params.roomCode || q?.bookingRoomCode || record?.roomCode || firstRoomItem?.roomId,
-    roomLabel: params.roomLabel || q?.bookingRoomLabel || record?.roomLabel,
-    floor: params.floor || q?.bookingFloor || record?.floor,
+    roomCode:
+      params.roomCode ||
+      (!(params.roomName || params.roomLabel)
+        ? q?.bookingRoomCode || record?.roomCode || firstRoomItem?.roomId
+        : undefined),
+    roomLabel: params.roomLabel || (!params.roomName ? q?.bookingRoomLabel || record?.roomLabel : undefined),
+    floor:
+      params.floor ||
+      (!(params.roomName || params.roomLabel || params.roomCode)
+        ? q?.bookingFloor || record?.floor
+        : undefined),
     date: params.date || (storedDate ? normalizeBookingDate(storedDate) : undefined),
     startTime: params.startTime || parsedStoredRange.startTime,
     endTime: params.endTime || parsedStoredRange.endTime,
@@ -3583,6 +3592,188 @@ export function buildBookingPrefillQuotation(
     bookingRoomLabel: params.roomLabel,
     bookingFloor: resolvedFloor || undefined,
     createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * Merge updated LINE OA KX booking details (date, time, room, jobTitle, attendees, pricing/items/total)
+ * into an existing saved Quotation purely locally in memory — preserving the original quotation ID,
+ * quoteNumber, issueDate, signatures, bank info, layout settings, annex, and Drive/document metadata
+ * without making any network calls or file uploads until the user clicks Save.
+ */
+export function mergeLatestBookingIntoExistingQuotation(
+  existing: Quotation,
+  latestSource: Partial<Quotation>,
+  rawPrefillParams?: BookingPrefillParams | null
+): Quotation {
+  const cleanExisting = sanitizeQuotationFoodItems(existing);
+  const hasRaw = Boolean(rawPrefillParams);
+
+  const hasExplicitDate = hasRaw
+    ? Boolean(rawPrefillParams?.date && /^\d{4}-\d{2}-\d{2}$/.test(rawPrefillParams.date))
+    : Boolean(latestSource.eventDate || latestSource.usageDate);
+  const nextEventDate = hasExplicitDate
+    ? (latestSource.eventDate || latestSource.usageDate || rawPrefillParams?.date || cleanExisting.eventDate || cleanExisting.usageDate || '')
+    : (cleanExisting.eventDate || cleanExisting.usageDate || '');
+
+  const hasExplicitTime = hasRaw
+    ? Boolean(rawPrefillParams?.startTime || rawPrefillParams?.endTime || rawPrefillParams?.timeRange)
+    : Boolean(latestSource.eventTime);
+  const nextEventTime = hasExplicitTime
+    ? (latestSource.eventTime || cleanExisting.eventTime || '')
+    : (cleanExisting.eventTime || '');
+
+  const hasExplicitRoom = hasRaw
+    ? Boolean(rawPrefillParams?.roomName || rawPrefillParams?.roomLabel || rawPrefillParams?.roomCode)
+    : Boolean(latestSource.bookingRoomName || latestSource.bookingRoomCode || latestSource.bookingRoomLabel);
+  const nextRoomName = hasExplicitRoom
+    ? (latestSource.bookingRoomName || rawPrefillParams?.roomName || rawPrefillParams?.roomLabel || cleanExisting.bookingRoomName)
+    : cleanExisting.bookingRoomName;
+  const nextRoomCode = hasExplicitRoom
+    ? (latestSource.bookingRoomCode || rawPrefillParams?.roomCode || undefined)
+    : cleanExisting.bookingRoomCode;
+  const nextRoomLabel = hasExplicitRoom
+    ? (latestSource.bookingRoomLabel || rawPrefillParams?.roomLabel || undefined)
+    : cleanExisting.bookingRoomLabel;
+  const nextFloor = hasExplicitRoom
+    ? (latestSource.bookingFloor || (rawPrefillParams?.floor ? normalizeFloorLabel(rawPrefillParams.floor) : undefined))
+    : cleanExisting.bookingFloor;
+
+  const hasExplicitTitle = hasRaw
+    ? Boolean(rawPrefillParams?.eventTitle || rawPrefillParams?.jobTitle || rawPrefillParams?.purpose || rawPrefillParams?.notes)
+    : Boolean(latestSource.jobTitle);
+  const nextJobTitle = hasExplicitTitle
+    ? (latestSource.jobTitle || cleanExisting.jobTitle)
+    : cleanExisting.jobTitle;
+
+  const hasExplicitAttendees = hasRaw
+    ? Boolean(rawPrefillParams?.attendees && rawPrefillParams.attendees > 0)
+    : Boolean(latestSource.attendees && latestSource.attendees > 0);
+  const nextAttendees = hasExplicitAttendees
+    ? (latestSource.attendees ?? rawPrefillParams?.attendees ?? cleanExisting.attendees)
+    : cleanExisting.attendees;
+
+  const hasExplicitNotes = hasRaw
+    ? rawPrefillParams?.notes !== undefined
+    : latestSource.bookingNotes !== undefined;
+  const nextBookingNotes = hasExplicitNotes
+    ? (latestSource.bookingNotes ?? rawPrefillParams?.notes ?? cleanExisting.bookingNotes)
+    : cleanExisting.bookingNotes;
+
+  const hasExplicitPricing = hasRaw
+    ? hasBookingPricingOrItems(rawPrefillParams!)
+    : Boolean(latestSource.items && latestSource.items.length > 0);
+
+  const hasExplicitDiscount = hasRaw
+    ? (rawPrefillParams?.discountPercent !== undefined || rawPrefillParams?.discountAmount !== undefined)
+    : (latestSource.customer?.discountRate !== undefined);
+
+  const incomingCust = latestSource.customer;
+  const mergedCustomer = {
+    ...cleanExisting.customer,
+    customerCode: incomingCust?.customerCode?.trim() || cleanExisting.customer?.customerCode || '',
+    name: incomingCust?.name?.trim() || cleanExisting.customer?.name || '',
+    taxId: incomingCust?.taxId?.trim() || cleanExisting.customer?.taxId || '',
+    address: incomingCust?.address?.trim() || cleanExisting.customer?.address || '',
+    contactPerson: incomingCust?.contactPerson?.trim() || cleanExisting.customer?.contactPerson || '',
+    mobile: incomingCust?.mobile?.trim() || cleanExisting.customer?.mobile || '',
+    phone: incomingCust?.phone?.trim() || cleanExisting.customer?.phone || '',
+    email: incomingCust?.email?.trim() || cleanExisting.customer?.email || '',
+    department: incomingCust?.department || cleanExisting.customer?.department,
+    discountRate: hasExplicitDiscount
+      ? (incomingCust?.discountRate ?? cleanExisting.customer?.discountRate ?? 0)
+      : (cleanExisting.customer?.discountRate ?? 0),
+  };
+
+  let mergedItems: QuotationItem[];
+  if (hasExplicitPricing && latestSource.items && latestSource.items.length > 0) {
+    mergedItems = deduplicateFoodItems(
+      latestSource.items.map((item) => {
+        const isFood = isFoodOrCateringItem(item);
+        const isOt = isOvertimeDescOrCategory(item.description || '');
+        const isRoom = !isFood && !isOt && isRoomDescOrCategory(item.description || '');
+        const resolvedDate = hasExplicitDate
+          ? (item.usageDate || item.eventDate || nextEventDate)
+          : (item.usageDate || item.eventDate || nextEventDate);
+        const resolvedTime = isFood
+          ? ''
+          : isRoom && hasExplicitTime
+          ? (item.usageTime || item.eventTime || nextEventTime)
+          : (item.usageTime || item.eventTime || '');
+        return normalizeQuotationItemUnit({
+          ...item,
+          usageDate: resolvedDate,
+          eventDate: resolvedDate,
+          usageTime: resolvedTime,
+          eventTime: resolvedTime,
+          roomName: isRoom ? (nextRoomName || item.roomName) : item.roomName,
+          roomId: isRoom ? (nextRoomCode || item.roomId) : item.roomId,
+          jobTitle: isRoom ? (nextJobTitle || item.jobTitle) : item.jobTitle,
+        });
+      })
+    );
+  } else {
+    const prevEventDate = cleanExisting.eventDate || cleanExisting.usageDate || '';
+    mergedItems = deduplicateFoodItems(
+      (cleanExisting.items || []).map((item) => {
+        const isFood = isFoodOrCateringItem(item);
+        const isOt = isOvertimeDescOrCategory(item.description || '');
+        const isRoom = !isFood && !isOt && (Boolean(item.roomId || item.roomName) || isRoomDescOrCategory(item.description || ''));
+        const shouldSyncItemDate = hasExplicitDate && (isRoom || !item.usageDate || item.usageDate === prevEventDate);
+        const resolvedDate = shouldSyncItemDate ? nextEventDate : (item.usageDate || item.eventDate || nextEventDate);
+        const resolvedTime = isFood
+          ? ''
+          : isRoom && hasExplicitTime
+          ? nextEventTime
+          : (item.usageTime || item.eventTime || '');
+        return normalizeQuotationItemUnit({
+          ...item,
+          usageDate: resolvedDate,
+          eventDate: resolvedDate,
+          usageTime: resolvedTime,
+          eventTime: resolvedTime,
+          roomName: isRoom && hasExplicitRoom ? (nextRoomName || item.roomName) : item.roomName,
+          roomId: isRoom && hasExplicitRoom ? (nextRoomCode || item.roomId) : item.roomId,
+          jobTitle: isRoom && hasExplicitTitle ? (nextJobTitle || item.jobTitle) : item.jobTitle,
+        });
+      })
+    );
+  }
+
+  const nextPaymentTermType = cleanExisting.paymentTermType || latestSource.paymentTermType || 'PRIVATE_7_DAYS';
+  const dateChanged = Boolean(nextEventDate && nextEventDate !== (cleanExisting.eventDate || cleanExisting.usageDate || ''));
+  const computedTermDates = nextEventDate ? computeBookingTermDates(nextEventDate, nextPaymentTermType) : null;
+
+  const computedTotal = computeItemsTotalAmount(mergedItems);
+
+  return {
+    ...cleanExisting,
+    bookingId: latestSource.bookingId || cleanExisting.bookingId,
+    bookingCode: latestSource.bookingCode || cleanExisting.bookingCode,
+    confirmationNumber: latestSource.confirmationNumber || cleanExisting.confirmationNumber,
+    jobTitle: nextJobTitle,
+    eventDate: nextEventDate || cleanExisting.eventDate,
+    usageDate: nextEventDate || cleanExisting.usageDate,
+    eventTime: nextEventTime || cleanExisting.eventTime,
+    bookingRoomName: nextRoomName,
+    bookingRoomCode: nextRoomCode,
+    bookingRoomLabel: nextRoomLabel,
+    bookingFloor: nextFloor,
+    attendees: nextAttendees,
+    bookingNotes: nextBookingNotes,
+    customer: mergedCustomer,
+    items: mergedItems,
+    totalAmount: computedTotal,
+    paymentTermType: nextPaymentTermType,
+    paymentDueDate:
+      dateChanged && computedTermDates
+        ? computedTermDates.paymentDueDate
+        : (cleanExisting.paymentDueDate || computedTermDates?.paymentDueDate || ''),
+    cancellationNoticeDate:
+      dateChanged && computedTermDates
+        ? computedTermDates.cancellationNoticeDate
+        : (cleanExisting.cancellationNoticeDate || computedTermDates?.cancellationNoticeDate || ''),
     updatedAt: new Date().toISOString(),
   };
 }

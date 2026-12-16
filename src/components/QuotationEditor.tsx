@@ -105,7 +105,13 @@ import {
   computeItemsTotalAmount,
   normalizeQuotationItemUnit,
 } from '../utils/foodDeduplication';
-import { sanitizeShortQuotationUrl } from '../utils/bookingParams';
+import {
+  BookingPrefillParams,
+  sanitizeShortQuotationUrl,
+  buildBookingPrefillQuotation,
+  mergeLatestBookingIntoExistingQuotation,
+  hasSyncableBookingContent,
+} from '../utils/bookingParams';
 import { generateQuotationPdfBase64 } from '../utils/pdfExport';
 import {
   uploadQuotationPdfToDrive,
@@ -272,6 +278,7 @@ const getSavedSignatures = () => {
 
 interface QuotationEditorProps {
   initialQuotation?: Partial<Quotation> | null;
+  latestBookingPrefill?: BookingPrefillParams | null;
   quotations: Quotation[];
   onSave: (savedQuotation: Quotation) => void | Promise<void>;
   onCancel: () => void;
@@ -357,6 +364,7 @@ export function detectRateType(item: QuotationItem): 'half_day' | 'half_day_afte
 
 export const QuotationEditor: React.FC<QuotationEditorProps> = ({
   initialQuotation,
+  latestBookingPrefill = null,
   quotations = [],
   onSave,
   onCancel,
@@ -389,6 +397,20 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
   const [jobTitle, setJobTitle] = useState(initialQuotation?.jobTitle || '');
   const prevJobTitleRef = useRef(initialQuotation?.jobTitle || '');
   const [eventTime, setEventTime] = useState(initialQuotation?.eventTime || '');
+  const [bookingRoomNameState, setBookingRoomNameState] = useState(initialQuotation?.bookingRoomName || '');
+  const [bookingRoomCodeState, setBookingRoomCodeState] = useState(initialQuotation?.bookingRoomCode || '');
+  const [bookingRoomLabelState, setBookingRoomLabelState] = useState(initialQuotation?.bookingRoomLabel || '');
+  const [bookingFloorState, setBookingFloorState] = useState(initialQuotation?.bookingFloor || '');
+  const [bookingNotesState, setBookingNotesState] = useState(initialQuotation?.bookingNotes || '');
+  const [localBookingSyncNotice, setLocalBookingSyncNotice] = useState<string | null>(() => {
+    try {
+      if (initialQuotation?.id && sessionStorage.getItem('kx_just_merged_booking_quote') === initialQuotation.id) {
+        sessionStorage.removeItem('kx_just_merged_booking_quote');
+        return `อัปเดตข้อมูลจากการจองล่าสุดลงในใบเสนอราคาเดิม ${initialQuotation.quoteNumber || ''} แบบ Local แล้ว (ยังไม่บันทึกทับ — กด "บันทึกการแก้ไข" เพื่อยืนยันและอัปเดตไฟล์)`;
+      }
+    } catch {}
+    return null;
+  });
 
   // Keep running number updated as Firestore quotations finish loading (only for new quotations without a preset/manual number)
   useEffect(() => {
@@ -453,6 +475,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     jobTitle: initialQuotation?.jobTitle || '',
     eventDate: initialQuotation?.eventDate || initialQuotation?.usageDate || '',
     eventTime: initialQuotation?.eventTime || '',
+    pax: initialQuotation?.attendees ? String(initialQuotation.attendees) : '',
   });
 
   // Sync incoming initialQuotation updates (e.g. postMessage / BroadcastChannel / remote enrichment)
@@ -469,6 +492,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     const incomingPhone = (nextCust?.phone || '').trim();
     const incomingEmail = (nextCust?.email || '').trim();
     const incomingEventDate = (initialQuotation.eventDate || initialQuotation.usageDate || '').trim();
+    const incomingPax = initialQuotation.attendees ? String(initialQuotation.attendees) : '';
 
     setFormData((curr) => {
       const pickUpdated = (currentVal: string, prevInitVal: string, nextVal: string) => {
@@ -487,10 +511,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
         phone: pickUpdated(curr.phone, prevInit.phone, incomingPhone),
         email: pickUpdated(curr.email, prevInit.email, incomingEmail),
         eventDate: pickUpdated(curr.eventDate, prevInit.eventDate, incomingEventDate),
-        pax:
-          !curr.pax && initialQuotation.attendees
-            ? String(initialQuotation.attendees)
-            : curr.pax,
+        pax: pickUpdated(curr.pax, prevInit.pax, incomingPax),
       };
     });
 
@@ -499,6 +520,21 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     }
     if (initialQuotation.eventTime && (!eventTime.trim() || eventTime === prevInit.eventTime)) {
       setEventTime(initialQuotation.eventTime);
+    }
+    if (initialQuotation.bookingRoomName !== undefined) {
+      setBookingRoomNameState(initialQuotation.bookingRoomName || '');
+    }
+    if (initialQuotation.bookingRoomCode !== undefined) {
+      setBookingRoomCodeState(initialQuotation.bookingRoomCode || '');
+    }
+    if (initialQuotation.bookingRoomLabel !== undefined) {
+      setBookingRoomLabelState(initialQuotation.bookingRoomLabel || '');
+    }
+    if (initialQuotation.bookingFloor !== undefined) {
+      setBookingFloorState(initialQuotation.bookingFloor || '');
+    }
+    if (initialQuotation.bookingNotes !== undefined) {
+      setBookingNotesState(initialQuotation.bookingNotes || '');
     }
 
     prevInitialCustomerRef.current = {
@@ -513,6 +549,7 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
       jobTitle: initialQuotation.jobTitle || prevInit.jobTitle,
       eventDate: incomingEventDate || prevInit.eventDate,
       eventTime: initialQuotation.eventTime || prevInit.eventTime,
+      pax: incomingPax || prevInit.pax,
     };
   }, [initialQuotation]);
 
@@ -2841,11 +2878,11 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
     bookingCode: initialQuotation?.bookingCode,
     confirmationNumber: initialQuotation?.confirmationNumber,
     attendees: formData.pax ? Number(formData.pax) || initialQuotation?.attendees : initialQuotation?.attendees,
-    bookingNotes: initialQuotation?.bookingNotes,
-    bookingRoomName: initialQuotation?.bookingRoomName,
-    bookingRoomCode: initialQuotation?.bookingRoomCode,
-    bookingRoomLabel: initialQuotation?.bookingRoomLabel,
-    bookingFloor: initialQuotation?.bookingFloor,
+    bookingNotes: bookingNotesState || initialQuotation?.bookingNotes,
+    bookingRoomName: bookingRoomNameState || initialQuotation?.bookingRoomName,
+    bookingRoomCode: bookingRoomCodeState || initialQuotation?.bookingRoomCode,
+    bookingRoomLabel: bookingRoomLabelState || initialQuotation?.bookingRoomLabel,
+    bookingFloor: bookingFloorState || initialQuotation?.bookingFloor,
     documentUrl: initialQuotation?.documentUrl,
     quotationUrl: initialQuotation?.quotationUrl,
     fileUrl: initialQuotation?.fileUrl,
@@ -3026,6 +3063,105 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                 q.bookingId === initialQuotation.confirmationNumber))
         )
       : undefined;
+
+  const hasSyncableLatestBooking = Boolean(
+    latestBookingPrefill && hasSyncableBookingContent(latestBookingPrefill)
+  );
+
+  const applyMergedQuotationInPlace = (merged: Quotation, noticeText: string) => {
+    const nextEventDate = merged.eventDate || merged.usageDate || formData.eventDate;
+    const nextItems = normalizeIncomingItemsList(
+      merged.items || [],
+      nextEventDate,
+      merged.eventTime || eventTime
+    );
+    hasUserEditedItemsRef.current = true;
+    prevInitialItemsSigRef.current = JSON.stringify(nextItems);
+
+    if (merged.jobTitle !== undefined) {
+      setJobTitle(merged.jobTitle);
+    }
+    if (merged.eventTime !== undefined) {
+      setEventTime(merged.eventTime);
+    }
+    setBookingRoomNameState(merged.bookingRoomName || '');
+    setBookingRoomCodeState(merged.bookingRoomCode || '');
+    setBookingRoomLabelState(merged.bookingRoomLabel || '');
+    setBookingFloorState(merged.bookingFloor || '');
+    setBookingNotesState(merged.bookingNotes || '');
+
+    setFormData((curr) => ({
+      ...curr,
+      customerCode: merged.customer?.customerCode ?? curr.customerCode,
+      customerName: merged.customer?.name ?? curr.customerName,
+      taxId: merged.customer?.taxId ?? curr.taxId,
+      address: merged.customer?.address ?? curr.address,
+      contactPerson: merged.customer?.contactPerson ?? curr.contactPerson,
+      mobile: merged.customer?.mobile ?? curr.mobile,
+      phone: merged.customer?.phone ?? curr.phone,
+      email: merged.customer?.email ?? curr.email,
+      eventDate: nextEventDate || curr.eventDate,
+      pax: merged.attendees ? String(merged.attendees) : curr.pax,
+    }));
+
+    setItems(nextItems);
+
+    if (merged.customer?.discountRate !== undefined) {
+      setCustomerDiscountRate(merged.customer.discountRate);
+      setDiscountRateInput(String(merged.customer.discountRate));
+      setIsDiscountOverridden(false);
+    }
+
+    if (merged.paymentTermType) {
+      setPaymentTermType(merged.paymentTermType);
+    }
+    if (merged.paymentDueDate) {
+      setPaymentDueDate(merged.paymentDueDate);
+    }
+    if (merged.cancellationNoticeDate) {
+      setCancellationNoticeDate(merged.cancellationNoticeDate);
+    }
+
+    setFormValidationError(null);
+    setPendingDuplicateConfirm(false);
+    setLocalBookingSyncNotice(noticeText);
+  };
+
+  const handleApplyLatestBookingToExisting = (targetExisting?: Quotation) => {
+    const baseExisting =
+      targetExisting ||
+      (isEditing && initialQuotation?.id
+        ? ({
+            ...currentQuotation,
+            id: initialQuotation.id,
+          } as Quotation)
+        : undefined);
+
+    if (!baseExisting) return;
+
+    const latestSource =
+      latestBookingPrefill && hasSyncableBookingContent(latestBookingPrefill)
+        ? buildBookingPrefillQuotation(latestBookingPrefill)
+        : currentQuotation;
+
+    const merged = mergeLatestBookingIntoExistingQuotation(
+      baseExisting,
+      latestSource,
+      latestBookingPrefill
+    );
+
+    const noticeMsg = `อัปเดตข้อมูลจากการจองล่าสุดลงในใบเสนอราคาเดิม ${merged.quoteNumber} แบบ Local แล้ว (ยังไม่บันทึกทับ — กด "บันทึกการแก้ไข" เพื่อยืนยันและอัปเดตไฟล์)`;
+
+    if (!isEditing && onOpenExistingQuotation) {
+      try {
+        sessionStorage.setItem('kx_just_merged_booking_quote', merged.id);
+      } catch {}
+      onOpenExistingQuotation(merged);
+      return;
+    }
+
+    applyMergedQuotationInPlace(merged, noticeMsg);
+  };
 
   const commitSaveQuotation = async () => {
     if (isSavingQuotation) return;
@@ -3356,22 +3492,52 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                     )}
                   </div>
                   <div className="text-[13px] text-[#31393b] flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5">
-                    {initialQuotation.bookingRoomName && (
-                      <span>ห้อง: <strong className="text-[#000000]">{initialQuotation.bookingRoomName}</strong></span>
+                    {(bookingRoomNameState || initialQuotation.bookingRoomName) && (
+                      <span>ห้อง: <strong className="text-[#000000]">{bookingRoomNameState || initialQuotation.bookingRoomName}</strong></span>
                     )}
-                    {initialQuotation.attendees && (
-                      <span>ผู้เข้าร่วม: <strong className="text-[#000000]">{initialQuotation.attendees} ท่าน</strong></span>
+                    {(formData.pax || initialQuotation.attendees) && (
+                      <span>ผู้เข้าร่วม: <strong className="text-[#000000]">{formData.pax || initialQuotation.attendees} ท่าน</strong></span>
                     )}
-                    {initialQuotation.bookingNotes && (
-                      <span>หมายเหตุ: <strong className="text-[#000000]">{initialQuotation.bookingNotes}</strong></span>
+                    {(bookingNotesState || initialQuotation.bookingNotes) && (
+                      <span>หมายเหตุ: <strong className="text-[#000000]">{bookingNotesState || initialQuotation.bookingNotes}</strong></span>
                     )}
                   </div>
                 </div>
               </div>
-              <span className="text-[13px] font-semibold text-[#e16236] bg-[#e16236]/10 px-2.5 py-1 rounded-lg border border-[#e16236]/30">
-                บันทึกแล้วจะเชื่อมโยงกลับไปที่ LINE OA KX อัตโนมัติ
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {isEditing && hasSyncableLatestBooking && (
+                  <button
+                    type="button"
+                    onClick={() => handleApplyLatestBookingToExisting()}
+                    className="px-3 py-1.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] font-bold rounded-lg text-[13px] flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                    title="ดึงวันที่ เวลา ห้อง ชื่องาน จำนวนผู้เข้าร่วม และราคาจากการจองล่าสุดมาอัปเดตลงฟอร์มทันทีแบบ Local"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>อัปเดตข้อมูลจากการจองล่าสุด</span>
+                  </button>
+                )}
+                <span className="text-[13px] font-semibold text-[#e16236] bg-[#e16236]/10 px-2.5 py-1 rounded-lg border border-[#e16236]/30">
+                  บันทึกแล้วจะเชื่อมโยงกลับไปที่ LINE OA KX อัตโนมัติ
+                </span>
+              </div>
             </div>
+
+            {localBookingSyncNotice && (
+              <div className="bg-emerald-50 border border-emerald-300 text-emerald-950 px-3 py-2.5 rounded-lg flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+                  <span className="font-medium">{localBookingSyncNotice}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLocalBookingSyncNotice(null)}
+                  className="text-emerald-800 hover:text-emerald-950 p-1 rounded cursor-pointer"
+                  aria-label="ปิดการแจ้งเตือน"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
 
             {existingBookingQuotation && (
               <div className="bg-[#e16236]/5 border border-[#e16236]/35 text-[#000000] px-3 py-2.5 rounded-lg flex flex-wrap items-center justify-between gap-2">
@@ -3382,13 +3548,23 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
                   </span>
                 </div>
                 {onOpenExistingQuotation && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenExistingQuotation(existingBookingQuotation)}
-                    className="px-3 py-1.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] font-bold rounded-md text-[13px] cursor-pointer"
-                  >
-                    เปิดดู / แก้ไขใบเสนอราคาเดิม
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleApplyLatestBookingToExisting(existingBookingQuotation)}
+                      className="px-3 py-1.5 bg-[#e16236] hover:bg-[#c95128] text-[#ffffff] font-bold rounded-md text-[13px] flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>อัปเดตข้อมูลจากการจองล่าสุด</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleApplyLatestBookingToExisting(existingBookingQuotation)}
+                      className="px-3 py-1.5 bg-[#31393b] hover:bg-[#000000] text-[#ffffff] font-bold rounded-md text-[13px] cursor-pointer"
+                    >
+                      เปิดดู / แก้ไขใบเสนอราคาเดิม
+                    </button>
+                  </div>
                 )}
               </div>
             )}

@@ -29,6 +29,7 @@ import {
   isRealQuotationNumberToken,
   doesBookingPrefillMatchCriteria,
   scoreQuotationMatch,
+  mergeLatestBookingIntoExistingQuotation,
 } from './utils/bookingParams';
 import { loadSyncConfig, syncCustomersRealtime, upsertCustomerRecord } from './utils/customerSync';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -218,6 +219,9 @@ function AppContent() {
     return {};
   }, []);
   const [inboundPrefillQueue, setInboundPrefillQueue] = useState<BookingPrefillParams | null>(null);
+  const [latestBookingPrefill, setLatestBookingPrefill] = useState<BookingPrefillParams | null>(() =>
+    hasBookingPrefillParams(initialBookingParams) ? initialBookingParams : null
+  );
   const [hasDismissedPublicView, setHasDismissedPublicView] = useState<boolean>(false);
   const [isPublicViewActive, setIsPublicViewActive] = useState<boolean>(() =>
     Boolean(
@@ -384,16 +388,22 @@ function AppContent() {
     } else {
       setFirestorePermissionDenied(false);
     }
-    if (userProfile && !user) {
-      setQuotations(loadQuotationsLocalCache());
+    const localCachedNow = loadQuotationsLocalCache();
+    if (localCachedNow.length > 0) {
+      setQuotations((prev) => (prev.length > 0 ? prev : localCachedNow));
     }
     setIsSyncing(true);
-    hydrateFallbackSources().catch(() => {});
 
     if (!user) {
-      setIsLoadingQuotations(false);
-      setIsCloudConnected(false);
-      setIsSyncing(false);
+      hydrateFallbackSources()
+        .catch(() => {})
+        .finally(() => {
+          if (!isCancelled) {
+            setIsLoadingQuotations(false);
+            setIsCloudConnected(false);
+            setIsSyncing(false);
+          }
+        });
       return () => {
         isCancelled = true;
       };
@@ -545,12 +555,25 @@ function AppContent() {
       setActiveCallbackUrl(incoming.callbackUrl);
     }
 
+    if (hasBookingPrefillParams(incoming)) {
+      setLatestBookingPrefill((prev) => {
+        if (!prev) return incoming;
+        const prevKey = prev.bookingId || prev.bookingCode || prev.confirmationNumber || '';
+        const nextKey = incoming.bookingId || incoming.bookingCode || incoming.confirmationNumber || '';
+        return prevKey && nextKey && prevKey !== nextKey
+          ? incoming
+          : mergeBookingPrefillParams(incoming, prev);
+      });
+    }
+
     syncCustomerFromPrefillParams(incoming);
 
     const lookupKey =
       incoming.bookingId || incoming.bookingCode || incoming.confirmationNumber || '';
+    const localSourceQuotes =
+      quotationsRef.current.length > 0 ? quotationsRef.current : loadQuotationsLocalCache();
     const existing = lookupKey
-      ? quotationsRef.current.find(
+      ? localSourceQuotes.find(
           (q) =>
             (incoming.bookingId &&
               (q.bookingId === incoming.bookingId ||
@@ -567,34 +590,6 @@ function AppContent() {
         )
       : undefined;
 
-    if (incoming.mode === 'edit' && existing) {
-      const prefilledFromIncoming = buildBookingPrefillQuotation(incoming);
-      const cleanExisting = sanitizeQuotationFoodItems(existing);
-      setEditingQuotation({
-        ...cleanExisting,
-        customer: {
-          ...cleanExisting.customer,
-          customerCode:
-            incoming.customerCode?.trim() ||
-            cleanExisting.customer?.customerCode ||
-            prefilledFromIncoming.customer?.customerCode ||
-            '',
-          name: cleanExisting.customer?.name || prefilledFromIncoming.customer?.name || '',
-          taxId: cleanExisting.customer?.taxId || prefilledFromIncoming.customer?.taxId || '',
-          address: cleanExisting.customer?.address || prefilledFromIncoming.customer?.address || '',
-          contactPerson:
-            cleanExisting.customer?.contactPerson ||
-            prefilledFromIncoming.customer?.contactPerson ||
-            '',
-          mobile: cleanExisting.customer?.mobile || prefilledFromIncoming.customer?.mobile || '',
-          phone: cleanExisting.customer?.phone || prefilledFromIncoming.customer?.phone || '',
-          email: cleanExisting.customer?.email || prefilledFromIncoming.customer?.email || '',
-        },
-      });
-      setCurrentTab('create');
-      return;
-    }
-
     const localRecord =
       (incoming.bookingId
         ? loadBookingQuotationFromLocalStorage(incoming.bookingId)
@@ -605,6 +600,19 @@ function AppContent() {
       (incoming.confirmationNumber
         ? loadBookingQuotationFromLocalStorage(incoming.confirmationNumber)
         : null);
+
+    if (incoming.mode === 'edit' && existing) {
+      const mergedEditParams = mergeBookingRecordIntoPrefill(incoming, localRecord, existing);
+      const builtLatest = buildBookingPrefillQuotation(mergedEditParams);
+      const mergedExisting = mergeLatestBookingIntoExistingQuotation(
+        existing,
+        builtLatest,
+        incoming
+      );
+      setEditingQuotation(mergedExisting);
+      setCurrentTab('create');
+      return;
+    }
 
     const mergedParams = mergeBookingRecordIntoPrefill(incoming, localRecord, existing);
     const built = buildBookingPrefillQuotation(mergedParams);
@@ -692,8 +700,11 @@ function AppContent() {
       initialBookingParams.confirmationNumber ||
       '';
 
+    const localSourceQuotes =
+      quotations.length > 0 ? quotations : loadQuotationsLocalCache();
+
     const existing = bookingLookupKey
-      ? quotations.find(
+      ? localSourceQuotes.find(
           (q) =>
             (initialBookingParams.bookingId &&
               (q.bookingId === initialBookingParams.bookingId ||
@@ -710,36 +721,6 @@ function AppContent() {
         )
       : undefined;
 
-    if (initialBookingParams.mode === 'edit' && existing) {
-      syncCustomerFromPrefillParams(initialBookingParams);
-      const cleanExisting = sanitizeQuotationFoodItems(existing);
-      if (
-        initialBookingParams.customerCode?.trim() &&
-        initialBookingParams.customerCode.trim() !== (cleanExisting.customer?.customerCode || '').trim()
-      ) {
-        const prefilledCust = buildBookingPrefillQuotation(initialBookingParams).customer;
-        setEditingQuotation({
-          ...cleanExisting,
-          customer: {
-            ...cleanExisting.customer,
-            customerCode: initialBookingParams.customerCode.trim(),
-            name: cleanExisting.customer?.name || prefilledCust?.name || '',
-            taxId: cleanExisting.customer?.taxId || prefilledCust?.taxId || '',
-            address: cleanExisting.customer?.address || prefilledCust?.address || '',
-            contactPerson:
-              cleanExisting.customer?.contactPerson || prefilledCust?.contactPerson || '',
-            mobile: cleanExisting.customer?.mobile || prefilledCust?.mobile || '',
-            phone: cleanExisting.customer?.phone || prefilledCust?.phone || '',
-            email: cleanExisting.customer?.email || prefilledCust?.email || '',
-          },
-        });
-      } else {
-        setEditingQuotation(cleanExisting);
-      }
-      setCurrentTab('create');
-      return;
-    }
-
     const localRecord =
       (initialBookingParams.bookingId
         ? loadBookingQuotationFromLocalStorage(initialBookingParams.bookingId)
@@ -751,6 +732,24 @@ function AppContent() {
         ? loadBookingQuotationFromLocalStorage(initialBookingParams.confirmationNumber)
         : null);
 
+    if (initialBookingParams.mode === 'edit' && existing) {
+      syncCustomerFromPrefillParams(initialBookingParams);
+      const mergedEditParams = mergeBookingRecordIntoPrefill(
+        initialBookingParams,
+        localRecord,
+        existing
+      );
+      const builtLatest = buildBookingPrefillQuotation(mergedEditParams);
+      const mergedExisting = mergeLatestBookingIntoExistingQuotation(
+        existing,
+        builtLatest,
+        initialBookingParams
+      );
+      setEditingQuotation(mergedExisting);
+      setCurrentTab('create');
+      return;
+    }
+
     const locallyMergedParams = mergeBookingRecordIntoPrefill(
       initialBookingParams,
       localRecord,
@@ -761,15 +760,16 @@ function AppContent() {
     setEditingQuotation(initialPrefilled);
     setCurrentTab('create');
 
-    // If bookingId/confirmationNumber is supplied and any core booking details are still missing
-    // (or edit mode didn't match locally), check remote Firestore / Server API to enrich prefill
+    // Only query remote booking lookup if core booking details are genuinely missing locally
+    // (avoiding unnecessary Fast Origin Transfer when URL/localStorage/cache already supplied them)
     const needsRemoteEnrichment =
       Boolean(bookingLookupKey) &&
+      !existing &&
+      (!user || !isLoadingQuotations) &&
       (initialBookingParams.mode === 'edit' ||
         !locallyMergedParams.eventTitle ||
         !locallyMergedParams.roomName ||
         !locallyMergedParams.customerName ||
-        !locallyMergedParams.customerCode ||
         !hasBookingPricingOrItems(locallyMergedParams));
 
     if (needsRemoteEnrichment) {
@@ -778,18 +778,14 @@ function AppContent() {
         .then(({ quotation: remoteQuote, record: remoteRecord }) => {
           if (cancelled || (!remoteQuote && !remoteRecord)) return;
           if (initialBookingParams.mode === 'edit' && remoteQuote) {
-            const cleanRemote = sanitizeQuotationFoodItems(remoteQuote);
-            const incomingCode = initialBookingParams.customerCode?.trim();
+            const remoteMergedParams = mergeBookingRecordIntoPrefill(
+              initialBookingParams,
+              remoteRecord,
+              remoteQuote
+            );
+            const builtLatest = buildBookingPrefillQuotation(remoteMergedParams);
             setEditingQuotation(
-              incomingCode && incomingCode !== (cleanRemote.customer?.customerCode || '').trim()
-                ? {
-                    ...cleanRemote,
-                    customer: {
-                      ...cleanRemote.customer,
-                      customerCode: incomingCode,
-                    },
-                  }
-                : cleanRemote
+              mergeLatestBookingIntoExistingQuotation(remoteQuote, builtLatest, initialBookingParams)
             );
             return;
           }
@@ -806,7 +802,7 @@ function AppContent() {
         cancelled = true;
       };
     }
-  }, [userProfile, isPublicViewActive, initialBookingParams, isLoadingQuotations, quotations]);
+  }, [userProfile, user, isPublicViewActive, initialBookingParams, isLoadingQuotations, quotations]);
 
   // Remote fallback fetch when opened directly with ?print=QUOTE_ID or ?mode=print
   useEffect(() => {
@@ -1067,6 +1063,7 @@ function AppContent() {
     } finally {
       setIsSyncing(false);
       setEditingQuotation(null);
+      setLatestBookingPrefill(null);
       setCurrentTab('list');
       showStatusToast(`บันทึกใบเสนอราคา ${enrichedSaved.quoteNumber} เรียบร้อยแล้ว`);
 
@@ -1740,13 +1737,14 @@ function AppContent() {
                     }
                     quotations={quotations}
                     initialQuotation={editingQuotation}
+                    latestBookingPrefill={latestBookingPrefill}
                     onSave={handleSaveQuotation}
                     onOpenExistingQuotation={(existing) => {
                       setEditingQuotation(existing);
-                      setViewingQuotation(existing);
                     }}
                     onCancel={() => {
                       setEditingQuotation(null);
+                      setLatestBookingPrefill(null);
                       setCurrentTab('list');
                     }}
                   />
