@@ -495,6 +495,54 @@ function extractBearerTokenFromReq(req: express.Request): string {
   return match[1];
 }
 
+function buildTombstoneKeyServer(info: {
+  quotationId?: string;
+  bookingId?: string;
+  bookingCode?: string;
+  confirmationNumber?: string;
+  quotationNumber?: string;
+}): string {
+  return [
+    normToken(info.quotationId),
+    normalizeBookingKeyServer(info.bookingId),
+    normalizeBookingKeyServer(info.bookingCode),
+    normalizeBookingKeyServer(info.confirmationNumber),
+    info.quotationNumber && isStandardQuoteNumServer(info.quotationNumber)
+      ? normQuoteNum(info.quotationNumber)
+      : normalizeBookingKeyServer(info.quotationNumber),
+  ].join('|');
+}
+
+function buildTombstoneFirestoreDocIdServer(key: string): string {
+  const cleaned = key.trim().replace(/[^a-zA-Z0-9_.\-]/g, '_');
+  if (cleaned && cleaned.length <= 120) return `tomb_${cleaned}`.slice(0, 128);
+  const hash = crypto.createHash('sha1').update(key).digest('hex').slice(0, 24);
+  return `tomb_${hash}`;
+}
+
+function toFirestoreValueServer(val: unknown): any {
+  if (val === null || val === undefined) return { nullValue: null };
+  if (typeof val === 'string') return { stringValue: val };
+  if (typeof val === 'boolean') return { booleanValue: val };
+  if (typeof val === 'number') {
+    if (Number.isInteger(val)) return { integerValue: String(val) };
+    return { doubleValue: val };
+  }
+  if (Array.isArray(val)) {
+    return { arrayValue: { values: val.map((item) => toFirestoreValueServer(item)) } };
+  }
+  if (typeof val === 'object') {
+    const fields: Record<string, any> = {};
+    for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+      if (v !== undefined && !FORBIDDEN_KEYS.has(k)) {
+        fields[k] = toFirestoreValueServer(v);
+      }
+    }
+    return { mapValue: { fields } };
+  }
+  return { stringValue: String(val) };
+}
+
 async function deleteFirestoreDocumentWithBearer(
   collectionName: string,
   rawDocId: string,
@@ -514,6 +562,57 @@ async function deleteFirestoreDocumentWithBearer(
     });
   } catch {
     // Non-blocking cleanup
+  }
+}
+
+async function upsertFirestoreTombstoneWithBearer(
+  entry: DeletedTombstoneEntry & { reason?: 'booking_cancelled' | 'quotation_deleted' },
+  bearerToken: string
+): Promise<void> {
+  if (!bearerToken || !entry?.key) return;
+  const docId = buildTombstoneFirestoreDocIdServer(entry.key);
+  const normalizedKeys = Array.from(
+    collectBookingKeySetServer(
+      entry.quotationId,
+      entry.bookingId,
+      entry.bookingCode,
+      entry.confirmationNumber,
+      entry.quotationNumber
+    )
+  ).slice(0, 30);
+
+  const docData: Record<string, unknown> = {
+    key: entry.key.slice(0, 256),
+    reason: entry.reason === 'quotation_deleted' ? 'quotation_deleted' : 'booking_cancelled',
+    deletedAt: typeof entry.deletedAt === 'number' && entry.deletedAt > 0 ? Math.round(entry.deletedAt) : Date.now(),
+    updatedAt: new Date().toISOString(),
+  };
+  if (entry.quotationId) docData.quotationId = entry.quotationId.slice(0, 128);
+  if (entry.bookingId) docData.bookingId = entry.bookingId.slice(0, 128);
+  if (entry.bookingCode) docData.bookingCode = entry.bookingCode.slice(0, 128);
+  if (entry.confirmationNumber) docData.confirmationNumber = entry.confirmationNumber.slice(0, 128);
+  if (entry.quotationNumber) docData.quotationNumber = entry.quotationNumber.slice(0, 128);
+  if (normalizedKeys.length > 0) docData.normalizedKeys = normalizedKeys;
+
+  const fields: Record<string, any> = {};
+  for (const [k, v] of Object.entries(docData)) {
+    fields[k] = toFirestoreValueServer(v);
+  }
+  try {
+    const url = withFirebaseApiKey(
+      `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/${encodeURIComponent(FIREBASE_DATABASE_ID)}/documents/quotationTombstones/${encodeURIComponent(docId)}`
+    );
+    await fetch(url, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${bearerToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ fields }),
+      signal: AbortSignal.timeout(2500),
+    });
+  } catch {
+    // Non-blocking tombstone write
   }
 }
 
@@ -1737,8 +1836,12 @@ function filterExternalPayloadByCriteria(payload: any, criteria: ServerLookupCri
 
 function setReadOnlyCors(res: express.Response) {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+  res.setHeader(
+    'Access-Control-Allow-Headers',
+    'Content-Type, Authorization, Accept, X-Requested-With, X-Webhook-Secret, X-Api-Key'
+  );
+  res.setHeader('Access-Control-Max-Age', '86400');
 }
 
 const QUOTATION_DRIVE_WEBAPP_URL =
@@ -1750,6 +1853,15 @@ async function startServer() {
   const PORT = Number(process.env.PORT) || 3000;
 
   app.use(express.json({ limit: '25mb' }));
+
+  // Global cross-domain CORS & preflight handler for all /api/* routes (line-oa-kx & external webhooks)
+  app.use('/api', (req, res, next) => {
+    setReadOnlyCors(res);
+    if (req.method === 'OPTIONS') {
+      return res.status(204).end();
+    }
+    return next();
+  });
 
   // Proxy quotation PDF Base64 upload to Google Apps Script Web App
   app.post('/api/upload-quotation-pdf', async (req, res) => {
@@ -1854,23 +1966,11 @@ async function startServer() {
     );
   });
 
-  // Read-only CORS preflight for line-oa-kx / external lookup & webhook routes
-  app.options(
-    [
-      '/api/booking-quotations',
-      '/api/booking-quotations/*',
-      '/api/quotations',
-      '/api/quotations/*',
-      '/api/webhook/line-oa-kx',
-      '/api/booking-cancelled',
-      '/api/external-booking-lookup',
-    ],
-    (_req, res) => {
-      setReadOnlyCors(res);
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-      return res.status(204).end();
-    }
-  );
+  // Read-only / webhook CORS preflight fallback for cross-origin callers
+  app.options('/api/*', (_req, res) => {
+    setReadOnlyCors(res);
+    return res.status(204).end();
+  });
 
   // SSRF-safe proxy for external booking/quotation apiUrl passed from LINE OA KX links
   app.get('/api/external-booking-lookup', async (req, res) => {
@@ -2329,7 +2429,22 @@ async function startServer() {
           syncFirestoreDeletesWithBearerAsync(
             req,
             Array.from(matchedQuoteIds),
-            Array.from(matchedBookingDocIds)
+            Array.from(matchedBookingDocIds),
+            cancelCriteria.map((c) => ({
+              key: buildTombstoneKeyServer({
+                quotationId: c.quoteId || c.anyKey,
+                bookingId: c.bookingId || c.anyBookingKey,
+                bookingCode: c.bookingCode,
+                confirmationNumber: c.confirmationNumber,
+                quotationNumber: c.quotationNumber,
+              }),
+              quotationId: c.quoteId || c.anyKey,
+              bookingId: c.bookingId || c.anyBookingKey,
+              bookingCode: c.bookingCode,
+              confirmationNumber: c.confirmationNumber,
+              quotationNumber: c.quotationNumber,
+              deletedAt: Date.now(),
+            }))
           );
           return res.json({
             success: true,
@@ -2638,28 +2753,52 @@ async function startServer() {
     }
   });
 
-  const isCancellationObjectServer = (obj: any): boolean => {
+  const isCancellationObjectServer = (obj: any, allowDirectStatus = false): boolean => {
     if (!obj || typeof obj !== 'object') return false;
     if (
       obj.deleteQuotation === true ||
+      obj.delete_quotation === true ||
+      obj.deleteLinkedQuotation === true ||
       obj.bookingCancelled === true ||
+      obj.booking_cancelled === true ||
       obj.bookingCanceled === true ||
+      obj.booking_canceled === true ||
       obj.bookingDeleted === true ||
+      obj.booking_deleted === true ||
+      obj.quotationDeleted === true ||
+      obj.quotation_deleted === true ||
       obj.deleted === true ||
       obj.isDeleted === true ||
+      obj.is_deleted === true ||
       obj.isCancelled === true ||
+      obj.is_cancelled === true ||
       obj.isCanceled === true ||
+      obj.is_canceled === true ||
       obj.cancelled === true ||
       obj.canceled === true ||
       obj.bookingExists === false ||
+      obj.booking_exists === false ||
       obj.exists === false
     ) {
       return true;
     }
-    const actionFields = [obj.mode, obj.action, obj.event, obj.eventType, obj.type, obj.reason];
+    const actionFields = [
+      obj.mode,
+      obj.action,
+      obj.event,
+      obj.eventType,
+      obj.eventName,
+      obj.messageType,
+      obj.command,
+      obj.op,
+      obj.operation,
+      obj.kind,
+      obj.type,
+      obj.reason,
+    ];
     for (const raw of actionFields) {
       if (typeof raw !== 'string') continue;
-      const lower = raw.trim().toLowerCase();
+      const lower = raw.trim().toLowerCase().replace(/[-.\s]+/g, '_');
       if (
         lower === 'delete' ||
         lower === 'deleted' ||
@@ -2670,6 +2809,14 @@ async function startServer() {
         lower === 'booking_canceled' ||
         lower === 'booking_deleted' ||
         lower === 'quotation_deleted' ||
+        lower === 'quotation_cancelled' ||
+        lower === 'quotation_canceled' ||
+        lower === 'booking_cancel' ||
+        lower === 'cancel_booking' ||
+        lower === 'delete_booking' ||
+        lower === 'delete_quotation' ||
+        lower === 'remove_quotation' ||
+        lower === 'remove_booking' ||
         lower === 'remove'
       ) {
         return true;
@@ -2682,6 +2829,7 @@ async function startServer() {
       obj.booking_state,
       obj.calendarStatus,
       obj.calendar_status,
+      ...(allowDirectStatus ? [obj.status] : []),
     ];
     for (const raw of statusFields) {
       if (typeof raw !== 'string') continue;
@@ -2701,9 +2849,10 @@ async function startServer() {
 
   const isCancellationPayloadServer = (raw: any): boolean => {
     if (!raw || typeof raw !== 'object') return false;
-    if (isCancellationObjectServer(raw)) return true;
+    const isDirectQuotationSave = Boolean(raw.quotation || raw.record);
+    if (isCancellationObjectServer(raw, !isDirectQuotationSave)) return true;
     return [raw.data, raw.payload, raw.booking, raw.record, raw.quotation].some((nested) =>
-      isCancellationObjectServer(nested)
+      isCancellationObjectServer(nested, false)
     );
   };
 
@@ -2716,53 +2865,68 @@ async function startServer() {
       }
       return undefined;
     };
-    const genericObjId = pickField(obj, ['id']);
+    const genericObjId = pickField(obj, ['id', 'key', 'target']);
     const isGenericQuoteId = Boolean(
       genericObjId &&
         (/^(?:quote|url|rec)[-_]/i.test(genericObjId) || isStandardQuoteNumServer(genericObjId))
     );
+    const quoteId =
+      pickField(obj, ['quotationId', 'quotation_id', 'quoteId', 'quote_id']) ||
+      (genericObjId && /^quote[-_]/i.test(genericObjId) ? genericObjId : undefined);
+    const bookingId =
+      pickField(obj, ['bookingId', 'booking_id', 'bookingKey', 'booking_key']) ||
+      (genericObjId && !isGenericQuoteId ? genericObjId : undefined);
+    const bookingCode = pickField(obj, [
+      'bookingCode',
+      'booking_code',
+      'bookingRef',
+      'booking_ref',
+      'refCode',
+      'ref_code',
+      'code',
+      'ref',
+    ]);
+    const confirmationNumber = pickField(obj, [
+      'confirmationNumber',
+      'confirmation_number',
+      'confirmNo',
+      'confirm_no',
+      'confirmCode',
+      'confirm_code',
+      'bookingNo',
+      'booking_no',
+      'bookingNumber',
+      'booking_number',
+      'referenceNumber',
+      'reference_number',
+    ]);
+    const rawQuotationNumber = pickField(obj, [
+      'quotationNumber',
+      'quotation_number',
+      'quoteNumber',
+      'quote_number',
+      'quotationNo',
+      'quoteNo',
+    ]);
+    const anyBookingKey =
+      pickField(obj, ['key', 'target']) ||
+      (rawQuotationNumber && !isStandardQuoteNumServer(rawQuotationNumber) ? rawQuotationNumber : undefined);
+
     const criteria: ServerLookupCriteria = {
-      quoteId:
-        pickField(obj, ['quotationId', 'quotation_id', 'quoteId', 'quote_id']) ||
-        (genericObjId && /^quote[-_]/i.test(genericObjId) ? genericObjId : undefined),
-      bookingId:
-        pickField(obj, ['bookingId', 'booking_id']) ||
-        (genericObjId && !isGenericQuoteId ? genericObjId : undefined),
-      bookingCode: pickField(obj, [
-        'bookingCode',
-        'booking_code',
-        'bookingRef',
-        'booking_ref',
-        'refCode',
-        'ref_code',
-        'code',
-        'ref',
-      ]),
-      confirmationNumber: pickField(obj, [
-        'confirmationNumber',
-        'confirmation_number',
-        'confirmNo',
-        'confirm_no',
-        'bookingNo',
-        'booking_no',
-        'bookingNumber',
-        'booking_number',
-      ]),
-      quotationNumber: pickField(obj, [
-        'quotationNumber',
-        'quotation_number',
-        'quoteNumber',
-        'quote_number',
-        'quotationNo',
-        'quoteNo',
-      ]),
+      quoteId,
+      bookingId,
+      bookingCode,
+      confirmationNumber,
+      quotationNumber: rawQuotationNumber,
+      anyBookingKey,
     };
     if (
       !criteria.quoteId &&
       !criteria.bookingId &&
       !criteria.bookingCode &&
       !criteria.confirmationNumber &&
-      !criteria.quotationNumber
+      !criteria.quotationNumber &&
+      !criteria.anyBookingKey
     ) {
       return null;
     }
@@ -2774,12 +2938,20 @@ async function startServer() {
     const list: ServerLookupCriteria[] = [];
     const candidateArrays = [
       rawBody.criteriaList,
+      rawBody.tombstones,
       rawBody.events,
       rawBody.cancelledBookings,
       rawBody.canceledBookings,
       rawBody.deletedBookings,
       rawBody.deletedCalendarEvents,
       rawBody.removedCalendarEvents,
+      rawBody.deletedBookingIds,
+      rawBody.cancelledBookingIds,
+      rawBody.canceledBookingIds,
+      rawBody.removedBookingIds,
+      rawBody.missingBookingIds,
+      rawBody.deletedIds,
+      rawBody.cancelledIds,
       rawBody.bookings,
       rawBody.items,
       Array.isArray(rawBody.data) ? rawBody.data : null,
@@ -2818,7 +2990,8 @@ async function startServer() {
   const syncFirestoreDeletesWithBearerAsync = (
     req: express.Request,
     quoteIds: string[],
-    bookingDocIds: string[]
+    bookingDocIds: string[],
+    tombstones: Array<DeletedTombstoneEntry & { reason?: 'booking_cancelled' | 'quotation_deleted' }> = []
   ): void => {
     const bearer = extractBearerTokenFromReq(req);
     if (!bearer) return;
@@ -2831,6 +3004,11 @@ async function startServer() {
     for (const bId of bookingDocIds.slice(0, 60)) {
       if (bId) {
         tasks.push(deleteFirestoreDocumentWithBearer('bookingQuotations', bId, bearer));
+      }
+    }
+    for (const t of tombstones.slice(0, 40)) {
+      if (t && t.key && t.key !== '||||') {
+        tasks.push(upsertFirestoreTombstoneWithBearer(t, bearer));
       }
     }
     if (tasks.length > 0) {
@@ -2946,10 +3124,32 @@ async function startServer() {
       writeStore(store);
     }
     if (reqForBearer) {
+      const tombstonesForBearer: Array<
+        DeletedTombstoneEntry & { reason?: 'booking_cancelled' | 'quotation_deleted' }
+      > = [];
+      const criteriaKey = buildTombstoneKeyServer({
+        quotationId: criteria.quoteId || criteria.anyKey,
+        bookingId: criteria.bookingId || criteria.anyBookingKey,
+        bookingCode: criteria.bookingCode,
+        confirmationNumber: criteria.confirmationNumber,
+        quotationNumber: criteria.quotationNumber,
+      });
+      if (criteriaKey && criteriaKey !== '||||') {
+        tombstonesForBearer.push({
+          key: criteriaKey,
+          quotationId: criteria.quoteId || criteria.anyKey,
+          bookingId: criteria.bookingId || criteria.anyBookingKey,
+          bookingCode: criteria.bookingCode,
+          confirmationNumber: criteria.confirmationNumber,
+          quotationNumber: criteria.quotationNumber,
+          deletedAt: Date.now(),
+        });
+      }
       syncFirestoreDeletesWithBearerAsync(
         reqForBearer,
         res.matchedQuoteIds,
-        res.matchedBookingDocIds
+        res.matchedBookingDocIds,
+        tombstonesForBearer
       );
     }
     return {
@@ -3028,7 +3228,24 @@ async function startServer() {
       syncFirestoreDeletesWithBearerAsync(
         req,
         Array.from(matchedQuoteIds),
-        Array.from(matchedBookingDocIds)
+        Array.from(matchedBookingDocIds),
+        criteriaList
+          .map((c) => ({
+            key: buildTombstoneKeyServer({
+              quotationId: c.quoteId || c.anyKey,
+              bookingId: c.bookingId || c.anyBookingKey,
+              bookingCode: c.bookingCode,
+              confirmationNumber: c.confirmationNumber,
+              quotationNumber: c.quotationNumber,
+            }),
+            quotationId: c.quoteId || c.anyKey,
+            bookingId: c.bookingId || c.anyBookingKey,
+            bookingCode: c.bookingCode,
+            confirmationNumber: c.confirmationNumber,
+            quotationNumber: c.quotationNumber,
+            deletedAt: Date.now(),
+          }))
+          .filter((t) => Boolean(t.key && t.key !== '||||'))
       );
 
       return res.json({
@@ -3041,23 +3258,28 @@ async function startServer() {
     }
   };
 
-  // Batch reconcile cancelled or missing bookings in one lightweight call
+  // Batch reconcile cancelled or missing bookings / record tombstones in one lightweight call
   app.post('/api/booking-quotations/reconcile', handleCancelOrDeleteWebhook);
+  app.post('/api/booking-quotations/tombstones', handleCancelOrDeleteWebhook);
 
   // Explicit webhook / API endpoints for line-oa-kx booking cancellations & quotation deletions
   app.post(
     [
       '/api/webhook/line-oa-kx',
+      '/api/webhooks/line-oa-kx',
       '/api/booking-quotations/cancel',
       '/api/booking-quotations/delete',
       '/api/quotations/delete',
+      '/api/quotations/cancel',
+      '/api/bookings/cancel',
       '/api/booking-cancelled',
     ],
     handleCancelOrDeleteWebhook
   );
 
   // Delete booking-quotation link by bookingId / bookingCode / confirmationNumber / quotationNumber (query or body)
-  app.delete('/api/booking-quotations', (req, res) => {
+  const handleDeleteByQueryOrBody = (req: express.Request, res: express.Response) => {
+    setReadOnlyCors(res);
     const body = req.body && typeof req.body === 'object' ? sanitizePlainObject(req.body) : {};
     const pick = (keys: string[]): string | undefined => {
       for (const k of keys) {
@@ -3069,7 +3291,7 @@ async function startServer() {
       return undefined;
     };
 
-    const genericId = pick(['id']);
+    const genericId = pick(['id', 'key', 'target']);
     const isGenericQuoteId = Boolean(
       genericId && (/^(?:quote|url|rec)[-_]/i.test(genericId) || isStandardQuoteNumServer(genericId))
     );
@@ -3077,7 +3299,7 @@ async function startServer() {
       pick(['quotationId', 'quotation_id', 'quoteId', 'quote_id']) ||
       (genericId && /^quote[-_]/i.test(genericId) ? genericId : undefined);
     const bookingId =
-      pick(['bookingId', 'booking_id']) ||
+      pick(['bookingId', 'booking_id', 'bookingKey', 'booking_key']) ||
       (genericId && !isGenericQuoteId ? genericId : undefined);
     const bookingCode = pick([
       'bookingCode',
@@ -3094,10 +3316,14 @@ async function startServer() {
       'confirmation_number',
       'confirmNo',
       'confirm_no',
+      'confirmCode',
+      'confirm_code',
       'bookingNo',
       'booking_no',
       'bookingNumber',
       'booking_number',
+      'referenceNumber',
+      'reference_number',
     ]);
     const quotationNumber = pick([
       'quotationNumber',
@@ -3133,10 +3359,14 @@ async function startServer() {
     } catch {
       return res.status(500).json({ success: false, error: 'Failed to delete booking record' });
     }
-  });
+  };
 
-  // Delete booking-quotation link
-  app.delete('/api/booking-quotations/:bookingId', (req, res) => {
+  app.delete('/api/booking-quotations', handleDeleteByQueryOrBody);
+  app.delete('/api/quotations', handleDeleteByQueryOrBody);
+
+  // Delete booking-quotation link by path bookingId (or bookingCode / confirmationNumber / base digits)
+  const handleDeleteByBookingPath = (req: express.Request, res: express.Response) => {
+    setReadOnlyCors(res);
     const bookingId = req.params.bookingId;
     if (!isSafeId(bookingId) && !isSafeQueryValue(bookingId)) {
       return res.status(400).json({ success: false, error: 'Invalid bookingId' });
@@ -3144,12 +3374,16 @@ async function startServer() {
     try {
       const result = deleteStoreEntriesByCriteria({ anyBookingKey: bookingId.trim() }, req);
       return res.json({ success: true, ...result });
-    } catch (err) {
+    } catch {
       return res.status(500).json({ success: false, error: 'Failed to delete booking record' });
     }
-  });
+  };
+
+  app.delete('/api/booking-quotations/:bookingId', handleDeleteByBookingPath);
+  app.delete('/api/quotations/by-booking/:bookingId', handleDeleteByBookingPath);
 
   app.delete('/api/quotations/:id', (req, res) => {
+    setReadOnlyCors(res);
     const id = req.params.id;
     if (!isSafeId(id)) {
       return res.status(400).json({ success: false, error: 'Invalid quotation id' });
@@ -3168,17 +3402,38 @@ async function startServer() {
       if (result.deletedCount > 0 || result.recordedTombstone) {
         writeStore(store);
       }
+      const keyStr = buildTombstoneKeyServer({
+        quotationId: id,
+        bookingId: existing?.bookingId || bookingKey,
+        bookingCode: existing?.bookingCode,
+        confirmationNumber: existing?.confirmationNumber,
+        quotationNumber: existing?.quoteNumber,
+      });
       syncFirestoreDeletesWithBearerAsync(
         req,
         result.matchedQuoteIds,
-        result.matchedBookingDocIds
+        result.matchedBookingDocIds,
+        keyStr && keyStr !== '||||'
+          ? [
+              {
+                key: keyStr,
+                quotationId: id,
+                bookingId: existing?.bookingId || bookingKey,
+                bookingCode: existing?.bookingCode,
+                confirmationNumber: existing?.confirmationNumber,
+                quotationNumber: existing?.quoteNumber,
+                deletedAt: Date.now(),
+                reason: 'quotation_deleted',
+              },
+            ]
+          : []
       );
       return res.json({
         success: true,
         deletedCount: result.deletedCount,
         freedQuoteNumbers: result.freedQuoteNumbers,
       });
-    } catch (err) {
+    } catch {
       return res.status(500).json({ success: false, error: 'Failed to delete quotation' });
     }
   });

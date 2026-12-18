@@ -733,28 +733,33 @@ export function parseBookingParamsFromSearch(
     'not_found',
     'no_booking',
   ]);
+  const normMode = rawMode?.replace(/[-.\s]+/g, '_');
+  const normEvent = rawEventParam?.replace(/[-.\s]+/g, '_');
+  const normStatus = rawStatusParam?.replace(/[-.\s]+/g, '_');
   let mode: BookingPrefillParams['mode'];
   if (
-    rawMode === 'delete' ||
-    rawMode === 'delete_quotation' ||
-    rawMode === 'cancel' ||
-    rawMode === 'cancel_booking' ||
-    rawMode === 'booking_cancelled' ||
-    rawMode === 'booking_canceled' ||
-    rawMode === 'booking_deleted' ||
-    rawMode === 'remove' ||
-    rawEventParam === 'quotation_deleted' ||
-    rawEventParam === 'kx_quotation_deleted' ||
-    rawEventParam === 'kx_quotation_delete' ||
-    rawEventParam === 'booking_cancelled' ||
-    rawEventParam === 'booking_canceled' ||
-    rawEventParam === 'kx_booking_cancelled' ||
-    rawEventParam === 'kx_booking_canceled' ||
-    rawEventParam === 'booking_deleted' ||
-    rawEventParam === 'kx_booking_deleted' ||
-    rawEventParam === 'booking_removed' ||
-    rawEventParam === 'booking_not_found' ||
-    (rawStatusParam && CANCEL_OR_DELETE_STATUS_SET.has(rawStatusParam)) ||
+    normMode === 'delete' ||
+    normMode === 'delete_quotation' ||
+    normMode === 'cancel' ||
+    normMode === 'cancel_booking' ||
+    normMode === 'booking_cancel' ||
+    normMode === 'booking_cancelled' ||
+    normMode === 'booking_canceled' ||
+    normMode === 'booking_deleted' ||
+    normMode === 'quotation_deleted' ||
+    normMode === 'remove' ||
+    normEvent === 'quotation_deleted' ||
+    normEvent === 'kx_quotation_deleted' ||
+    normEvent === 'kx_quotation_delete' ||
+    normEvent === 'booking_cancelled' ||
+    normEvent === 'booking_canceled' ||
+    normEvent === 'kx_booking_cancelled' ||
+    normEvent === 'kx_booking_canceled' ||
+    normEvent === 'booking_deleted' ||
+    normEvent === 'kx_booking_deleted' ||
+    normEvent === 'booking_removed' ||
+    normEvent === 'booking_not_found' ||
+    (normStatus && CANCEL_OR_DELETE_STATUS_SET.has(normStatus)) ||
     rawCancelFlag === '1' ||
     rawCancelFlag === 'true' ||
     rawExistsFlag === '0' ||
@@ -4732,6 +4737,14 @@ export function hasExplicitCancelledBookingMarker(raw: unknown): boolean {
       isTruthyFlag(o.deleted) ||
       isTruthyFlag(o.isDeleted) ||
       isTruthyFlag(o.is_deleted) ||
+      isTruthyFlag(o.quotationDeleted) ||
+      isTruthyFlag(o.quotation_deleted) ||
+      isTruthyFlag(o.cancelled) ||
+      isTruthyFlag(o.canceled) ||
+      isTruthyFlag(o.isCancelled) ||
+      isTruthyFlag(o.is_cancelled) ||
+      isTruthyFlag(o.isCanceled) ||
+      isTruthyFlag(o.is_canceled) ||
       isTruthyFlag(o.noBooking) ||
       isTruthyFlag(o.no_booking) ||
       isFalseyExistsFlag(o.bookingExists) ||
@@ -4753,12 +4766,27 @@ export function hasExplicitCancelledBookingMarker(raw: unknown): boolean {
   for (const o of candidates) {
     for (const k of bookingStatusKeys) {
       const val = o[k];
-      if (typeof val === 'string' && CANCELLED_OR_MISSING_STATUS_TOKENS.has(val.trim().toLowerCase())) {
+      if (
+        typeof val === 'string' &&
+        CANCELLED_OR_MISSING_STATUS_TOKENS.has(val.trim().toLowerCase().replace(/[-.\s]+/g, '_'))
+      ) {
         return true;
       }
     }
   }
   return false;
+}
+
+export function hasBookingLinkCancelledSignal(raw: unknown): boolean {
+  if (hasExplicitCancelledBookingMarker(raw)) return true;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+  const obj = raw as Record<string, any>;
+  const topStatus = typeof obj.status === 'string' ? obj.status.trim().toUpperCase() : '';
+  const nestedStatus =
+    typeof obj.quotationData?.status === 'string'
+      ? obj.quotationData.status.trim().toUpperCase()
+      : '';
+  return topStatus === 'CANCELLED' || topStatus === 'CANCELED' || nestedStatus === 'CANCELLED' || nestedStatus === 'CANCELED';
 }
 
 export function isQuotationBlockedByTombstone(
@@ -4895,13 +4923,18 @@ export function filterQuotationsAgainstTombstones(
 const DELETE_EVENT_TOKENS = new Set([
   'kx_quotation_delete',
   'kx_quotation_deleted',
+  'kx_quotation_cancel',
   'delete_quotation',
+  'delete_linked_quotation',
   'quotation_delete',
   'quotation_deleted',
+  'quotation_cancel',
   'quotation_cancelled',
   'quotation_canceled',
   'booking_cancelled',
   'booking_canceled',
+  'booking_cancel',
+  'kx_booking_cancel',
   'kx_booking_cancelled',
   'kx_booking_canceled',
   'booking_deleted',
@@ -4910,11 +4943,21 @@ const DELETE_EVENT_TOKENS = new Set([
   'booking_not_found',
   'cancel_booking',
   'cancel',
+  'cancelled',
+  'canceled',
+  'delete',
+  'deleted',
+  'remove',
+  'removed',
+  'purge',
+  'cleanup',
   'delete_booking',
   'remove_booking',
   'booking_cancellation_completed',
   'cancel_completed',
   'sync_booking_deleted',
+  'sync_booking_cancelled',
+  'sync_booking_canceled',
   'calendar_deleted',
   'calendar_event_deleted',
   'calendar_removed',
@@ -4993,16 +5036,20 @@ export function parseQuotationDeleteNotification(
   };
 
   const markerTokens = [
-    pickStr(['type', 'event', 'action', 'mode'], 64)?.toLowerCase(),
+    pickStr(['type', 'event', 'eventType', 'eventName', 'messageType', 'action', 'command', 'op', 'operation', 'kind', 'mode'], 64)?.toLowerCase(),
     pickStr(['bookingStatus', 'booking_status', 'bookingState', 'calendarStatus', 'calendar_status', 'appointmentStatus'], 64)?.toLowerCase(),
     pickStr(['status', 'state'], 64)?.toLowerCase(),
-  ].filter((v): v is string => Boolean(v));
+  ]
+    .filter((v): v is string => Boolean(v))
+    .map((v) => v.replace(/[-.\s]+/g, '_'));
 
   const hasDeleteFlag = candidateObjects.some(
     (o) =>
       isTruthyFlag(o.deleteQuotation) ||
       isTruthyFlag(o.delete_quotation) ||
       isTruthyFlag(o.deleteLinkedQuotation) ||
+      isTruthyFlag(o.quotationDeleted) ||
+      isTruthyFlag(o.quotation_deleted) ||
       isTruthyFlag(o.cancelCompleted) ||
       isTruthyFlag(o.cancel_completed) ||
       isTruthyFlag(o.bookingCancelled) ||
@@ -5043,7 +5090,9 @@ export function parseQuotationDeleteNotification(
             o.confirmationNumber ||
             o.confirmNo ||
             o.id ||
-            o.code
+            o.code ||
+            o.key ||
+            o.target
         )) ||
       (isFalseyExistsFlag(o.found) &&
         Boolean(
@@ -5054,7 +5103,9 @@ export function parseQuotationDeleteNotification(
             o.confirmationNumber ||
             o.confirmNo ||
             o.id ||
-            o.code
+            o.code ||
+            o.key ||
+            o.target
         ))
   );
 
@@ -5092,6 +5143,8 @@ export function parseQuotationDeleteNotification(
       'reference_number',
       'code',
       'ref',
+      'key',
+      'target',
     ],
     128
   );

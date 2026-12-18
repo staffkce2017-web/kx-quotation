@@ -108,6 +108,26 @@
         "staffSignatures": { "type": "object", "description": "Per-signer saved signature image overrides keyed by signer/role." },
         "updatedAt": { "type": "string", "maxLength": 64, "description": "ISO timestamp of last update." }
       }
+    },
+    "QuotationTombstone": {
+      "title": "QuotationTombstone",
+      "description": "Cancellation and deletion tombstones with authoritative deletedAt timestamps to prevent stale cache resurrection.",
+      "type": "object",
+      "properties": {
+        "key": { "type": "string", "maxLength": 256, "description": "Canonical normalized tombstone key." },
+        "quotationId": { "type": "string", "maxLength": 128, "description": "Deleted quotation document ID." },
+        "bookingId": { "type": "string", "maxLength": 128, "description": "Cancelled or deleted booking ID." },
+        "bookingCode": { "type": "string", "maxLength": 128, "description": "Cancelled or deleted booking code." },
+        "confirmationNumber": { "type": "string", "maxLength": 128, "description": "Cancelled booking confirmation number." },
+        "quotationNumber": { "type": "string", "maxLength": 128, "description": "Freed quotation running number." },
+        "normalizedKeys": { "type": "array", "description": "Normalized lookup tokens (KX-2817, CF-KX-2817, 2817, etc.)." },
+        "customerName": { "type": "string", "maxLength": 500, "description": "Customer name for display and audit." },
+        "jobTitle": { "type": "string", "maxLength": 500, "description": "Job title for display and audit." },
+        "reason": { "type": "string", "enum": ["booking_cancelled", "quotation_deleted"], "description": "Deletion reason." },
+        "deletedAt": { "type": "number", "description": "Epoch milliseconds timestamp when deletion occurred." },
+        "updatedAt": { "type": "string", "maxLength": 64, "description": "ISO timestamp of last update." }
+      },
+      "required": ["key", "reason", "deletedAt"]
     }
   },
   "firestore": {
@@ -134,6 +154,10 @@
     "/settings/signatures": {
       "schema": { "$ref": "#/entities/SignatureSettings" },
       "description": "Application default signer and signature settings."
+    },
+    "/quotationTombstones/{tombstoneId}": {
+      "schema": { "$ref": "#/entities/QuotationTombstone" },
+      "description": "Authoritative deletion and booking-cancellation tombstones indexed by sanitized tombstone ID."
     }
   }
 }

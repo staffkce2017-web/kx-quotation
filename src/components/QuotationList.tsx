@@ -282,6 +282,7 @@ interface QuotationListProps {
   onOpenSlipModal: (quotation: Quotation) => void;
   onRestoreDemo?: () => void;
   onClearAll?: () => void;
+  onOpenCancelledCleanup?: () => void;
   postDeleteResetTick?: number;
 }
 
@@ -298,6 +299,7 @@ export const QuotationList: React.FC<QuotationListProps> = ({
   onOpenSlipModal,
   onRestoreDemo,
   onClearAll,
+  onOpenCancelledCleanup,
   postDeleteResetTick = 0,
 }) => {
   const [activeTab, setActiveTab] = useState<string>('ALL');
@@ -573,18 +575,32 @@ export const QuotationList: React.FC<QuotationListProps> = ({
           })}
         </div>
 
-        {preparedByFilter !== 'ALL' && (
-          <div className="flex items-center gap-2 text-sm bg-[#ffffff] text-[#31393b] px-4 py-2 rounded-lg border border-[#e16236]/45">
-            <span>แสดงเฉพาะผู้จัดทำ: <strong className="text-[#000000]">{preparedByFilter}</strong></span>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {preparedByFilter !== 'ALL' && (
+            <div className="flex items-center gap-2 text-sm bg-[#ffffff] text-[#31393b] px-4 py-2 rounded-lg border border-[#e16236]/45">
+              <span>แสดงเฉพาะผู้จัดทำ: <strong className="text-[#000000]">{preparedByFilter}</strong></span>
+              <button
+                onClick={() => setPreparedByFilter('ALL')}
+                className="text-[#e16236] hover:text-[#c95128] font-bold ml-1 cursor-pointer text-base leading-none"
+                title="ยกเลิกการกรองผู้จัดทำ"
+              >
+                ×
+              </button>
+            </div>
+          )}
+
+          {onOpenCancelledCleanup && (
             <button
-              onClick={() => setPreparedByFilter('ALL')}
-              className="text-[#e16236] hover:text-[#c95128] font-bold ml-1 cursor-pointer text-base leading-none"
-              title="ยกเลิกการกรองผู้จัดทำ"
+              type="button"
+              onClick={onOpenCancelledCleanup}
+              className="px-3.5 py-2.5 bg-[#ffffff] hover:bg-[#e16236]/8 text-[#31393b] hover:text-[#e16236] border border-[#999ca3]/55 hover:border-[#e16236] rounded-lg text-sm font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              title="ตรวจสอบและล้างใบเสนอราคาที่การจองถูกยกเลิกแล้วออกจากระบบทั้งหมด"
             >
-              ×
+              <Trash2 className="w-4 h-4 text-[#e16236] shrink-0" />
+              <span>ล้างใบเสนอราคาที่การจองถูกยกเลิกแล้ว</span>
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* Quotation Cards Grid / List */}

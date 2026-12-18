@@ -68,15 +68,18 @@ const StatusTrackerModal = lazy(() => import('./components/StatusTrackerModal').
 const PaymentSlipModal = lazy(() => import('./components/PaymentSlipModal').then((m) => ({ default: m.PaymentSlipModal })));
 const DeleteConfirmationModal = lazy(() => import('./components/DeleteConfirmationModal').then((m) => ({ default: m.DeleteConfirmationModal })));
 const SyncToCloudModal = lazy(() => import('./components/SyncToCloudModal').then((m) => ({ default: m.SyncToCloudModal })));
+const CancelledQuotationCleanupModal = lazy(() => import('./components/CancelledQuotationCleanupModal').then((m) => ({ default: m.CancelledQuotationCleanupModal })));
 const PublicQuotationViewer = lazy(() => import('./components/PublicQuotationViewer').then((m) => ({ default: m.PublicQuotationViewer })));
 const PrintView = lazy(() => import('./components/PrintView').then((m) => ({ default: m.PrintView })));
 import {
   subscribeToQuotations,
   subscribeToBookingQuotationsSignals,
+  subscribeToFirestoreTombstones,
   saveQuotationToFirestore,
   deleteQuotationFromFirestore,
   deleteQuotationDocOnlyIfAuthenticated,
   deleteMatchingQuotationsInFirestoreIfAuthenticated,
+  saveTombstonesToFirestoreIfAuthenticated,
   clearAllQuotationsFromFirestore,
   restoreDemoQuotationsToFirestore,
   autoSyncLocalStorageToFirestore,
@@ -87,6 +90,7 @@ import {
   fetchCancelledBookingMarkersFromFirestore,
   findQuotationAcrossAllSources,
   getLastServerDeletedTombstones,
+  getLastFirestoreDeletedTombstones,
   reconcileDeletedQuotationsOnServerApi,
   mergeQuotationLists,
   buildBookingQuotationRecord,
@@ -329,6 +333,7 @@ function AppContent() {
   const [slipModalQuotation, setSlipModalQuotation] = useState<Quotation | null>(null);
   const [deletingQuotation, setDeletingQuotation] = useState<Quotation | null>(null);
   const [isGlobalSyncModalOpen, setIsGlobalSyncModalOpen] = useState<boolean>(false);
+  const [isCancelledCleanupModalOpen, setIsCancelledCleanupModalOpen] = useState<boolean>(false);
   const [postDeleteResetTick, setPostDeleteResetTick] = useState<number>(0);
   const [statusToast, setStatusToast] = useState<string | null>(null);
 
@@ -446,9 +451,10 @@ function AppContent() {
       rawList: Quotation[],
       extraTombstones: Array<QuotationDeleteNotification & { deletedAt?: number }> = []
     ): { kept: Quotation[]; removed: Quotation[] } => {
+      const mergedTombstones = [...extraTombstones, ...getLastFirestoreDeletedTombstones()];
       const { kept: notTombstoned, removed: tombRemoved } = filterQuotationsAgainstTombstones(
         rawList,
-        extraTombstones
+        mergedTombstones
       );
       const kept: Quotation[] = [];
       const removed: Quotation[] = [...tombRemoved];
@@ -641,14 +647,17 @@ function AppContent() {
 
     let lastVisibilityTombstoneCheck = Date.now();
     const onVisibilityTombstoneSync = () => {
-      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       const now = Date.now();
-      if (now - lastVisibilityTombstoneCheck < 60_000) return;
+      if (now - lastVisibilityTombstoneCheck < 5_000) return;
       lastVisibilityTombstoneCheck = now;
       void syncTinyServerTombstones();
     };
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', onVisibilityTombstoneSync);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', onVisibilityTombstoneSync);
     }
 
     // Both Firebase-signed-in and server/local sessions check lightweight ETag-cached tombstones on startup & focus
@@ -669,6 +678,9 @@ function AppContent() {
         if (typeof document !== 'undefined') {
           document.removeEventListener('visibilitychange', onVisibilityTombstoneSync);
         }
+        if (typeof window !== 'undefined') {
+          window.removeEventListener('focus', onVisibilityTombstoneSync);
+        }
       };
     }
 
@@ -679,7 +691,10 @@ function AppContent() {
           serverFallbackItemsRef.current.length > 0
             ? mergeQuotationLists(realtimeQuotes, serverFallbackItemsRef.current)
             : realtimeQuotes;
-        const serverTombstones = getLastServerDeletedTombstones();
+        const serverTombstones = [
+          ...getLastServerDeletedTombstones(),
+          ...getLastFirestoreDeletedTombstones(),
+        ];
         const { kept: merged, removed } = filterAliveList(rawMerged, serverTombstones);
         if (removed.length > 0) {
           const purgeRes = purgeTombstonedAndCancelledLocalCaches(serverTombstones);
@@ -774,13 +789,35 @@ function AppContent() {
       }
     );
 
+    const unsubscribeFirestoreTombstones = subscribeToFirestoreTombstones(
+      (tombstones) => {
+        if (isCancelled || tombstones.length === 0) return;
+        const purgeRes = purgeTombstonedAndCancelledLocalCaches(tombstones);
+        releaseFreedFromPurgeResult(purgeRes, quotationsRef.current);
+        handleBatchQuotationDeleteNotificationsRef.current(
+          toTombstoneNotifications(tombstones),
+          {
+            skipServerReconcile: true,
+            silentIfNothingRemoved: true,
+          }
+        );
+      },
+      (error) => {
+        console.warn('quotationTombstones real-time listener notice:', error.message);
+      }
+    );
+
     return () => {
       isCancelled = true;
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibilityTombstoneSync);
       }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('focus', onVisibilityTombstoneSync);
+      }
       unsubscribe();
       unsubscribeBookingSignals();
+      unsubscribeFirestoreTombstones();
     };
   }, [
     loading,
@@ -1065,8 +1102,9 @@ function AppContent() {
     const totalLocalRemoved =
       removedStateCount + allMatchedQuotes.length + allRemovedLocalQuotes.length + allRemovedLocalRecords.length;
 
-    // Quietly clean matching cloud docs across both quotations & bookingQuotations if signed in
+    // Quietly clean matching cloud docs across quotations, bookingQuotations & persist cloud tombstones if signed in
     if (user) {
+      void saveTombstonesToFirestoreIfAuthenticated(tombstonesToPersist);
       const seenDocIds = new Set<string>();
       for (const q of allMatchedQuotes) {
         if (!q?.id || seenDocIds.has(q.id)) continue;
@@ -1200,6 +1238,21 @@ function AppContent() {
     };
 
     const onWindowMessage = (event: MessageEvent) => {
+      const batchDeletes = parseBatchQuotationDeleteNotifications(event.data, quotationsRef.current);
+      if (batchDeletes.length > 0) {
+        handleIncomingRawPayload(event.data);
+        try {
+          if (event.source && 'postMessage' in event.source) {
+            (event.source as Window).postMessage(
+              { type: 'KX_QUOTATION_DELETED', ack: true },
+              event.origin && event.origin !== 'null' ? event.origin : '*'
+            );
+          }
+        } catch {
+          // ignore cross-window postMessage ack error
+        }
+        return;
+      }
       handleIncomingRawPayload(event.data);
     };
 
@@ -1341,6 +1394,10 @@ function AppContent() {
         'kx-booking-events',
         'kx-quotation-events',
         'kx_booking_quotations',
+        'kx-booking-cancel',
+        'kx_booking_cancel',
+        'kx-cancelled-bookings',
+        'kx-sync',
       ];
       for (const name of channelNames) {
         try {
@@ -2456,6 +2513,9 @@ function AppContent() {
 
         if (combinedNotifs.length > 0) {
           recordPersistedTombstones(combinedNotifs);
+          if (user && (firestoreCancelled.length > 0 || localStoreDeletes.length > 0)) {
+            void saveTombstonesToFirestoreIfAuthenticated(combinedNotifs);
+          }
           handleBatchQuotationDeleteNotificationsRef.current(combinedNotifs, {
             skipServerReconcile: firestoreCancelled.length === 0 && localStoreDeletes.length === 0,
             silentIfNothingRemoved: true,
@@ -2805,6 +2865,7 @@ function AppContent() {
                   onCreateWithQuoteNumber={handleCreateWithQuoteNumber}
                   onRestoreDemo={handleRestoreDemoQuotations}
                   onClearAll={handleClearAllQuotations}
+                  onOpenCancelledCleanup={() => setIsCancelledCleanupModalOpen(true)}
                 />
               )}
 
@@ -2955,6 +3016,29 @@ function AppContent() {
             isOpen={isGlobalSyncModalOpen}
             onClose={() => setIsGlobalSyncModalOpen(false)}
             existingCloudQuoteIds={quotations.map((q) => q.id)}
+          />
+        </Suspense>
+      )}
+
+      {/* Bulk Cleanup of Stuck/Cancelled Booking Quotations Modal */}
+      {isCancelledCleanupModalOpen && (
+        <Suspense fallback={null}>
+          <CancelledQuotationCleanupModal
+            isOpen={isCancelledCleanupModalOpen}
+            onClose={() => setIsCancelledCleanupModalOpen(false)}
+            quotations={quotations}
+            onPurgeCompleted={({ deletedNotifications }) => {
+              if (deletedNotifications.length > 0) {
+                const countBeforePurge = quotationsRef.current.length;
+                handleBatchQuotationDeleteNotificationsRef.current(deletedNotifications, {
+                  skipServerReconcile: true,
+                  silentIfNothingRemoved: false,
+                });
+                if (quotationsRef.current.length === countBeforePurge) {
+                  showStatusToast('ล้างข้อมูลใบเสนอราคาที่ยกเลิกแล้วออกจากระบบและคลาวด์เรียบร้อยแล้ว');
+                }
+              }
+            }}
           />
         </Suspense>
       )}

@@ -336,6 +336,36 @@ service cloud.firestore {
         isOptionalNullableString(data, 'updatedAt', 64);
     }
 
+    function isValidQuotationTombstone(data) {
+      return data.keys().hasAll(['key', 'reason', 'deletedAt']) &&
+        data.keys().hasOnly([
+          'key',
+          'quotationId',
+          'bookingId',
+          'bookingCode',
+          'confirmationNumber',
+          'quotationNumber',
+          'normalizedKeys',
+          'customerName',
+          'jobTitle',
+          'reason',
+          'deletedAt',
+          'updatedAt'
+        ]) &&
+        data.key is string && data.key.size() >= 1 && data.key.size() <= 256 &&
+        data.reason in ['booking_cancelled', 'quotation_deleted'] &&
+        (data.deletedAt is int || data.deletedAt is float) && data.deletedAt > 0 &&
+        isOptionalNullableString(data, 'quotationId', 128) &&
+        isOptionalNullableString(data, 'bookingId', 128) &&
+        isOptionalNullableString(data, 'bookingCode', 128) &&
+        isOptionalNullableString(data, 'confirmationNumber', 128) &&
+        isOptionalNullableString(data, 'quotationNumber', 128) &&
+        isOptionalNullableString(data, 'customerName', 500) &&
+        isOptionalNullableString(data, 'jobTitle', 500) &&
+        isOptionalNullableString(data, 'updatedAt', 64) &&
+        (!('normalizedKeys' in data) || (data.normalizedKeys is list && data.normalizedKeys.size() <= 30 && (data.normalizedKeys.size() == 0 || data.normalizedKeys[0] is string)));
+    }
+
     // =========================================================================
     // Collection Match Blocks
     // =========================================================================
@@ -522,6 +552,34 @@ service cloud.firestore {
           'updatedAt'
         ]);
       allow delete: if isValidId(bookingId) && isVerifiedUser();
+    }
+
+    match /quotationTombstones/{tombstoneId} {
+      allow get: if isValidId(tombstoneId) && isVerifiedUser();
+      allow list: if isVerifiedUser() &&
+        resource.data.key is string &&
+        (resource.data.deletedAt is int || resource.data.deletedAt is float);
+      allow create: if isValidId(tombstoneId) &&
+        isVerifiedUser() &&
+        isValidQuotationTombstone(incoming());
+      allow update: if isValidId(tombstoneId) &&
+        isVerifiedUser() &&
+        isValidQuotationTombstone(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'key',
+          'quotationId',
+          'bookingId',
+          'bookingCode',
+          'confirmationNumber',
+          'quotationNumber',
+          'normalizedKeys',
+          'customerName',
+          'jobTitle',
+          'reason',
+          'deletedAt',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(tombstoneId) && isVerifiedUser();
     }
   }
 }
