@@ -20,6 +20,7 @@ interface NavbarProps {
   cloudStatusMode?: CloudStatusMode;
   isSyncing?: boolean;
   onOpenSyncModal?: () => void;
+  onTriggerRealtimeSync?: () => Promise<void> | void;
   onToggleSidebar?: () => void;
 }
 
@@ -31,6 +32,7 @@ export const Navbar: React.FC<NavbarProps> = React.memo(({
   cloudStatusMode,
   isSyncing = false,
   onOpenSyncModal,
+  onTriggerRealtimeSync,
   onToggleSidebar,
 }) => {
   const effectiveStatusMode: CloudStatusMode =
@@ -87,26 +89,31 @@ export const Navbar: React.FC<NavbarProps> = React.memo(({
                 <button
                   type="button"
                   onClick={() => {
-                    if (effectiveStatusMode !== 'realtime') {
+                    if (effectiveStatusMode === 'realtime' || effectiveStatusMode === 'connecting') {
+                      void onTriggerRealtimeSync?.();
+                    } else if (effectiveStatusMode === 'server') {
+                      void onTriggerRealtimeSync?.();
+                      onOpenSyncModal?.();
+                    } else {
                       onOpenSyncModal?.();
                     }
                   }}
                   className={`inline-flex items-center gap-2 text-[13px] font-medium px-3 py-1 rounded-lg border transition-colors max-w-[210px] ${
                     effectiveStatusMode === 'realtime'
-                      ? 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/40 cursor-default'
+                      ? 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/40 hover:border-[#31393b]/50 hover:bg-[#31393b]/5 cursor-pointer'
                       : effectiveStatusMode === 'connecting'
-                      ? 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/40 cursor-default'
+                      ? 'bg-[#ffffff] text-[#31393b] border-[#999ca3]/40 hover:border-[#31393b]/50 hover:bg-[#31393b]/5 cursor-pointer'
                       : effectiveStatusMode === 'permission_denied'
                       ? 'bg-[#e16236]/10 text-[#000000] border-[#e16236]/40 hover:bg-[#e16236]/15 cursor-pointer'
                       : 'bg-[#f8f9fa] text-[#31393b] border-[#999ca3]/50 hover:border-[#31393b] cursor-pointer'
                   }`}
                   title={
                     effectiveStatusMode === 'realtime'
-                      ? 'เชื่อมต่อเครือข่ายและซิงค์ Firebase Cloud Firestore แบบ Real-time (onSnapshot) อัตโนมัติแล้ว'
+                      ? 'เชื่อมต่อ Firebase Cloud Firestore แบบ Real-time แล้ว (คลิกเพื่อซิงค์และตรวจสอบรายการจองที่ยกเลิกล่าสุดทันที)'
                       : effectiveStatusMode === 'connecting'
-                      ? 'ออนไลน์แล้ว กำลังเชื่อมต่อ Firebase Cloud Firestore...'
+                      ? 'ออนไลน์แล้ว กำลังเชื่อมต่อ Firebase Cloud Firestore... (คลิกเพื่อซิงค์ตรวจสอบรายการยกเลิก)'
                       : effectiveStatusMode === 'server'
-                      ? 'ออนไลน์ผ่าน Server API แล้ว (ยังไม่ได้ล็อกอิน Firebase Auth — คลิกเพื่อเข้าสู่ระบบ Google สำหรับ Cloud Firestore Real-time)'
+                      ? 'ออนไลน์ผ่าน Server API แล้ว (คลิกเพื่อซิงค์รายการล่าสุดหรือเข้าสู่ระบบ Google)'
                       : effectiveStatusMode === 'auth_required'
                       ? 'ออนไลน์แล้ว แต่ยังไม่ได้ล็อกอิน Firebase Auth (คลิกเพื่อเชื่อมต่อ Google สำหรับซิงก์ Cloud Firestore)'
                       : effectiveStatusMode === 'permission_denied'

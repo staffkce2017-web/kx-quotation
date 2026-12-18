@@ -115,6 +115,7 @@ import {
   buildBookingPrefillQuotation,
   mergeLatestBookingIntoExistingQuotation,
   hasSyncableBookingContent,
+  doesBookingCriteriaMatchQuotation,
 } from '../utils/bookingParams';
 import { generateQuotationPdfBase64 } from '../utils/pdfExport';
 import {
@@ -3087,20 +3088,12 @@ export const QuotationEditor: React.FC<QuotationEditorProps> = ({
       (initialQuotation?.bookingId ||
         initialQuotation?.bookingCode ||
         initialQuotation?.confirmationNumber)
-        ? quotations.find(
-            (q) =>
-              (initialQuotation.bookingId &&
-                (q.bookingId === initialQuotation.bookingId ||
-                  q.bookingCode === initialQuotation.bookingId ||
-                  q.confirmationNumber === initialQuotation.bookingId)) ||
-              (initialQuotation.bookingCode &&
-                (q.bookingCode === initialQuotation.bookingCode ||
-                  q.bookingId === initialQuotation.bookingCode ||
-                  q.confirmationNumber === initialQuotation.bookingCode)) ||
-              (initialQuotation.confirmationNumber &&
-                (q.confirmationNumber === initialQuotation.confirmationNumber ||
-                  q.bookingCode === initialQuotation.confirmationNumber ||
-                  q.bookingId === initialQuotation.confirmationNumber))
+        ? quotations.find((q) =>
+            doesBookingCriteriaMatchQuotation(q, {
+              bookingId: initialQuotation.bookingId,
+              bookingCode: initialQuotation.bookingCode,
+              confirmationNumber: initialQuotation.confirmationNumber,
+            })
           )
         : undefined,
     [

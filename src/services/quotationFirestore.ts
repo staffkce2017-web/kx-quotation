@@ -49,6 +49,8 @@ import {
   filterQuotationsAgainstTombstones,
   hasExplicitCancelledBookingMarker,
   purgeTombstonedAndCancelledLocalCaches,
+  doesBookingCriteriaMatchQuotation,
+  doesRecordOrQuotationMatchDeleteCriteria,
 } from '../utils/bookingParams';
 import { compactSignatureDataUrl } from '../utils/signatureProcessor';
 import {
@@ -323,7 +325,7 @@ export async function fetchServerDeletedTombstones(
   if (!forceRefresh && serverTombstonesCache && serverTombstonesCache.expiresAt > now) {
     return serverTombstonesCache.items;
   }
-  if (!forceRefresh && serverTombstonesInFlight) {
+  if (serverTombstonesInFlight) {
     return serverTombstonesInFlight;
   }
 
@@ -341,6 +343,7 @@ export async function fetchServerDeletedTombstones(
         lastServerDeletedTombstones = list;
         if (list.length > 0) {
           recordPersistedTombstones(list);
+          findSourceCache.clear();
         }
         serverTombstonesCache = {
           expiresAt: Date.now() + SERVER_TOMBSTONES_TTL_MS,
@@ -357,6 +360,57 @@ export async function fetchServerDeletedTombstones(
   })();
 
   return serverTombstonesInFlight;
+}
+
+let firestoreCancelledScanInFlight: Promise<QuotationDeleteNotification[]> | null = null;
+
+/**
+ * Lightweight client-side Firestore scan (zero Vercel Fast Origin Transfer) used on explicit
+ * user-triggered "ซิงค์เรียลไทม์" checks to detect any bookingQuotations doc explicitly marked cancelled.
+ */
+export async function fetchCancelledBookingMarkersFromFirestore(): Promise<QuotationDeleteNotification[]> {
+  if (!auth.currentUser) return [];
+  if (firestoreCancelledScanInFlight) return firestoreCancelledScanInFlight;
+
+  firestoreCancelledScanInFlight = (async () => {
+    try {
+      const snap = await runWithFirestoreTimeout(
+        getDocs(query(collection(db, BOOKING_QUOTATIONS_COLLECTION), limit(200))),
+        2500
+      );
+      if (!snap) return [];
+      const found: QuotationDeleteNotification[] = [];
+      snap.forEach((d) => {
+        const data = d.data() as Record<string, any> | undefined;
+        if (!data) return;
+        if (hasExplicitCancelledBookingMarker(data)) {
+          const parsed = parseQuotationDeleteNotification(data);
+          found.push(
+            parsed || {
+              quotationId: typeof data.quotationId === 'string' ? data.quotationId : undefined,
+              bookingId: typeof data.bookingId === 'string' ? data.bookingId : d.id,
+              bookingCode: typeof data.bookingCode === 'string' ? data.bookingCode : undefined,
+              confirmationNumber:
+                typeof data.confirmationNumber === 'string' ? data.confirmationNumber : undefined,
+              quotationNumber: isRealQuotationNumberToken(data.quotationNumber || data.quoteNumber)
+                ? String(data.quotationNumber || data.quoteNumber).trim()
+                : undefined,
+              customerName: typeof data.customerName === 'string' ? data.customerName : undefined,
+              jobTitle: typeof data.jobTitle === 'string' ? data.jobTitle : undefined,
+              reason: 'booking_cancelled',
+            }
+          );
+        }
+      });
+      return found;
+    } catch {
+      return [];
+    } finally {
+      firestoreCancelledScanInFlight = null;
+    }
+  })();
+
+  return firestoreCancelledScanInFlight;
 }
 
 type FindQuotationResult = {
@@ -1765,21 +1819,7 @@ export async function findQuotationAcrossAllSources(
           snap.forEach((d) => {
             const rec = d.data() as BookingQuotationRecord;
             if (!rec) return;
-            const recMatch =
-              (cleanQuoteId && normalizeLookupToken(rec.quotationId) === normalizeLookupToken(cleanQuoteId)) ||
-              (cleanBookingId && normalizeLookupToken(rec.bookingId) === normalizeLookupToken(cleanBookingId)) ||
-              (cleanBookingCode &&
-                (normalizeLookupToken(rec.bookingCode) === normalizeLookupToken(cleanBookingCode) ||
-                  normalizeLookupToken(rec.confirmationNumber) === normalizeLookupToken(cleanBookingCode) ||
-                  normalizeLookupToken(rec.bookingId) === normalizeLookupToken(cleanBookingCode))) ||
-              (cleanConfirm &&
-                (normalizeLookupToken(rec.confirmationNumber) === normalizeLookupToken(cleanConfirm) ||
-                  normalizeLookupToken(rec.bookingCode) === normalizeLookupToken(cleanConfirm) ||
-                  normalizeLookupToken(rec.bookingId) === normalizeLookupToken(cleanConfirm))) ||
-              (cleanQuoteNum &&
-                normalizeQuoteNumberToken(rec.quotationNumber || rec.quoteNumber) ===
-                  normalizeQuoteNumberToken(cleanQuoteNum));
-            if (recMatch) {
+            if (doesBookingCriteriaMatchQuotation(rec, normalizedCriteria)) {
               pushRemoteRecord(rec);
               if (rec.quotationId) matchedRecordIdsToHydrate.push(rec.quotationId);
             }
@@ -1801,6 +1841,24 @@ export async function findQuotationAcrossAllSources(
     }
 
     bestRemote = pickBestRemote();
+  }
+
+  if (!bestRemote && !bookingCancelledOrDeleted && hasPrimaryKey && activeTombstones.length > 0) {
+    const matchedTombstone = activeTombstones.find((t) =>
+      doesRecordOrQuotationMatchDeleteCriteria(
+        {
+          id: normalizedCriteria.quoteId,
+          quoteNumber: normalizedCriteria.quotationNumber,
+          bookingId: normalizedCriteria.bookingId,
+          bookingCode: normalizedCriteria.bookingCode,
+          confirmationNumber: normalizedCriteria.confirmationNumber,
+        },
+        t
+      )
+    );
+    if (matchedTombstone) {
+      bookingCancelledOrDeleted = matchedTombstone;
+    }
   }
 
   if (bookingCancelledOrDeleted) {
@@ -1952,13 +2010,14 @@ export async function deleteQuotationDocOnlyIfAuthenticated(
     } catch {
       // non-blocking local-first cleanup
     }
-    const keysToClean = Array.from(
-      new Set(
-        [bookingId, bookingCode, confirmationNumber]
-          .filter((v): v is string => Boolean(v && v.trim()))
-          .map((v) => sanitizeDocId(v))
-      )
-    );
+    const rawKeys = [bookingId, bookingCode, confirmationNumber]
+      .filter((v): v is string => Boolean(v && v.trim()))
+      .flatMap((v) => {
+        const trimmed = v.trim();
+        const strippedPrefix = trimmed.replace(/^(confirmation|confirm|booking|book|reservation|res|cf|bk|ref)-+/i, '');
+        return strippedPrefix && strippedPrefix !== trimmed ? [trimmed, strippedPrefix] : [trimmed];
+      });
+    const keysToClean = Array.from(new Set(rawKeys.map((v) => sanitizeDocId(v)))).slice(0, 8);
     for (const keyId of keysToClean) {
       try {
         await deleteDoc(doc(db, BOOKING_QUOTATIONS_COLLECTION, keyId));

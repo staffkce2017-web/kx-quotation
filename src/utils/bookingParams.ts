@@ -912,17 +912,48 @@ export function parseBookingParamsFromSearch(
   const cateringRequestedVal =
     parseBooleanValue(sp.get('cateringRequested') ?? sp.get('catering_requested') ?? cateringObj?.requested);
 
+  const isDeleteMode = mode === 'delete';
+  const isBookingLikeGenericId = Boolean(
+    rawGenericId &&
+      !/^(?:quote|url|rec)[-_]/i.test(rawGenericId) &&
+      !isStandardQuotationNumberFormat(rawGenericId)
+  );
   const directParams: BookingPrefillParams = {
     bookingId:
       getFirst(['bookingId', 'booking_id'], 128) ||
       rawBookingScalar ||
-      (rawGenericId && /^bk[-_]/i.test(rawGenericId) ? rawGenericId : undefined),
+      (rawGenericId && (/^bk[-_]/i.test(rawGenericId) || (isDeleteMode && isBookingLikeGenericId))
+        ? rawGenericId
+        : undefined),
     bookingCode: getFirst(
-      ['bookingCode', 'booking_code', 'bookingRef', 'booking_ref', 'refCode', 'ref_code', 'referenceNumber', 'reference_number'],
+      [
+        'bookingCode',
+        'booking_code',
+        'bookingRef',
+        'booking_ref',
+        'refCode',
+        'ref_code',
+        'referenceNumber',
+        'reference_number',
+        'bookingKey',
+        'booking_key',
+        ...(isDeleteMode ? ['code', 'ref'] : []),
+      ],
       128
     ),
     confirmationNumber: getFirst(
-      ['confirmationNumber', 'confirmation_number', 'confirmNo', 'confirm_no', 'bookingNo', 'booking_no', 'bookingNumber', 'booking_number'],
+      [
+        'confirmationNumber',
+        'confirmation_number',
+        'confirmNo',
+        'confirm_no',
+        'confirmCode',
+        'confirm_code',
+        'bookingNo',
+        'booking_no',
+        'bookingNumber',
+        'booking_number',
+      ],
       128
     ),
     quoteNumber: getFirst(
@@ -2375,7 +2406,7 @@ export function loadPendingBookingPrefillFromLocalStorage(
 ): BookingPrefillParams | null {
   if (typeof window === 'undefined' || !window.localStorage) return null;
   const cleanKey = (bookingIdOrConfirm || '').trim();
-  const cleanKeyLower = cleanKey.toLowerCase();
+  const cleanKeySet = new Set(extractNormalizedBookingKeys(cleanKey));
   const keysToTry = [
     ...(cleanKey
       ? [
@@ -2434,15 +2465,13 @@ export function loadPendingBookingPrefillFromLocalStorage(
 
       // Strictly avoid merging a generic/latest handoff from a different or unspecified booking
       if (cleanKey) {
-        const parsedTokens = [
+        const parsedTokens = collectNormalizedBookingKeySet(
           parsed.bookingId,
           parsed.bookingCode,
           parsed.confirmationNumber,
-          parsed.quoteNumber,
-        ]
-          .map((t) => (t || '').trim().toLowerCase())
-          .filter(Boolean);
-        if (!parsedTokens.includes(cleanKeyLower)) {
+          parsed.quoteNumber
+        );
+        if (!hasSetOverlap(cleanKeySet, parsedTokens)) {
           continue;
         }
       }
@@ -4321,6 +4350,7 @@ export function loadBookingQuotationFromLocalStorage(
 ): BookingQuotationRecord | null {
   if (typeof window === 'undefined' || !window.localStorage || !key.trim()) return null;
   const cleanKey = key.trim();
+  const targetKeySet = new Set(extractNormalizedBookingKeys(cleanKey));
 
   try {
     const direct = window.localStorage.getItem(`${KX_BOOKING_QUOTATION_PREFIX}${cleanKey}`);
@@ -4340,6 +4370,7 @@ export function loadBookingQuotationFromLocalStorage(
     const rawMap = window.localStorage.getItem(KX_BOOKING_QUOTATIONS_MAP_KEY);
     if (rawMap) {
       const map = JSON.parse(rawMap) as Record<string, BookingQuotationRecord>;
+      let mapChanged = false;
       if (map[cleanKey]) {
         if (isLocalBookingRecordBlocked(map[cleanKey])) {
           delete map[cleanKey];
@@ -4347,6 +4378,32 @@ export function loadBookingQuotationFromLocalStorage(
         } else {
           return map[cleanKey];
         }
+      }
+      // Fallback: match prefix-normalized booking keys (e.g. KX-8650 <-> CF-KX-8650 <-> 8650)
+      for (const [entryKey, rec] of Object.entries(map)) {
+        if (!rec) continue;
+        if (isLocalBookingRecordBlocked(rec)) {
+          delete map[entryKey];
+          mapChanged = true;
+          continue;
+        }
+        const recKeySet = collectNormalizedBookingKeySet(
+          entryKey,
+          rec.bookingId,
+          rec.bookingCode,
+          rec.confirmationNumber,
+          rec.quotationNumber,
+          rec.quoteNumber
+        );
+        if (hasSetOverlap(targetKeySet, recKeySet)) {
+          if (mapChanged) {
+            window.localStorage.setItem(KX_BOOKING_QUOTATIONS_MAP_KEY, JSON.stringify(map));
+          }
+          return rec;
+        }
+      }
+      if (mapChanged) {
+        window.localStorage.setItem(KX_BOOKING_QUOTATIONS_MAP_KEY, JSON.stringify(map));
       }
     }
   } catch {
@@ -4367,22 +4424,46 @@ export function deleteBookingQuotationFromLocalStorage(
 ): void {
   if (typeof window === 'undefined' || !window.localStorage) return;
 
-  const keys = Array.from(
-    new Set([bookingId, bookingCode, confirmationNumber].filter((v): v is string => Boolean(v && v.trim())))
-  );
+  const targetKeysSet = collectNormalizedBookingKeySet(bookingId, bookingCode, confirmationNumber);
+  const normQId = normalizeLookupToken(quotationId);
 
-  for (const k of keys) {
+  const cleanStorage = (storage: Storage) => {
     try {
-      const raw = window.localStorage.getItem(`${KX_BOOKING_QUOTATION_PREFIX}${k}`);
-      if (raw) {
-        const parsed = JSON.parse(raw) as BookingQuotationRecord;
-        if (!quotationId || parsed.quotationId === quotationId) {
-          window.localStorage.removeItem(`${KX_BOOKING_QUOTATION_PREFIX}${k}`);
+      const storageKeys: string[] = [];
+      for (let i = 0; i < storage.length; i++) {
+        const k = storage.key(i);
+        if (k && k.startsWith(KX_BOOKING_QUOTATION_PREFIX)) storageKeys.push(k);
+      }
+      for (const fullKey of storageKeys) {
+        try {
+          const raw = storage.getItem(fullKey);
+          if (!raw) continue;
+          const parsed = JSON.parse(raw) as BookingQuotationRecord;
+          const parsedQId = normalizeLookupToken(parsed?.quotationId || parsed?.quotationData?.id);
+          const parsedBookingKeys = collectNormalizedBookingKeySet(
+            fullKey.slice(KX_BOOKING_QUOTATION_PREFIX.length),
+            parsed?.bookingId,
+            parsed?.bookingCode,
+            parsed?.confirmationNumber
+          );
+          if (
+            (normQId && parsedQId === normQId) ||
+            (targetKeysSet.size > 0 && hasSetOverlap(targetKeysSet, parsedBookingKeys))
+          ) {
+            storage.removeItem(fullKey);
+          }
+        } catch {
+          // ignore
         }
       }
     } catch {
       // ignore
     }
+  };
+
+  cleanStorage(window.localStorage);
+  if (typeof window.sessionStorage !== 'undefined') {
+    cleanStorage(window.sessionStorage);
   }
 
   try {
@@ -4391,7 +4472,17 @@ export function deleteBookingQuotationFromLocalStorage(
       const map = JSON.parse(rawMap) as Record<string, BookingQuotationRecord>;
       let changed = false;
       for (const [k, rec] of Object.entries(map)) {
-        if (rec?.quotationId === quotationId) {
+        const recQId = normalizeLookupToken(rec?.quotationId || rec?.quotationData?.id);
+        const recKeys = collectNormalizedBookingKeySet(
+          k,
+          rec?.bookingId,
+          rec?.bookingCode,
+          rec?.confirmationNumber
+        );
+        if (
+          (normQId && recQId === normQId) ||
+          (targetKeysSet.size > 0 && hasSetOverlap(targetKeysSet, recKeys))
+        ) {
           delete map[k];
           changed = true;
         }
@@ -4431,11 +4522,13 @@ let cachedTombstones: PersistedQuotationTombstone[] = [];
 function buildTombstoneKey(entry: Partial<QuotationDeleteNotification>): string {
   return [
     normalizeLookupToken(entry.quotationId),
-    normalizeLookupToken(entry.bookingId),
-    normalizeLookupToken(entry.bookingCode),
-    normalizeLookupToken(entry.confirmationNumber),
+    normalizeBookingKey(entry.bookingId),
+    normalizeBookingKey(entry.bookingCode),
+    normalizeBookingKey(entry.confirmationNumber),
     entry.quotationNumber && isRealQuotationNumberToken(entry.quotationNumber)
-      ? normalizeQuoteNumberToken(entry.quotationNumber)
+      ? isStandardQuotationNumberFormat(entry.quotationNumber)
+        ? normalizeQuoteNumberToken(entry.quotationNumber)
+        : normalizeBookingKey(entry.quotationNumber)
       : '',
   ].join('|');
 }
@@ -4553,8 +4646,10 @@ export function clearPersistedTombstonesForSavedQuotation(q: {
   if (current.length === 0) return;
 
   const qId = normalizeLookupToken(q.id);
-  const qBookingTokens = new Set(
-    [q.bookingId, q.bookingCode, q.confirmationNumber].map((v) => normalizeLookupToken(v)).filter(Boolean)
+  const qBookingTokens = collectNormalizedBookingKeySet(
+    q.bookingId,
+    q.bookingCode,
+    q.confirmationNumber
   );
   const qNum =
     q.quoteNumber && isRealQuotationNumberToken(q.quoteNumber)
@@ -4565,16 +4660,18 @@ export function clearPersistedTombstonesForSavedQuotation(q: {
   const next: PersistedQuotationTombstone[] = [];
   for (const t of current) {
     const tId = normalizeLookupToken(t.quotationId);
-    const tBookingTokens = [t.bookingId, t.bookingCode, t.confirmationNumber]
-      .map((v) => normalizeLookupToken(v))
-      .filter(Boolean);
+    const tBookingTokens = collectNormalizedBookingKeySet(
+      t.bookingId,
+      t.bookingCode,
+      t.confirmationNumber
+    );
     const tNum =
       t.quotationNumber && isRealQuotationNumberToken(t.quotationNumber)
         ? normalizeQuoteNumberToken(t.quotationNumber)
         : '';
 
     const sameId = Boolean(qId && tId && qId === tId);
-    const sameBooking = tBookingTokens.some((tok) => qBookingTokens.has(tok));
+    const sameBooking = hasSetOverlap(qBookingTokens, tBookingTokens);
     if (sameId || sameBooking) {
       // Exact same quotation or booking was intentionally recreated/saved -> clear tombstone
       changed = true;
@@ -4696,40 +4793,61 @@ export function isQuotationBlockedByTombstone(
   // Prevent reused freed quoteNumber from blocking a distinct quotation/booking
   const itemId = normalizeLookupToken(item.id || item.quotationId);
   const tombId = normalizeLookupToken(tombstone.quotationId);
-  const itemBookingId = normalizeLookupToken(item.bookingId);
-  const itemBookingCode = normalizeLookupToken(item.bookingCode);
-  const itemConfirm = normalizeLookupToken(item.confirmationNumber);
-  const tombBookingId = normalizeLookupToken(tombstone.bookingId);
-  const tombBookingCode = normalizeLookupToken(tombstone.bookingCode);
-  const tombConfirm = normalizeLookupToken(tombstone.confirmationNumber);
+  const itemBookingIdSet = new Set(extractNormalizedBookingKeys(item.bookingId));
+  const itemBookingCodeSet = new Set(extractNormalizedBookingKeys(item.bookingCode));
+  const itemConfirmSet = new Set(extractNormalizedBookingKeys(item.confirmationNumber));
+  const tombBookingIdSet = new Set(extractNormalizedBookingKeys(tombstone.bookingId));
+  const tombBookingCodeSet = new Set(extractNormalizedBookingKeys(tombstone.bookingCode));
+  const tombConfirmSet = new Set(extractNormalizedBookingKeys(tombstone.confirmationNumber));
 
-  const itemBookingSet = new Set([itemBookingId, itemBookingCode, itemConfirm].filter(Boolean));
-  const tombBookingTokens = [tombBookingId, tombBookingCode, tombConfirm].filter(Boolean);
-  const hasBookingOverlap = tombBookingTokens.some((tok) => itemBookingSet.has(tok));
-
+  const rawItemQuoteNum = (item.quoteNumber || item.quotationNumber || '').trim();
   const itemQuoteNum =
-    item.quoteNumber && isRealQuotationNumberToken(item.quoteNumber)
-      ? normalizeQuoteNumberToken(item.quoteNumber)
-      : item.quotationNumber && isRealQuotationNumberToken(item.quotationNumber)
-      ? normalizeQuoteNumberToken(item.quotationNumber)
+    rawItemQuoteNum && isRealQuotationNumberToken(rawItemQuoteNum)
+      ? normalizeQuoteNumberToken(rawItemQuoteNum)
       : '';
+  const rawTombQuoteNum = (tombstone.quotationNumber || '').trim();
   const tombQuoteNum =
-    tombstone.quotationNumber && isRealQuotationNumberToken(tombstone.quotationNumber)
-      ? normalizeQuoteNumberToken(tombstone.quotationNumber)
+    rawTombQuoteNum && isRealQuotationNumberToken(rawTombQuoteNum)
+      ? normalizeQuoteNumberToken(rawTombQuoteNum)
       : '';
   const hasQuoteNumOverlap = Boolean(itemQuoteNum && tombQuoteNum && itemQuoteNum === tombQuoteNum);
+
+  const itemBookingSet = collectNormalizedBookingKeySet(
+    item.bookingId,
+    item.bookingCode,
+    item.confirmationNumber,
+    rawItemQuoteNum && !isStandardQuotationNumberFormat(rawItemQuoteNum) ? rawItemQuoteNum : undefined
+  );
+  const tombBookingSet = collectNormalizedBookingKeySet(
+    tombstone.bookingId,
+    tombstone.bookingCode,
+    tombstone.confirmationNumber,
+    rawTombQuoteNum && !isStandardQuotationNumberFormat(rawTombQuoteNum) ? rawTombQuoteNum : undefined,
+    tombstone.quotationId &&
+      !/^(?:quote|url|rec)[-_]/i.test(tombstone.quotationId) &&
+      !isStandardQuotationNumberFormat(tombstone.quotationId)
+      ? tombstone.quotationId
+      : undefined
+  );
+  const hasBookingOverlap = hasSetOverlap(itemBookingSet, tombBookingSet);
 
   const hasSameFieldBookingConflict =
     !hasBookingOverlap &&
     Boolean(
-      (itemBookingId && tombBookingId && itemBookingId !== tombBookingId) ||
-        (itemBookingCode && tombBookingCode && itemBookingCode !== tombBookingCode) ||
-        (itemConfirm && tombConfirm && itemConfirm !== tombConfirm)
+      (itemBookingIdSet.size > 0 &&
+        tombBookingIdSet.size > 0 &&
+        !hasSetOverlap(itemBookingIdSet, tombBookingIdSet)) ||
+        (itemBookingCodeSet.size > 0 &&
+          tombBookingCodeSet.size > 0 &&
+          !hasSetOverlap(itemBookingCodeSet, tombBookingCodeSet)) ||
+        (itemConfirmSet.size > 0 &&
+          tombConfirmSet.size > 0 &&
+          !hasSetOverlap(itemConfirmSet, tombConfirmSet))
     );
   const hasCrossFieldDistinctBooking =
     !hasBookingOverlap &&
     itemBookingSet.size > 0 &&
-    tombBookingTokens.length > 0 &&
+    tombBookingSet.size > 0 &&
     !hasQuoteNumOverlap;
 
   if (hasSameFieldBookingConflict || hasCrossFieldDistinctBooking) {
@@ -4917,9 +5035,27 @@ export function parseQuotationDeleteNotification(
       isFalseyExistsFlag(o.calendarExists) ||
       isFalseyExistsFlag(o.calendar_exists) ||
       (isFalseyExistsFlag(o.exists) &&
-        Boolean(o.bookingId || o.booking_id || o.bookingCode || o.booking_code || o.confirmationNumber || o.confirmNo)) ||
+        Boolean(
+          o.bookingId ||
+            o.booking_id ||
+            o.bookingCode ||
+            o.booking_code ||
+            o.confirmationNumber ||
+            o.confirmNo ||
+            o.id ||
+            o.code
+        )) ||
       (isFalseyExistsFlag(o.found) &&
-        Boolean(o.bookingId || o.booking_id || o.bookingCode || o.booking_code || o.confirmationNumber || o.confirmNo))
+        Boolean(
+          o.bookingId ||
+            o.booking_id ||
+            o.bookingCode ||
+            o.booking_code ||
+            o.confirmationNumber ||
+            o.confirmNo ||
+            o.id ||
+            o.code
+        ))
   );
 
   const hasCancelledOrMissingStatus = markerTokens.some((t) =>
@@ -4932,21 +5068,59 @@ export function parseQuotationDeleteNotification(
 
   if (!hasDeleteEvent) return null;
 
-  const quotationId = pickStr(['quotationId', 'quotation_id', 'quoteId', 'quote_id'], 128);
   const genericId = pickStr(['id'], 128);
+  const isQuoteStyleId = Boolean(
+    genericId && (/^(?:quote|url|rec)[-_]/i.test(genericId) || isStandardQuotationNumberFormat(genericId))
+  );
+  const quotationId =
+    pickStr(['quotationId', 'quotation_id', 'quoteId', 'quote_id'], 128) ||
+    (genericId && /^quote[-_]/i.test(genericId) ? genericId : undefined);
   const bookingId =
     pickStr(['bookingId', 'booking_id'], 128) ||
-    (genericId && /^bk[-_]/i.test(genericId) ? genericId : undefined);
+    (genericId && !isQuoteStyleId ? genericId : undefined);
   const bookingCode = pickStr(
-    ['bookingCode', 'booking_code', 'bookingRef', 'booking_ref', 'refCode', 'ref_code'],
+    [
+      'bookingCode',
+      'booking_code',
+      'bookingRef',
+      'booking_ref',
+      'refCode',
+      'ref_code',
+      'bookingKey',
+      'booking_key',
+      'referenceNumber',
+      'reference_number',
+      'code',
+      'ref',
+    ],
     128
   );
   const confirmationNumber = pickStr(
-    ['confirmationNumber', 'confirmation_number', 'confirmNo', 'confirm_no', 'bookingNumber', 'booking_number'],
+    [
+      'confirmationNumber',
+      'confirmation_number',
+      'confirmNo',
+      'confirm_no',
+      'confirmCode',
+      'confirm_code',
+      'bookingNo',
+      'booking_no',
+      'bookingNumber',
+      'booking_number',
+    ],
     128
   );
   const rawQuoteNo = pickStr(
-    ['quotationNumber', 'quotation_number', 'quoteNumber', 'quote_number', 'quotationNo', 'quoteNo'],
+    [
+      'quotationNumber',
+      'quotation_number',
+      'quoteNumber',
+      'quote_number',
+      'quotationNo',
+      'quotation_no',
+      'quoteNo',
+      'quote_no',
+    ],
     128
   );
   const quotationNumber =
@@ -4973,11 +5147,13 @@ export function parseQuotationDeleteNotification(
 function normalizeDeleteSignature(n: QuotationDeleteNotification): string {
   return [
     normalizeLookupToken(n.quotationId),
-    normalizeLookupToken(n.bookingId),
-    normalizeLookupToken(n.bookingCode),
-    normalizeLookupToken(n.confirmationNumber),
+    normalizeBookingKey(n.bookingId),
+    normalizeBookingKey(n.bookingCode),
+    normalizeBookingKey(n.confirmationNumber),
     n.quotationNumber && isRealQuotationNumberToken(n.quotationNumber)
-      ? normalizeQuoteNumberToken(n.quotationNumber)
+      ? isStandardQuotationNumberFormat(n.quotationNumber)
+        ? normalizeQuoteNumberToken(n.quotationNumber)
+        : normalizeBookingKey(n.quotationNumber)
       : '',
   ].join('|');
 }
@@ -4999,8 +5175,7 @@ function buildActiveKeySetFromBookingEntries(entries: any[]): Set<string> {
   for (const entry of entries) {
     if (!entry) continue;
     if (typeof entry === 'string') {
-      const tok = normalizeLookupToken(entry);
-      if (tok) active.add(tok);
+      for (const tok of extractNormalizedBookingKeys(entry)) active.add(tok);
       continue;
     }
     if (typeof entry !== 'object') continue;
@@ -5016,11 +5191,15 @@ function buildActiveKeySetFromBookingEntries(entries: any[]): Set<string> {
       entry.confirmation_number,
       entry.confirmNo,
       entry.confirm_no,
+      entry.bookingNo,
+      entry.booking_no,
+      entry.code,
+      entry.ref,
       entry.id,
     ];
     for (const k of keys) {
       if (typeof k === 'string' && k.trim()) {
-        active.add(normalizeLookupToken(k));
+        for (const tok of extractNormalizedBookingKeys(k)) active.add(tok);
       }
     }
   }
@@ -5039,11 +5218,13 @@ export function buildOrphanBookingDeleteNotifications(
   const out: QuotationDeleteNotification[] = [];
   for (const q of activeQuotations) {
     if (!q) continue;
-    const keys = [q.bookingId, q.bookingCode, q.confirmationNumber]
-      .map((k) => normalizeLookupToken(k))
-      .filter(Boolean);
-    if (keys.length === 0) continue; // Standalone manual quotations are never auto-removed
-    const stillExists = keys.some((k) => activeBookingKeySet.has(k));
+    const keySet = collectNormalizedBookingKeySet(
+      q.bookingId,
+      q.bookingCode,
+      q.confirmationNumber
+    );
+    if (keySet.size === 0) continue; // Standalone manual quotations are never auto-removed
+    const stillExists = hasSetOverlap(keySet, activeBookingKeySet);
     if (!stillExists) {
       out.push({
         quotationId: q.id,
@@ -5310,30 +5491,51 @@ export function doesRecordOrQuotationMatchDeleteCriteria(
   if (itemId && matchedIds.has(itemId)) return true;
 
   const targetQuoteId = normalizeLookupToken(criteria.quotationId);
-  const targetBookingId = normalizeLookupToken(criteria.bookingId);
-  const targetBookingCode = normalizeLookupToken(criteria.bookingCode);
-  const targetConfirm = normalizeLookupToken(criteria.confirmationNumber);
-  const targetQuoteNum =
-    criteria.quotationNumber && isRealQuotationNumberToken(criteria.quotationNumber)
-      ? normalizeQuoteNumberToken(criteria.quotationNumber)
-      : '';
+  const rawTargetQuoteNum = (criteria.quotationNumber || '').trim();
+  const targetQuoteNum = isRealQuotationNumberToken(rawTargetQuoteNum)
+    ? normalizeQuoteNumberToken(rawTargetQuoteNum)
+    : '';
 
-  if (!targetQuoteId && !targetBookingId && !targetBookingCode && !targetConfirm && !targetQuoteNum) {
+  const targetBookingIdSet = new Set(extractNormalizedBookingKeys(criteria.bookingId));
+  const targetBookingCodeSet = new Set(extractNormalizedBookingKeys(criteria.bookingCode));
+  const targetConfirmSet = new Set(extractNormalizedBookingKeys(criteria.confirmationNumber));
+
+  if (
+    !targetQuoteId &&
+    targetBookingIdSet.size === 0 &&
+    targetBookingCodeSet.size === 0 &&
+    targetConfirmSet.size === 0 &&
+    !targetQuoteNum
+  ) {
     return false;
   }
 
-  const itemBookingId = normalizeLookupToken(item.bookingId);
-  const itemBookingCode = normalizeLookupToken(item.bookingCode);
-  const itemConfirm = normalizeLookupToken(item.confirmationNumber);
+  const itemBookingIdSet = new Set(extractNormalizedBookingKeys(item.bookingId));
+  const itemBookingCodeSet = new Set(extractNormalizedBookingKeys(item.bookingCode));
+  const itemConfirmSet = new Set(extractNormalizedBookingKeys(item.confirmationNumber));
   const rawItemQuoteNum = (item.quoteNumber || item.quotationNumber || '').trim();
   const itemQuoteNum = isRealQuotationNumberToken(rawItemQuoteNum)
     ? normalizeQuoteNumberToken(rawItemQuoteNum)
     : '';
 
-  const targetBookingTokens = new Set([targetBookingId, targetBookingCode, targetConfirm].filter(Boolean));
-  const itemBookingTokens = new Set([itemBookingId, itemBookingCode, itemConfirm].filter(Boolean));
-  const hasBookingTokenOverlap =
-    Array.from(targetBookingTokens).some((tok) => itemBookingTokens.has(tok));
+  const targetBookingTokens = collectNormalizedBookingKeySet(
+    criteria.bookingId,
+    criteria.bookingCode,
+    criteria.confirmationNumber,
+    rawTargetQuoteNum && !isStandardQuotationNumberFormat(rawTargetQuoteNum) ? rawTargetQuoteNum : undefined,
+    criteria.quotationId &&
+      !/^(?:quote|url|rec)[-_]/i.test(criteria.quotationId) &&
+      !isStandardQuotationNumberFormat(criteria.quotationId)
+      ? criteria.quotationId
+      : undefined
+  );
+  const itemBookingTokens = collectNormalizedBookingKeySet(
+    item.bookingId,
+    item.bookingCode,
+    item.confirmationNumber,
+    rawItemQuoteNum && !isStandardQuotationNumberFormat(rawItemQuoteNum) ? rawItemQuoteNum : undefined
+  );
+  const hasBookingTokenOverlap = hasSetOverlap(targetBookingTokens, itemBookingTokens);
   const hasQuoteNumMatch = Boolean(targetQuoteNum && itemQuoteNum && itemQuoteNum === targetQuoteNum);
   const hasQuoteIdMatch = Boolean(
     targetQuoteId &&
@@ -5351,31 +5553,28 @@ export function doesRecordOrQuotationMatchDeleteCriteria(
   ) {
     return false;
   }
-  // 2) When there is NO overlap on bookingId/bookingCode/confirmationNumber and NO quotationId match
+  // 2) When there is NO overlap on normalized booking tokens and NO quotationId match
   //    (e.g. matching purely via a reused quotationNumber), strictly block differing booking identifiers
   if (!hasBookingTokenOverlap && !hasQuoteIdMatch) {
     if (
-      targetBookingCode &&
-      itemBookingCode &&
-      itemBookingCode !== targetBookingCode &&
-      !targetBookingTokens.has(itemBookingCode)
+      targetBookingCodeSet.size > 0 &&
+      itemBookingCodeSet.size > 0 &&
+      !hasSetOverlap(targetBookingTokens, itemBookingCodeSet)
     ) {
       return false;
     }
     if (
-      targetConfirm &&
-      itemConfirm &&
-      itemConfirm !== targetConfirm &&
-      !targetBookingTokens.has(itemConfirm)
+      targetConfirmSet.size > 0 &&
+      itemConfirmSet.size > 0 &&
+      !hasSetOverlap(targetBookingTokens, itemConfirmSet)
     ) {
       return false;
     }
     if (
-      targetBookingId &&
-      itemBookingId &&
-      itemBookingId !== targetBookingId &&
-      !targetBookingTokens.has(itemBookingId) &&
-      !itemBookingTokens.has(targetBookingId)
+      targetBookingIdSet.size > 0 &&
+      itemBookingIdSet.size > 0 &&
+      !hasSetOverlap(targetBookingTokens, itemBookingIdSet) &&
+      !hasSetOverlap(targetBookingIdSet, itemBookingTokens)
     ) {
       return false;
     }
@@ -5608,7 +5807,7 @@ export function purgeTombstonedAndCancelledLocalCaches(
 }
 
 /**
- * Remove only quotations and booking-linked records strictly matching `criteria` across localStorage.
+ * Remove only quotations and booking-linked records strictly matching `criteria` across localStorage and sessionStorage.
  * Leaves all unrelated bookings intact and performs zero network requests.
  */
 export function deleteQuotationRecordsLocallyByCriteria(
@@ -5635,142 +5834,172 @@ export function deleteQuotationRecordsLocallyByCriteria(
     'kx_quotations_realtime_cache',
   ];
 
-  // First pass: collect matching IDs from quotation lists & booking map
-  for (const key of listKeys) {
-    try {
-      const raw = window.localStorage.getItem(key);
-      if (!raw) continue;
-      const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) continue;
-      const kept: Quotation[] = [];
-      let changed = false;
-      for (const q of parsed as Quotation[]) {
-        if (q && doesRecordOrQuotationMatchDeleteCriteria(q, criteria, matchedIdSet)) {
-          removedQuotations.push(q);
-          if (q.id) matchedIdSet.add(normalizeLookupToken(q.id));
-          changed = true;
-        } else {
-          kept.push(q);
-        }
-      }
-      if (changed) {
-        window.localStorage.setItem(key, JSON.stringify(kept));
-      }
-    } catch {
-      // ignore
-    }
+  const storages: Storage[] = [window.localStorage];
+  if (typeof window.sessionStorage !== 'undefined') {
+    storages.push(window.sessionStorage);
   }
 
-  // Clean booking map
-  try {
-    const rawMap = window.localStorage.getItem(KX_BOOKING_QUOTATIONS_MAP_KEY);
-    if (rawMap) {
-      const map = JSON.parse(rawMap) as Record<string, BookingQuotationRecord>;
-      let changed = false;
-      for (const [k, rec] of Object.entries(map)) {
-        if (rec && doesRecordOrQuotationMatchDeleteCriteria(rec, criteria, matchedIdSet)) {
-          removedRecords.push(rec);
-          if (rec.quotationId) matchedIdSet.add(normalizeLookupToken(rec.quotationId));
-          if (rec.quotationData) removedQuotations.push(rec.quotationData);
-          delete map[k];
-          changed = true;
-        }
-      }
-      if (changed) {
-        window.localStorage.setItem(KX_BOOKING_QUOTATIONS_MAP_KEY, JSON.stringify(map));
-      }
-    }
-  } catch {
-    // ignore
-  }
-
-  // Clean per-booking keys, latest pointers, print snapshots, and matching pending prefill keys
-  try {
-    const keysToScan: string[] = [];
-    for (let i = 0; i < window.localStorage.length; i++) {
-      const k = window.localStorage.key(i);
-      if (k) keysToScan.push(k);
-    }
-
-    for (const key of keysToScan) {
-      const lowerKey = key.toLowerCase();
-      const isPerBookingQuote = key.startsWith(KX_BOOKING_QUOTATION_PREFIX);
-      const isLatestKey =
-        key === KX_LATEST_BOOKING_QUOTATION_KEY ||
-        key === LINE_OA_KX_QUOTATION_KEY ||
-        key === 'print_quotation_data';
-      const isPrefillKey =
-        lowerKey.startsWith('kx_quotation_prefill_') ||
-        lowerKey.startsWith('line_oa_kx_booking_') ||
-        lowerKey.startsWith('kx_booking_prefill_') ||
-        lowerKey.startsWith('booking_prefill_') ||
-        BOOKING_PREFILL_LOCAL_KEYS.includes(key);
-
-      if (!isPerBookingQuote && !isLatestKey && !isPrefillKey) continue;
-
-      try {
-        const raw = window.localStorage.getItem(key);
-        if (!raw) continue;
-        const parsed = JSON.parse(raw);
-        if (!parsed || typeof parsed !== 'object') continue;
-
-        if (isPrefillKey) {
-          const prefill = parseBookingPrefillFromObject(parsed);
-          const prefillIdTarget = {
-            id: prefill?.viewQuoteId,
-            quoteNumber: prefill?.quoteNumber,
-            bookingId: prefill?.bookingId,
-            bookingCode: prefill?.bookingCode,
-            confirmationNumber: prefill?.confirmationNumber,
-          };
-          if (doesRecordOrQuotationMatchDeleteCriteria(prefillIdTarget, criteria, matchedIdSet)) {
-            window.localStorage.removeItem(key);
-          }
-          continue;
-        }
-
-        const targetObj = parsed.record && typeof parsed.record === 'object' ? parsed.record : parsed;
-        if (doesRecordOrQuotationMatchDeleteCriteria(targetObj, criteria, matchedIdSet)) {
-          if (targetObj.quotationId) {
-            removedRecords.push(targetObj as BookingQuotationRecord);
-            matchedIdSet.add(normalizeLookupToken(targetObj.quotationId));
-          } else if (Array.isArray(targetObj.items)) {
-            removedQuotations.push(targetObj as Quotation);
-            if (targetObj.id) matchedIdSet.add(normalizeLookupToken(targetObj.id));
-          }
-          window.localStorage.removeItem(key);
-        }
-      } catch {
-        // ignore invalid JSON
-      }
-    }
-  } catch {
-    // ignore
-  }
-
-  // Second pass on listKeys if booking map discovered additional quotationIds
-  if (matchedIdSet.size > 0) {
+  // First pass: collect matching IDs from quotation lists & booking map across both localStorage & sessionStorage
+  for (const storage of storages) {
     for (const key of listKeys) {
       try {
-        const raw = window.localStorage.getItem(key);
+        const raw = storage.getItem(key);
         if (!raw) continue;
         const parsed = JSON.parse(raw);
         if (!Array.isArray(parsed)) continue;
         const kept: Quotation[] = [];
         let changed = false;
         for (const q of parsed as Quotation[]) {
-          if (q?.id && matchedIdSet.has(normalizeLookupToken(q.id))) {
+          if (q && doesRecordOrQuotationMatchDeleteCriteria(q, criteria, matchedIdSet)) {
             removedQuotations.push(q);
+            if (q.id) matchedIdSet.add(normalizeLookupToken(q.id));
             changed = true;
           } else {
             kept.push(q);
           }
         }
         if (changed) {
-          window.localStorage.setItem(key, JSON.stringify(kept));
+          storage.setItem(key, JSON.stringify(kept));
         }
       } catch {
         // ignore
+      }
+    }
+
+    // Clean booking map
+    try {
+      const rawMap = storage.getItem(KX_BOOKING_QUOTATIONS_MAP_KEY);
+      if (rawMap) {
+        const map = JSON.parse(rawMap) as Record<string, BookingQuotationRecord>;
+        let changed = false;
+        for (const [k, rec] of Object.entries(map)) {
+          if (!rec) continue;
+          const mapKeyProbe =
+            !rec.bookingId && !rec.bookingCode && !rec.confirmationNumber
+              ? { ...rec, bookingCode: k }
+              : rec;
+          if (
+            doesRecordOrQuotationMatchDeleteCriteria(mapKeyProbe, criteria, matchedIdSet) ||
+            (rec.quotationData &&
+              doesRecordOrQuotationMatchDeleteCriteria(rec.quotationData, criteria, matchedIdSet))
+          ) {
+            removedRecords.push(rec);
+            if (rec.quotationId) matchedIdSet.add(normalizeLookupToken(rec.quotationId));
+            if (rec.quotationData) removedQuotations.push(rec.quotationData);
+            delete map[k];
+            changed = true;
+          }
+        }
+        if (changed) {
+          storage.setItem(KX_BOOKING_QUOTATIONS_MAP_KEY, JSON.stringify(map));
+        }
+      }
+    } catch {
+      // ignore
+    }
+
+    // Clean per-booking keys, latest pointers, print snapshots, and matching pending prefill keys
+    try {
+      const keysToScan: string[] = [];
+      for (let i = 0; i < storage.length; i++) {
+        const k = storage.key(i);
+        if (k) keysToScan.push(k);
+      }
+
+      for (const key of keysToScan) {
+        const lowerKey = key.toLowerCase();
+        const isPerBookingQuote = key.startsWith(KX_BOOKING_QUOTATION_PREFIX);
+        const isLatestKey =
+          key === KX_LATEST_BOOKING_QUOTATION_KEY ||
+          key === LINE_OA_KX_QUOTATION_KEY ||
+          key === 'print_quotation_data';
+        const isPrefillKey =
+          lowerKey.startsWith('kx_quotation_prefill_') ||
+          lowerKey.startsWith('line_oa_kx_booking_') ||
+          lowerKey.startsWith('kx_booking_prefill_') ||
+          lowerKey.startsWith('booking_prefill_') ||
+          BOOKING_PREFILL_LOCAL_KEYS.includes(key);
+
+        if (!isPerBookingQuote && !isLatestKey && !isPrefillKey) continue;
+
+        try {
+          const raw = storage.getItem(key);
+          if (!raw) continue;
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object') continue;
+
+          if (isPrefillKey) {
+            const prefill = parseBookingPrefillFromObject(parsed);
+            const prefillIdTarget = {
+              id: prefill?.viewQuoteId,
+              quoteNumber: prefill?.quoteNumber,
+              bookingId: prefill?.bookingId,
+              bookingCode: prefill?.bookingCode,
+              confirmationNumber: prefill?.confirmationNumber,
+            };
+            if (doesRecordOrQuotationMatchDeleteCriteria(prefillIdTarget, criteria, matchedIdSet)) {
+              storage.removeItem(key);
+            }
+            continue;
+          }
+
+          const targetObj = parsed.record && typeof parsed.record === 'object' ? parsed.record : parsed;
+          const nestedData = targetObj.quotationData || parsed.quotationData || parsed.quotation;
+          const keySuffix = isPerBookingQuote ? key.slice(KX_BOOKING_QUOTATION_PREFIX.length) : '';
+          const probedTarget =
+            keySuffix && !targetObj.bookingId && !targetObj.bookingCode && !targetObj.confirmationNumber
+              ? { ...targetObj, bookingCode: keySuffix }
+              : targetObj;
+          if (
+            doesRecordOrQuotationMatchDeleteCriteria(probedTarget, criteria, matchedIdSet) ||
+            (nestedData &&
+              doesRecordOrQuotationMatchDeleteCriteria(nestedData, criteria, matchedIdSet))
+          ) {
+            if (targetObj.quotationId) {
+              removedRecords.push(targetObj as BookingQuotationRecord);
+              matchedIdSet.add(normalizeLookupToken(targetObj.quotationId));
+            } else if (Array.isArray(targetObj.items)) {
+              removedQuotations.push(targetObj as Quotation);
+              if (targetObj.id) matchedIdSet.add(normalizeLookupToken(targetObj.id));
+            }
+            if (nestedData && Array.isArray(nestedData.items)) {
+              removedQuotations.push(nestedData as Quotation);
+              if (nestedData.id) matchedIdSet.add(normalizeLookupToken(nestedData.id));
+            }
+            storage.removeItem(key);
+          }
+        } catch {
+          // ignore invalid JSON
+        }
+      }
+    } catch {
+      // ignore
+    }
+
+    // Second pass on listKeys if booking map discovered additional quotationIds
+    if (matchedIdSet.size > 0) {
+      for (const key of listKeys) {
+        try {
+          const raw = storage.getItem(key);
+          if (!raw) continue;
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed)) continue;
+          const kept: Quotation[] = [];
+          let changed = false;
+          for (const q of parsed as Quotation[]) {
+            if (q?.id && matchedIdSet.has(normalizeLookupToken(q.id))) {
+              removedQuotations.push(q);
+              changed = true;
+            } else {
+              kept.push(q);
+            }
+          }
+          if (changed) {
+            storage.setItem(key, JSON.stringify(kept));
+          }
+        } catch {
+          // ignore
+        }
       }
     }
   }
@@ -6057,6 +6286,140 @@ export function normalizeQuoteNumberToken(val?: string): string {
     .replace(/-/g, '/');
 }
 
+const STANDARD_QUOTE_NUMBER_RE =
+  /^(?:[a-z0-9_-]+\/\d+\/\d{1,2}\/\d{2,4}|[a-z0-9]+-\d{4,6}-\d+|[a-z0-9]+-\d+-\d{1,2}-\d{2,4})$/i;
+const INTERNAL_QUOTE_ID_RE = /^(?:quote|url|rec)[-_].+$/i;
+const BOOKING_KEY_PREFIX_RE =
+  /^(?:confirmation|confirm|booking|book|reservation|res|cf|bk|ref|kx)(?:[-_:\/.\s]+|(?=(?:confirmation|confirm|booking|book|reservation|res|cf|bk|ref|kx|\d)))/i;
+
+export function isStandardQuotationNumberFormat(val?: string): boolean {
+  const clean = (val || '').trim();
+  if (!clean) return false;
+  return STANDARD_QUOTE_NUMBER_RE.test(clean);
+}
+
+/**
+ * Normalize a booking/quotation reference key by stripping common prefixes (CF-, BK-, KX-, REF-, RES-)
+ * so "KX-8650", "CF-KX-8650", and "8650" map to the same canonical key ("8650"),
+ * while standard multi-part quotation numbers like "KX/002/12/69" stay preserved as "kx/002/12/69".
+ */
+export function normalizeBookingKey(raw?: unknown): string {
+  if (typeof raw !== 'string' && typeof raw !== 'number') return '';
+  const trimmed = String(raw).trim();
+  if (!trimmed) return '';
+  const lower = trimmed.toLowerCase();
+
+  if (STANDARD_QUOTE_NUMBER_RE.test(trimmed)) {
+    return normalizeQuoteNumberToken(trimmed);
+  }
+  if (INTERNAL_QUOTE_ID_RE.test(trimmed)) {
+    return lower;
+  }
+
+  let current = lower.replace(/^[\s#]+/, '');
+  for (let i = 0; i < 4; i++) {
+    const next = current.replace(BOOKING_KEY_PREFIX_RE, '').replace(/^[-_:\/.\s]+/, '');
+    if (!next || next === current) break;
+    const alnumCount = next.replace(/[^a-z0-9]/gi, '').length;
+    if (alnumCount >= 3 && /\d/.test(next)) {
+      current = next;
+    } else {
+      break;
+    }
+  }
+
+  return current.replace(/[-_:\/.\s]+/g, '');
+}
+
+export function extractNormalizedBookingKeys(raw?: unknown): string[] {
+  if (typeof raw !== 'string' && typeof raw !== 'number') return [];
+  const trimmed = String(raw).trim();
+  if (!trimmed) return [];
+  const lower = trimmed.toLowerCase();
+
+  if (STANDARD_QUOTE_NUMBER_RE.test(trimmed)) {
+    const qTok = normalizeQuoteNumberToken(trimmed);
+    return Array.from(new Set([lower, qTok].filter(Boolean)));
+  }
+  if (INTERNAL_QUOTE_ID_RE.test(trimmed)) {
+    return [lower];
+  }
+
+  const keys = new Set<string>();
+  keys.add(lower);
+  const compactInitial = lower.replace(/[-_:\/.\s]+/g, '');
+  if (compactInitial) keys.add(compactInitial);
+
+  let current = lower.replace(/^[\s#]+/, '');
+  for (let i = 0; i < 4; i++) {
+    const next = current.replace(BOOKING_KEY_PREFIX_RE, '').replace(/^[-_:\/.\s]+/, '');
+    if (!next || next === current) break;
+    const alnumCount = next.replace(/[^a-z0-9]/gi, '').length;
+    if (alnumCount >= 3 && /\d/.test(next)) {
+      keys.add(next);
+      const compactNext = next.replace(/[-_:\/.\s]+/g, '');
+      if (compactNext) keys.add(compactNext);
+      current = next;
+    } else {
+      break;
+    }
+  }
+
+  const canonical = normalizeBookingKey(trimmed);
+  if (canonical) keys.add(canonical);
+
+  return Array.from(keys);
+}
+
+export function collectNormalizedBookingKeySet(...values: unknown[]): Set<string> {
+  const out = new Set<string>();
+  for (const v of values) {
+    for (const k of extractNormalizedBookingKeys(v)) {
+      out.add(k);
+    }
+  }
+  return out;
+}
+
+function hasSetOverlap(a: Set<string>, b: Set<string>): boolean {
+  if (a.size === 0 || b.size === 0) return false;
+  for (const item of a) {
+    if (b.has(item)) return true;
+  }
+  return false;
+}
+
+export function doesBookingCriteriaMatchQuotation(
+  q: {
+    bookingId?: string;
+    bookingCode?: string;
+    confirmationNumber?: string;
+    quoteNumber?: string;
+  },
+  criteria: {
+    bookingId?: string;
+    bookingCode?: string;
+    confirmationNumber?: string;
+    quotationNumber?: string;
+  }
+): boolean {
+  const qSet = collectNormalizedBookingKeySet(
+    q.bookingId,
+    q.bookingCode,
+    q.confirmationNumber,
+    q.quoteNumber && !isStandardQuotationNumberFormat(q.quoteNumber) ? q.quoteNumber : undefined
+  );
+  const cSet = collectNormalizedBookingKeySet(
+    criteria.bookingId,
+    criteria.bookingCode,
+    criteria.confirmationNumber,
+    criteria.quotationNumber && !isStandardQuotationNumberFormat(criteria.quotationNumber)
+      ? criteria.quotationNumber
+      : undefined
+  );
+  return hasSetOverlap(qSet, cSet);
+}
+
 /**
  * Strictly score how well a Quotation matches the requested lookup criteria.
  * - Requires at least one primary booking/quotation identifier (`quoteId`, `bookingId`, `bookingCode`, `confirmationNumber`, or real `quotationNumber`).
@@ -6092,6 +6455,25 @@ export function scoreQuotationMatch(
   const qConfirm = normalizeLookupToken(q.confirmationNumber);
   const qCustomerCode = normalizeLookupToken(q.customer?.customerCode);
 
+  const targetBookingIdSet = new Set(extractNormalizedBookingKeys(criteria.bookingId));
+  const targetBookingCodeSet = new Set(extractNormalizedBookingKeys(criteria.bookingCode));
+  const targetConfirmSet = new Set(extractNormalizedBookingKeys(criteria.confirmationNumber));
+  const qBookingIdSet = new Set(extractNormalizedBookingKeys(q.bookingId));
+  const qBookingCodeSet = new Set(extractNormalizedBookingKeys(q.bookingCode));
+  const qConfirmSet = new Set(extractNormalizedBookingKeys(q.confirmationNumber));
+
+  const targetAllBookingSet = collectNormalizedBookingKeySet(
+    criteria.bookingId,
+    criteria.bookingCode,
+    criteria.confirmationNumber
+  );
+  const qAllBookingSet = collectNormalizedBookingKeySet(
+    q.bookingId,
+    q.bookingCode,
+    q.confirmationNumber
+  );
+  const hasAnyNormalizedBookingOverlap = hasSetOverlap(targetAllBookingSet, qAllBookingSet);
+
   // 1. Strict Conflict Rejection across every specified primary identifier
   if (targetQuoteId) {
     const matchesIdOrNum =
@@ -6100,29 +6482,47 @@ export function scoreQuotationMatch(
     if (qId && !matchesIdOrNum) return 0;
   }
 
-  if (targetBookingId) {
-    if (qBookingId && qBookingId !== targetBookingId) return 0;
-  }
-
-  if (targetBookingCode) {
-    if (qBookingCode && qBookingCode !== targetBookingCode) return 0;
+  if (targetBookingIdSet.size > 0) {
     if (
-      !qBookingCode &&
-      qConfirm &&
-      qConfirm !== targetBookingCode &&
-      (!targetConfirm || qConfirm !== targetConfirm)
+      qBookingIdSet.size > 0 &&
+      !hasSetOverlap(qBookingIdSet, targetBookingIdSet) &&
+      !hasAnyNormalizedBookingOverlap
     ) {
       return 0;
     }
   }
 
-  if (targetConfirm) {
-    if (qConfirm && qConfirm !== targetConfirm) return 0;
+  if (targetBookingCodeSet.size > 0) {
     if (
-      !qConfirm &&
-      qBookingCode &&
-      qBookingCode !== targetConfirm &&
-      (!targetBookingCode || qBookingCode !== targetBookingCode)
+      qBookingCodeSet.size > 0 &&
+      !hasSetOverlap(qBookingCodeSet, targetBookingCodeSet) &&
+      !hasAnyNormalizedBookingOverlap
+    ) {
+      return 0;
+    }
+    if (
+      qBookingCodeSet.size === 0 &&
+      qConfirmSet.size > 0 &&
+      !hasSetOverlap(qConfirmSet, targetBookingCodeSet) &&
+      (targetConfirmSet.size === 0 || !hasSetOverlap(qConfirmSet, targetConfirmSet))
+    ) {
+      return 0;
+    }
+  }
+
+  if (targetConfirmSet.size > 0) {
+    if (
+      qConfirmSet.size > 0 &&
+      !hasSetOverlap(qConfirmSet, targetConfirmSet) &&
+      !hasAnyNormalizedBookingOverlap
+    ) {
+      return 0;
+    }
+    if (
+      qConfirmSet.size === 0 &&
+      qBookingCodeSet.size > 0 &&
+      !hasSetOverlap(qBookingCodeSet, targetConfirmSet) &&
+      (targetBookingCodeSet.size === 0 || !hasSetOverlap(qBookingCodeSet, targetBookingCodeSet))
     ) {
       return 0;
     }
@@ -6130,19 +6530,7 @@ export function scoreQuotationMatch(
 
   const hasStrongNonQuoteNumMatch = Boolean(
     (targetQuoteId && qId && qId === targetQuoteId) ||
-      (targetBookingId &&
-        ((qBookingId && qBookingId === targetBookingId) ||
-          (!qBookingId &&
-            ((qBookingCode && qBookingCode === targetBookingId) ||
-              (qConfirm && qConfirm === targetBookingId))))) ||
-      (targetBookingCode &&
-        ((qBookingCode && qBookingCode === targetBookingCode) ||
-          (!qBookingCode && qConfirm && qConfirm === targetBookingCode) ||
-          (!qBookingCode && qBookingId && qBookingId === targetBookingCode))) ||
-      (targetConfirm &&
-        ((qConfirm && qConfirm === targetConfirm) ||
-          (!qConfirm && qBookingCode && qBookingCode === targetConfirm) ||
-          (!qConfirm && qBookingId && qBookingId === targetConfirm)))
+      hasAnyNormalizedBookingOverlap
   );
 
   if (targetQuoteNum && !hasStrongNonQuoteNumMatch) {
@@ -6165,10 +6553,11 @@ export function scoreQuotationMatch(
   if (targetBookingId) {
     if (qBookingId && qBookingId === targetBookingId) {
       primaryScore += 90;
+    } else if (hasSetOverlap(qBookingIdSet, targetBookingIdSet)) {
+      primaryScore += 82;
     } else if (
-      !qBookingId &&
-      ((qBookingCode && qBookingCode === targetBookingId) ||
-        (qConfirm && qConfirm === targetBookingId))
+      hasSetOverlap(qBookingCodeSet, targetBookingIdSet) ||
+      hasSetOverlap(qConfirmSet, targetBookingIdSet)
     ) {
       primaryScore += 65;
     }
@@ -6176,18 +6565,22 @@ export function scoreQuotationMatch(
   if (targetBookingCode) {
     if (qBookingCode && qBookingCode === targetBookingCode) {
       primaryScore += 88;
-    } else if (!qBookingCode && qConfirm && qConfirm === targetBookingCode) {
+    } else if (hasSetOverlap(qBookingCodeSet, targetBookingCodeSet)) {
+      primaryScore += 80;
+    } else if (hasSetOverlap(qConfirmSet, targetBookingCodeSet)) {
       primaryScore += 78;
-    } else if (!qBookingCode && qBookingId && qBookingId === targetBookingCode) {
+    } else if (hasSetOverlap(qBookingIdSet, targetBookingCodeSet)) {
       primaryScore += 72;
     }
   }
   if (targetConfirm) {
     if (qConfirm && qConfirm === targetConfirm) {
       primaryScore += 85;
-    } else if (!qConfirm && qBookingCode && qBookingCode === targetConfirm) {
+    } else if (hasSetOverlap(qConfirmSet, targetConfirmSet)) {
+      primaryScore += 79;
+    } else if (hasSetOverlap(qBookingCodeSet, targetConfirmSet)) {
       primaryScore += 76;
-    } else if (!qConfirm && qBookingId && qBookingId === targetConfirm) {
+    } else if (hasSetOverlap(qBookingIdSet, targetConfirmSet)) {
       primaryScore += 70;
     }
   }
@@ -6475,47 +6868,75 @@ export function doesBookingPrefillMatchCriteria(
   if (!params) return false;
 
   const targetQuoteId = normalizeLookupToken(criteria.quoteId);
-  const targetBookingId = normalizeLookupToken(criteria.bookingId);
-  const targetBookingCode = normalizeLookupToken(criteria.bookingCode);
-  const targetConfirm = normalizeLookupToken(criteria.confirmationNumber);
+  const targetBookingIdSet = new Set(extractNormalizedBookingKeys(criteria.bookingId));
+  const targetBookingCodeSet = new Set(extractNormalizedBookingKeys(criteria.bookingCode));
+  const targetConfirmSet = new Set(extractNormalizedBookingKeys(criteria.confirmationNumber));
   const rawTargetQuoteNum = (criteria.quotationNumber || '').trim();
   const targetQuoteNum = isRealQuotationNumberToken(rawTargetQuoteNum)
     ? normalizeQuoteNumberToken(rawTargetQuoteNum)
     : '';
 
   const hasPrimaryCriteria = Boolean(
-    targetQuoteId || targetBookingId || targetBookingCode || targetConfirm || targetQuoteNum
+    targetQuoteId ||
+      targetBookingIdSet.size > 0 ||
+      targetBookingCodeSet.size > 0 ||
+      targetConfirmSet.size > 0 ||
+      targetQuoteNum
   );
   if (!hasPrimaryCriteria) return true;
 
   const pQuoteId = normalizeLookupToken(params.viewQuoteId);
-  const pBookingId = normalizeLookupToken(params.bookingId);
-  const pBookingCode = normalizeLookupToken(params.bookingCode);
-  const pConfirm = normalizeLookupToken(params.confirmationNumber);
+  const pBookingIdSet = new Set(extractNormalizedBookingKeys(params.bookingId));
+  const pBookingCodeSet = new Set(extractNormalizedBookingKeys(params.bookingCode));
+  const pConfirmSet = new Set(extractNormalizedBookingKeys(params.confirmationNumber));
   const rawPQuoteNum = (params.quoteNumber || '').trim();
   const pQuoteNum = isRealQuotationNumberToken(rawPQuoteNum)
     ? normalizeQuoteNumberToken(rawPQuoteNum)
     : '';
 
+  const targetAllBookingSet = collectNormalizedBookingKeySet(
+    criteria.bookingId,
+    criteria.bookingCode,
+    criteria.confirmationNumber
+  );
+  const pAllBookingSet = collectNormalizedBookingKeySet(
+    params.bookingId,
+    params.bookingCode,
+    params.confirmationNumber
+  );
+  const hasAnyNormalizedBookingOverlap = hasSetOverlap(targetAllBookingSet, pAllBookingSet);
+
   // Reject immediately on explicit conflict across primary booking fields
-  if (targetBookingId && pBookingId && pBookingId !== targetBookingId) return false;
-  if (targetBookingCode && pBookingCode && pBookingCode !== targetBookingCode) return false;
-  if (targetConfirm && pConfirm && pConfirm !== targetConfirm) return false;
-  if (targetQuoteId && pQuoteId && pQuoteId !== targetQuoteId) return false;
+  if (
+    targetBookingIdSet.size > 0 &&
+    pBookingIdSet.size > 0 &&
+    !hasSetOverlap(targetBookingIdSet, pBookingIdSet) &&
+    !hasAnyNormalizedBookingOverlap
+  ) {
+    return false;
+  }
+  if (
+    targetBookingCodeSet.size > 0 &&
+    pBookingCodeSet.size > 0 &&
+    !hasSetOverlap(targetBookingCodeSet, pBookingCodeSet) &&
+    !hasAnyNormalizedBookingOverlap
+  ) {
+    return false;
+  }
+  if (
+    targetConfirmSet.size > 0 &&
+    pConfirmSet.size > 0 &&
+    !hasSetOverlap(targetConfirmSet, pConfirmSet) &&
+    !hasAnyNormalizedBookingOverlap
+  ) {
+    return false;
+  }
+  if (targetQuoteId && pQuoteId && pQuoteId !== targetQuoteId && !hasAnyNormalizedBookingOverlap) {
+    return false;
+  }
 
   const hasBookingKeyMatch = Boolean(
-    (targetBookingId &&
-      (pBookingId === targetBookingId ||
-        (!pBookingId && (pBookingCode === targetBookingId || pConfirm === targetBookingId)))) ||
-      (targetBookingCode &&
-        (pBookingCode === targetBookingCode ||
-          pConfirm === targetBookingCode ||
-          pBookingId === targetBookingCode)) ||
-      (targetConfirm &&
-        (pConfirm === targetConfirm ||
-          pBookingCode === targetConfirm ||
-          pBookingId === targetConfirm)) ||
-      (targetQuoteId && pQuoteId === targetQuoteId)
+    hasAnyNormalizedBookingOverlap || (targetQuoteId && pQuoteId === targetQuoteId)
   );
 
   if (targetQuoteNum && pQuoteNum && pQuoteNum !== targetQuoteNum && !hasBookingKeyMatch) {

@@ -508,6 +508,104 @@ function normQuoteNum(v?: unknown): string {
     : '';
 }
 
+const STANDARD_QUOTE_NUM_SERVER_RE =
+  /^(?:[a-z0-9_-]+\/\d+\/\d{1,2}\/\d{2,4}|[a-z0-9]+-\d{4,6}-\d+|[a-z0-9]+-\d+-\d{1,2}-\d{2,4})$/i;
+const INTERNAL_QUOTE_ID_SERVER_RE = /^(?:quote|url|rec)[-_].+$/i;
+const BOOKING_PREFIX_SERVER_RE =
+  /^(?:confirmation|confirm|booking|book|reservation|res|cf|bk|ref|kx)(?:[-_:\/.\s]+|(?=(?:confirmation|confirm|booking|book|reservation|res|cf|bk|ref|kx|\d)))/i;
+
+function isStandardQuoteNumServer(v?: unknown): boolean {
+  if (typeof v !== 'string') return false;
+  const trimmed = v.trim();
+  return Boolean(trimmed && STANDARD_QUOTE_NUM_SERVER_RE.test(trimmed));
+}
+
+function normalizeBookingKeyServer(raw?: unknown): string {
+  if (typeof raw !== 'string' && typeof raw !== 'number') return '';
+  const trimmed = String(raw).trim();
+  if (!trimmed) return '';
+  const lower = trimmed.toLowerCase();
+
+  if (STANDARD_QUOTE_NUM_SERVER_RE.test(trimmed)) {
+    return normQuoteNum(trimmed);
+  }
+  if (INTERNAL_QUOTE_ID_SERVER_RE.test(trimmed)) {
+    return lower;
+  }
+
+  let current = lower.replace(/^[\s#]+/, '');
+  for (let i = 0; i < 4; i++) {
+    const next = current.replace(BOOKING_PREFIX_SERVER_RE, '').replace(/^[-_:\/.\s]+/, '');
+    if (!next || next === current) break;
+    const alnumCount = next.replace(/[^a-z0-9]/gi, '').length;
+    if (alnumCount >= 3 && /\d/.test(next)) {
+      current = next;
+    } else {
+      break;
+    }
+  }
+
+  return current.replace(/[-_:\/.\s]+/g, '');
+}
+
+function extractBookingKeysServer(raw?: unknown): string[] {
+  if (typeof raw !== 'string' && typeof raw !== 'number') return [];
+  const trimmed = String(raw).trim();
+  if (!trimmed) return [];
+  const lower = trimmed.toLowerCase();
+
+  if (STANDARD_QUOTE_NUM_SERVER_RE.test(trimmed)) {
+    const qTok = normQuoteNum(trimmed);
+    return Array.from(new Set([lower, qTok].filter(Boolean)));
+  }
+  if (INTERNAL_QUOTE_ID_SERVER_RE.test(trimmed)) {
+    return [lower];
+  }
+
+  const keys = new Set<string>();
+  keys.add(lower);
+  const compactInitial = lower.replace(/[-_:\/.\s]+/g, '');
+  if (compactInitial) keys.add(compactInitial);
+
+  let current = lower.replace(/^[\s#]+/, '');
+  for (let i = 0; i < 4; i++) {
+    const next = current.replace(BOOKING_PREFIX_SERVER_RE, '').replace(/^[-_:\/.\s]+/, '');
+    if (!next || next === current) break;
+    const alnumCount = next.replace(/[^a-z0-9]/gi, '').length;
+    if (alnumCount >= 3 && /\d/.test(next)) {
+      keys.add(next);
+      const compactNext = next.replace(/[-_:\/.\s]+/g, '');
+      if (compactNext) keys.add(compactNext);
+      current = next;
+    } else {
+      break;
+    }
+  }
+
+  const canonical = normalizeBookingKeyServer(trimmed);
+  if (canonical) keys.add(canonical);
+
+  return Array.from(keys);
+}
+
+function collectBookingKeySetServer(...values: unknown[]): Set<string> {
+  const out = new Set<string>();
+  for (const v of values) {
+    for (const k of extractBookingKeysServer(v)) {
+      out.add(k);
+    }
+  }
+  return out;
+}
+
+function hasOverlapServer(a: Set<string>, b: Set<string>): boolean {
+  if (a.size === 0 || b.size === 0) return false;
+  for (const item of a) {
+    if (b.has(item)) return true;
+  }
+  return false;
+}
+
 function scoreEntryMatch(
   quotation: any,
   record: any,
@@ -580,9 +678,37 @@ function scoreEntryMatch(
     quotation?.customer?.customerCode || record?.customerCode || record?.customer_code
   );
 
-  const targetBookingTokens = new Set([targetBookingId, targetBookingCode, targetConfirm].filter(Boolean));
-  const itemBookingTokens = new Set([bId, bCode, cNo].filter(Boolean));
-  const hasBookingTokenOverlap = Array.from(targetBookingTokens).some((tok) => itemBookingTokens.has(tok));
+  const targetBookingIdSet = new Set(extractBookingKeysServer(criteria.bookingId));
+  const targetBookingCodeSet = new Set(extractBookingKeysServer(criteria.bookingCode));
+  const targetConfirmSet = new Set(extractBookingKeysServer(criteria.confirmationNumber));
+  const targetAnyBookingSet = new Set(extractBookingKeysServer(criteria.anyBookingKey));
+  const targetAnyKeySet = new Set(extractBookingKeysServer(criteria.anyKey));
+
+  const itemBookingIdSet = new Set(extractBookingKeysServer(bId));
+  const itemBookingCodeSet = new Set(extractBookingKeysServer(bCode));
+  const itemConfirmSet = new Set(extractBookingKeysServer(cNo));
+
+  const targetBookingTokens = collectBookingKeySetServer(
+    criteria.bookingId,
+    criteria.bookingCode,
+    criteria.confirmationNumber,
+    criteria.anyBookingKey,
+    criteria.anyKey,
+    rawTargetQuoteNum && !isStandardQuoteNumServer(rawTargetQuoteNum) ? rawTargetQuoteNum : undefined,
+    criteria.quoteId &&
+      !/^(?:quote|url|rec)[-_]/i.test(criteria.quoteId) &&
+      !isStandardQuoteNumServer(criteria.quoteId)
+      ? criteria.quoteId
+      : undefined
+  );
+  const itemBookingTokens = collectBookingKeySetServer(
+    bId,
+    bCode,
+    cNo,
+    rawQNum && !isStandardQuoteNumServer(rawQNum) ? rawQNum : undefined
+  );
+
+  const hasBookingTokenOverlap = hasOverlapServer(targetBookingTokens, itemBookingTokens);
   const hasQuoteNumOverlap = Boolean(targetQuoteNum && qNum && qNum === targetQuoteNum);
   const hasQuoteIdOverlap = Boolean(
     targetQuoteId && ((qId && qId === targetQuoteId) || (qNum && qNum === normQuoteNum(criteria.quoteId)))
@@ -593,40 +719,41 @@ function scoreEntryMatch(
     return 0;
   }
 
-  // Only conflict-reject differing booking subfields when there is no overlap on bookingId/bookingCode/confirmationNumber
+  // Only conflict-reject differing booking subfields when there is no overlap on normalized booking tokens
   // (protects distinct bookings when matching purely via reused quotationNumber).
   if (!hasBookingTokenOverlap && !hasQuoteIdOverlap) {
     if (
-      targetBookingId &&
-      bId &&
-      bId !== targetBookingId &&
-      !targetBookingTokens.has(bId) &&
-      !itemBookingTokens.has(targetBookingId)
+      targetBookingIdSet.size > 0 &&
+      itemBookingIdSet.size > 0 &&
+      !hasOverlapServer(targetBookingTokens, itemBookingIdSet) &&
+      !hasOverlapServer(targetBookingIdSet, itemBookingTokens)
     ) {
       return 0;
     }
 
-    if (targetBookingCode) {
-      if (bCode && bCode !== targetBookingCode && !targetBookingTokens.has(bCode)) return 0;
+    if (targetBookingCodeSet.size > 0) {
+      if (itemBookingCodeSet.size > 0 && !hasOverlapServer(targetBookingTokens, itemBookingCodeSet)) {
+        return 0;
+      }
       if (
-        !bCode &&
-        cNo &&
-        cNo !== targetBookingCode &&
-        (!targetConfirm || cNo !== targetConfirm) &&
-        !targetBookingTokens.has(cNo)
+        itemBookingCodeSet.size === 0 &&
+        itemConfirmSet.size > 0 &&
+        !hasOverlapServer(targetBookingTokens, itemConfirmSet) &&
+        (targetConfirmSet.size === 0 || !hasOverlapServer(targetConfirmSet, itemConfirmSet))
       ) {
         return 0;
       }
     }
 
-    if (targetConfirm) {
-      if (cNo && cNo !== targetConfirm && !targetBookingTokens.has(cNo)) return 0;
+    if (targetConfirmSet.size > 0) {
+      if (itemConfirmSet.size > 0 && !hasOverlapServer(targetBookingTokens, itemConfirmSet)) {
+        return 0;
+      }
       if (
-        !cNo &&
-        bCode &&
-        bCode !== targetConfirm &&
-        (!targetBookingCode || bCode !== targetBookingCode) &&
-        !targetBookingTokens.has(bCode)
+        itemConfirmSet.size === 0 &&
+        itemBookingCodeSet.size > 0 &&
+        !hasOverlapServer(targetBookingTokens, itemBookingCodeSet) &&
+        (targetBookingCodeSet.size === 0 || !hasOverlapServer(targetBookingCodeSet, itemBookingCodeSet))
       ) {
         return 0;
       }
@@ -634,7 +761,7 @@ function scoreEntryMatch(
   }
 
   let score = 0;
-  let hasBookingKeyMatch = false;
+  let hasBookingKeyMatch = hasBookingTokenOverlap;
 
   if (
     targetQuoteId &&
@@ -647,7 +774,13 @@ function scoreEntryMatch(
     if (bId && bId === targetBookingId) {
       score += 90;
       hasBookingKeyMatch = true;
-    } else if (!bId && ((bCode && bCode === targetBookingId) || (cNo && cNo === targetBookingId))) {
+    } else if (hasOverlapServer(itemBookingIdSet, targetBookingIdSet)) {
+      score += 82;
+      hasBookingKeyMatch = true;
+    } else if (
+      hasOverlapServer(itemBookingCodeSet, targetBookingIdSet) ||
+      hasOverlapServer(itemConfirmSet, targetBookingIdSet)
+    ) {
       score += 65;
       hasBookingKeyMatch = true;
     }
@@ -656,10 +789,13 @@ function scoreEntryMatch(
     if (bCode && bCode === targetBookingCode) {
       score += 88;
       hasBookingKeyMatch = true;
-    } else if (!bCode && cNo && cNo === targetBookingCode) {
+    } else if (hasOverlapServer(itemBookingCodeSet, targetBookingCodeSet)) {
+      score += 80;
+      hasBookingKeyMatch = true;
+    } else if (hasOverlapServer(itemConfirmSet, targetBookingCodeSet)) {
       score += 78;
       hasBookingKeyMatch = true;
-    } else if (!bCode && bId && bId === targetBookingCode) {
+    } else if (hasOverlapServer(itemBookingIdSet, targetBookingCodeSet)) {
       score += 72;
       hasBookingKeyMatch = true;
     }
@@ -668,10 +804,13 @@ function scoreEntryMatch(
     if (cNo && cNo === targetConfirm) {
       score += 85;
       hasBookingKeyMatch = true;
-    } else if (!cNo && bCode && bCode === targetConfirm) {
+    } else if (hasOverlapServer(itemConfirmSet, targetConfirmSet)) {
+      score += 79;
+      hasBookingKeyMatch = true;
+    } else if (hasOverlapServer(itemBookingCodeSet, targetConfirmSet)) {
       score += 76;
       hasBookingKeyMatch = true;
-    } else if (!cNo && bId && bId === targetConfirm) {
+    } else if (hasOverlapServer(itemBookingIdSet, targetConfirmSet)) {
       score += 70;
       hasBookingKeyMatch = true;
     }
@@ -680,6 +819,8 @@ function scoreEntryMatch(
   if (targetQuoteNum) {
     if (qNum && qNum === targetQuoteNum) {
       score += 95;
+    } else if (hasBookingTokenOverlap) {
+      score += 80;
     } else if (!hasBookingKeyMatch) {
       return 0;
     }
@@ -690,6 +831,7 @@ function scoreEntryMatch(
     if (bId && bId === targetAnyBookingKey) score += 90;
     else if (bCode && bCode === targetAnyBookingKey) score += 88;
     else if (cNo && cNo === targetAnyBookingKey) score += 85;
+    else if (hasOverlapServer(targetAnyBookingSet, itemBookingTokens)) score += 78;
     else if (isRealQuoteNumberServer(criteria.anyBookingKey) && qNum && qNum === normAnyQuote) {
       score += 80;
     }
@@ -701,6 +843,7 @@ function scoreEntryMatch(
     else if (bId && bId === targetAnyKey) score += 90;
     else if (bCode && bCode === targetAnyKey) score += 88;
     else if (cNo && cNo === targetAnyKey) score += 85;
+    else if (hasOverlapServer(targetAnyKeySet, itemBookingTokens)) score += 78;
     else if (isRealQuoteNumberServer(criteria.anyKey) && qNum && qNum === normAnyQuote) {
       score += 80;
     }
@@ -743,10 +886,12 @@ function recordTombstone(
   }
   const key = [
     normToken(quoteId),
-    normToken(bookingId),
-    normToken(bookingCode),
-    normToken(confirmationNumber),
-    normQuoteNum(quotationNumber),
+    normalizeBookingKeyServer(bookingId),
+    normalizeBookingKeyServer(bookingCode),
+    normalizeBookingKeyServer(confirmationNumber),
+    quotationNumber && isStandardQuoteNumServer(quotationNumber)
+      ? normQuoteNum(quotationNumber)
+      : normalizeBookingKeyServer(quotationNumber),
   ].join('|');
   const map = pruneTombstones(store);
   map[key] = {
@@ -768,7 +913,11 @@ function clearMatchingTombstones(
   const map = store.deletedTombstones;
   if (!map) return;
   const qId = normToken(info.quotationId);
-  const bTokens = new Set([normToken(info.bookingId), normToken(info.bookingCode), normToken(info.confirmationNumber)].filter(Boolean));
+  const bTokens = collectBookingKeySetServer(
+    info.bookingId,
+    info.bookingCode,
+    info.confirmationNumber
+  );
   const qNum = info.quotationNumber && isRealQuoteNumberServer(info.quotationNumber) ? normQuoteNum(info.quotationNumber) : '';
 
   for (const [k, t] of Object.entries(map)) {
@@ -777,8 +926,12 @@ function clearMatchingTombstones(
       continue;
     }
     const matchesQId = qId && normToken(t.quotationId) === qId;
-    const tBTokens = [normToken(t.bookingId), normToken(t.bookingCode), normToken(t.confirmationNumber)].filter(Boolean);
-    const matchesBooking = tBTokens.some((tok) => bTokens.has(tok));
+    const tBTokens = collectBookingKeySetServer(
+      t.bookingId,
+      t.bookingCode,
+      t.confirmationNumber
+    );
+    const matchesBooking = hasOverlapServer(bTokens, tBTokens);
     if (matchesQId || matchesBooking) {
       delete map[k];
       continue;
@@ -805,10 +958,9 @@ function isTombstonedEntry(
     new Date(quotation?.createdAt || record?.createdAt || 0).getTime() || 0;
 
   const entryId = normToken(quotation?.id || record?.quotationId);
-  const entryBookingId = normToken(quotation?.bookingId || record?.bookingId);
-  const entryBookingCode = normToken(quotation?.bookingCode || record?.bookingCode);
-  const entryConfirm = normToken(quotation?.confirmationNumber || record?.confirmationNumber);
-  const entryBookingSet = new Set([entryBookingId, entryBookingCode, entryConfirm].filter(Boolean));
+  const entryBookingIdSet = new Set(extractBookingKeysServer(quotation?.bookingId || record?.bookingId));
+  const entryBookingCodeSet = new Set(extractBookingKeysServer(quotation?.bookingCode || record?.bookingCode));
+  const entryConfirmSet = new Set(extractBookingKeysServer(quotation?.confirmationNumber || record?.confirmationNumber));
 
   const rawEntryQuoteNum = String(
     quotation?.quoteNumber ||
@@ -819,6 +971,13 @@ function isTombstonedEntry(
   ).trim();
   const entryQuoteNum = isRealQuoteNumberServer(rawEntryQuoteNum) ? normQuoteNum(rawEntryQuoteNum) : '';
 
+  const entryBookingSet = collectBookingKeySetServer(
+    quotation?.bookingId || record?.bookingId,
+    quotation?.bookingCode || record?.bookingCode,
+    quotation?.confirmationNumber || record?.confirmationNumber,
+    rawEntryQuoteNum && !isStandardQuoteNumServer(rawEntryQuoteNum) ? rawEntryQuoteNum : undefined
+  );
+
   for (const t of values) {
     if (!t) continue;
     // Never let updatedAt bumps or clock skew resurrect a deleted/cancelled booking.
@@ -826,28 +985,45 @@ function isTombstonedEntry(
     if (entryCreatedMs > t.deletedAt + 10_000) continue;
 
     const tombId = normToken(t.quotationId);
-    const tombBookingId = normToken(t.bookingId);
-    const tombBookingCode = normToken(t.bookingCode);
-    const tombConfirm = normToken(t.confirmationNumber);
-    const tombBookings = [tombBookingId, tombBookingCode, tombConfirm].filter(Boolean);
-    const hasBookingOverlap = tombBookings.some((tok) => entryBookingSet.has(tok));
+    const tombBookingIdSet = new Set(extractBookingKeysServer(t.bookingId));
+    const tombBookingCodeSet = new Set(extractBookingKeysServer(t.bookingCode));
+    const tombConfirmSet = new Set(extractBookingKeysServer(t.confirmationNumber));
     const tombQuoteNum =
       t.quotationNumber && isRealQuoteNumberServer(t.quotationNumber)
         ? normQuoteNum(t.quotationNumber)
         : '';
     const hasQuoteNumOverlap = Boolean(entryQuoteNum && tombQuoteNum && entryQuoteNum === tombQuoteNum);
 
+    const tombBookingSet = collectBookingKeySetServer(
+      t.bookingId,
+      t.bookingCode,
+      t.confirmationNumber,
+      t.quotationNumber && !isStandardQuoteNumServer(t.quotationNumber) ? t.quotationNumber : undefined,
+      t.quotationId &&
+        !/^(?:quote|url|rec)[-_]/i.test(t.quotationId) &&
+        !isStandardQuoteNumServer(t.quotationId)
+        ? t.quotationId
+        : undefined
+    );
+    const hasBookingOverlap = hasOverlapServer(entryBookingSet, tombBookingSet);
+
     const hasSameFieldConflict =
       !hasBookingOverlap &&
       Boolean(
-        (entryBookingId && tombBookingId && entryBookingId !== tombBookingId) ||
-          (entryBookingCode && tombBookingCode && entryBookingCode !== tombBookingCode) ||
-          (entryConfirm && tombConfirm && entryConfirm !== tombConfirm)
+        (entryBookingIdSet.size > 0 &&
+          tombBookingIdSet.size > 0 &&
+          !hasOverlapServer(entryBookingIdSet, tombBookingIdSet)) ||
+          (entryBookingCodeSet.size > 0 &&
+            tombBookingCodeSet.size > 0 &&
+            !hasOverlapServer(entryBookingCodeSet, tombBookingCodeSet)) ||
+          (entryConfirmSet.size > 0 &&
+            tombConfirmSet.size > 0 &&
+            !hasOverlapServer(entryConfirmSet, tombConfirmSet))
       );
     const hasDistinctCrossBooking =
       !hasBookingOverlap &&
       entryBookingSet.size > 0 &&
-      tombBookings.length > 0 &&
+      tombBookingSet.size > 0 &&
       !hasQuoteNumOverlap;
 
     if (hasSameFieldConflict || hasDistinctCrossBooking) {
@@ -2400,21 +2576,45 @@ async function startServer() {
           }
           if (!c || typeof c !== 'object') continue;
           const obj = c as Record<string, any>;
+          const genericObjId = pickField(obj, ['id']);
+          const isGenericQuoteId = Boolean(
+            genericObjId &&
+              (/^(?:quote|url|rec)[-_]/i.test(genericObjId) || isStandardQuoteNumServer(genericObjId))
+          );
           criteriaList.push({
-            quoteId: pickField(obj, ['quotationId', 'quotation_id', 'quoteId', 'quote_id']),
-            bookingId: pickField(obj, ['bookingId', 'booking_id']),
-            bookingCode: pickField(obj, ['bookingCode', 'booking_code', 'bookingRef', 'booking_ref']),
+            quoteId:
+              pickField(obj, ['quotationId', 'quotation_id', 'quoteId', 'quote_id']) ||
+              (genericObjId && /^quote[-_]/i.test(genericObjId) ? genericObjId : undefined),
+            bookingId:
+              pickField(obj, ['bookingId', 'booking_id']) ||
+              (genericObjId && !isGenericQuoteId ? genericObjId : undefined),
+            bookingCode: pickField(obj, [
+              'bookingCode',
+              'booking_code',
+              'bookingRef',
+              'booking_ref',
+              'refCode',
+              'ref_code',
+              'code',
+              'ref',
+            ]),
             confirmationNumber: pickField(obj, [
               'confirmationNumber',
               'confirmation_number',
               'confirmNo',
               'confirm_no',
+              'bookingNo',
+              'booking_no',
+              'bookingNumber',
+              'booking_number',
             ]),
             quotationNumber: pickField(obj, [
               'quotationNumber',
               'quotation_number',
               'quoteNumber',
               'quote_number',
+              'quotationNo',
+              'quoteNo',
             ]),
           });
         }
@@ -2433,22 +2633,21 @@ async function startServer() {
       }
 
       if (body.fullSync === true && Array.isArray(body.activeBookingIds)) {
-        const activeSet = new Set(
-          body.activeBookingIds
-            .filter((v: unknown): v is string => typeof v === 'string' && v.trim().length > 0)
-            .map((v: string) => normToken(v))
-        );
+        const activeSet = new Set<string>();
+        for (const v of body.activeBookingIds) {
+          if (typeof v === 'string' && v.trim().length > 0) {
+            for (const tok of extractBookingKeysServer(v)) activeSet.add(tok);
+          }
+        }
         for (const [bKey, entry] of Object.entries(store.byBookingId)) {
           const rec = entry?.record || entry;
           const q = entry?.quotation || rec?.quotationData;
-          const keys = [
+          const entryKeySet = collectBookingKeySetServer(
             rec?.bookingId || q?.bookingId,
             rec?.bookingCode || q?.bookingCode,
-            rec?.confirmationNumber || q?.confirmationNumber,
-          ]
-            .map((k) => normToken(k))
-            .filter(Boolean);
-          if (keys.length > 0 && !keys.some((k) => activeSet.has(k))) {
+            rec?.confirmationNumber || q?.confirmationNumber
+          );
+          if (entryKeySet.size > 0 && !hasOverlapServer(entryKeySet, activeSet)) {
             const resDelete = applyCriteriaDeleteOnStore(store, {
               quoteId: rec?.quotationId || q?.id,
               bookingId: rec?.bookingId || q?.bookingId,
@@ -2489,11 +2688,44 @@ async function startServer() {
       return undefined;
     };
 
-    const quoteId = pick(['quotationId', 'quotation_id', 'quoteId', 'quote_id']);
-    const bookingId = pick(['bookingId', 'booking_id']);
-    const bookingCode = pick(['bookingCode', 'booking_code', 'bookingRef', 'booking_ref']);
-    const confirmationNumber = pick(['confirmationNumber', 'confirmation_number', 'confirmNo', 'confirm_no']);
-    const quotationNumber = pick(['quotationNumber', 'quotation_number', 'quoteNumber', 'quote_number']);
+    const genericId = pick(['id']);
+    const isGenericQuoteId = Boolean(
+      genericId && (/^(?:quote|url|rec)[-_]/i.test(genericId) || isStandardQuoteNumServer(genericId))
+    );
+    const quoteId =
+      pick(['quotationId', 'quotation_id', 'quoteId', 'quote_id']) ||
+      (genericId && /^quote[-_]/i.test(genericId) ? genericId : undefined);
+    const bookingId =
+      pick(['bookingId', 'booking_id']) ||
+      (genericId && !isGenericQuoteId ? genericId : undefined);
+    const bookingCode = pick([
+      'bookingCode',
+      'booking_code',
+      'bookingRef',
+      'booking_ref',
+      'refCode',
+      'ref_code',
+      'code',
+      'ref',
+    ]);
+    const confirmationNumber = pick([
+      'confirmationNumber',
+      'confirmation_number',
+      'confirmNo',
+      'confirm_no',
+      'bookingNo',
+      'booking_no',
+      'bookingNumber',
+      'booking_number',
+    ]);
+    const quotationNumber = pick([
+      'quotationNumber',
+      'quotation_number',
+      'quoteNumber',
+      'quote_number',
+      'quotationNo',
+      'quoteNo',
+    ]);
 
     const vals = [quoteId, bookingId, bookingCode, confirmationNumber, quotationNumber].filter(
       (v): v is string => Boolean(v)
