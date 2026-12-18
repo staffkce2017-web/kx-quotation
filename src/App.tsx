@@ -72,9 +72,11 @@ const PublicQuotationViewer = lazy(() => import('./components/PublicQuotationVie
 const PrintView = lazy(() => import('./components/PrintView').then((m) => ({ default: m.PrintView })));
 import {
   subscribeToQuotations,
+  subscribeToBookingQuotationsSignals,
   saveQuotationToFirestore,
   deleteQuotationFromFirestore,
   deleteQuotationDocOnlyIfAuthenticated,
+  deleteMatchingQuotationsInFirestoreIfAuthenticated,
   clearAllQuotationsFromFirestore,
   restoreDemoQuotationsToFirestore,
   autoSyncLocalStorageToFirestore,
@@ -760,12 +762,25 @@ function AppContent() {
       }
     );
 
+    const unsubscribeBookingSignals = subscribeToBookingQuotationsSignals(
+      (signals) => {
+        if (isCancelled || signals.length === 0) return;
+        handleBatchQuotationDeleteNotificationsRef.current(signals, {
+          silentIfNothingRemoved: true,
+        });
+      },
+      (error) => {
+        console.warn('bookingQuotations real-time listener notice:', error.message);
+      }
+    );
+
     return () => {
       isCancelled = true;
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibilityTombstoneSync);
       }
       unsubscribe();
+      unsubscribeBookingSignals();
     };
   }, [
     loading,
@@ -1050,8 +1065,8 @@ function AppContent() {
     const totalLocalRemoved =
       removedStateCount + allMatchedQuotes.length + allRemovedLocalQuotes.length + allRemovedLocalRecords.length;
 
-    // Quietly clean matching cloud docs if already signed in (zero extra reads)
-    if (user && allMatchedQuotes.length > 0) {
+    // Quietly clean matching cloud docs across both quotations & bookingQuotations if signed in
+    if (user) {
       const seenDocIds = new Set<string>();
       for (const q of allMatchedQuotes) {
         if (!q?.id || seenDocIds.has(q.id)) continue;
@@ -1062,6 +1077,20 @@ function AppContent() {
           q.confirmationNumber,
           q.bookingCode
         );
+      }
+      for (const rec of allRemovedLocalRecords) {
+        const recQId = rec.quotationId || '';
+        if (recQId && seenDocIds.has(recQId)) continue;
+        if (recQId) seenDocIds.add(recQId);
+        void deleteQuotationDocOnlyIfAuthenticated(
+          recQId,
+          rec.bookingId,
+          rec.confirmationNumber,
+          rec.bookingCode
+        );
+      }
+      for (const n of activeNotifications) {
+        void deleteMatchingQuotationsInFirestoreIfAuthenticated(n);
       }
     }
 
@@ -1258,6 +1287,8 @@ function AppContent() {
         k.includes('deleted_booking') ||
         k.includes('cancelled_booking') ||
         k.includes('canceled_booking') ||
+        ((k.includes('cancelled') || k.includes('canceled')) &&
+          (k.includes('kx') || k.includes('booking') || k.includes('quotation'))) ||
         k.includes('tombstone') ||
         k.includes('booking_prefill') ||
         k.includes('customer_prefill') ||

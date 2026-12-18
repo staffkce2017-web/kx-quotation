@@ -3,6 +3,8 @@ import { Quotation } from '../types';
 export const QUOTATION_DRIVE_WEBAPP_URL =
   'https://script.google.com/macros/s/AKfycbx8_soUZHwgNQc_MrAe9E-PS2ESwLBbUJO64-I7ljlzLuWd6C4iDFd9zcBi7uKwrDII/exec';
 
+export const QUOTATION_DRIVE_FOLDER_ID = '1w66SCEPbcqqKXq2fI9mRx-vwk0J2ZhuG';
+
 export interface UploadQuotationPdfPayload {
   fileName: string;
   mimeType?: 'application/pdf' | string;
@@ -10,6 +12,7 @@ export interface UploadQuotationPdfPayload {
   bookingCode?: string;
   quotationNumber: string;
   fileId?: string;
+  folderId?: string;
 }
 
 export interface DriveQuotationUploadResult {
@@ -208,9 +211,12 @@ async function isExpressUploadProxyAvailable(): Promise<boolean> {
   }
 }
 
+const inFlightDriveUploads = new Map<string, Promise<DriveQuotationUploadResult>>();
+
 /**
  * Sends a Quotation PDF (as raw Base64) to the Google Apps Script Web App URL
  * to store/overwrite in the Quotations Google Drive folder and returns { success, fileId, fileName, url }.
+ * Deduplicates concurrent identical in-flight uploads without ever blocking subsequent saves/exports.
  */
 export async function uploadQuotationPdfToDrive(
   params: UploadQuotationPdfPayload
@@ -227,72 +233,86 @@ export async function uploadQuotationPdfToDrive(
     base64Data: cleanBase64,
     bookingCode: (params.bookingCode || '').trim(),
     quotationNumber: (params.quotationNumber || '').trim(),
+    folderId: (params.folderId || QUOTATION_DRIVE_FOLDER_ID).trim(),
     ...(params.fileId?.trim() ? { fileId: params.fileId.trim() } : {}),
   };
 
-  // 1. Only use same-origin Express proxy (/api/upload-quotation-pdf) when verified running,
-  // avoiding unnecessary Fast Origin Transfer on static Vercel deployments.
-  if (await isExpressUploadProxyAvailable()) {
+  const lockKey = `${requestBody.fileName}|${requestBody.quotationNumber}|${requestBody.bookingCode}`;
+  const existingInFlight = inFlightDriveUploads.get(lockKey);
+  if (existingInFlight) {
+    return existingInFlight;
+  }
+
+  const runUpload = (async (): Promise<DriveQuotationUploadResult> => {
+    // 1. Only use same-origin Express proxy (/api/upload-quotation-pdf) when verified running,
+    // avoiding unnecessary Fast Origin Transfer on static Vercel deployments.
+    if (await isExpressUploadProxyAvailable()) {
+      try {
+        const proxyResp = await fetch('/api/upload-quotation-pdf', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(requestBody),
+        });
+        const contentType = (proxyResp.headers.get('content-type') || '').toLowerCase();
+        if (proxyResp.ok && contentType.includes('application/json')) {
+          const proxyJson = await proxyResp.json();
+          const normalized = normalizeUploadResponse(proxyJson, requestBody.fileName);
+          if (normalized.success) {
+            return normalized;
+          }
+        }
+      } catch {
+        // Fall back to direct browser POST to Google Apps Script
+      }
+    }
+
+    // 2. Direct browser POST to Google Apps Script Web App URL using CORS-simple text/plain header
+    // (Apps Script parses e.postData.contents identically as JSON without triggering preflight rejection).
     try {
-      const proxyResp = await fetch('/api/upload-quotation-pdf', {
+      const resp = await fetch(QUOTATION_DRIVE_WEBAPP_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(requestBody),
+        redirect: 'follow',
+        cache: 'no-store',
       });
-      const contentType = (proxyResp.headers.get('content-type') || '').toLowerCase();
-      if (proxyResp.ok && contentType.includes('application/json')) {
-        const proxyJson = await proxyResp.json();
-        const normalized = normalizeUploadResponse(proxyJson, requestBody.fileName);
-        if (normalized.success) {
-          return normalized;
+
+      const text = await resp.text();
+      let parsed: any = null;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        // Try extracting JSON object if Apps Script wrapped output
+        const match = text.match(/\{[\s\S]*\}/);
+        if (match) {
+          try {
+            parsed = JSON.parse(match[0]);
+          } catch {
+            parsed = null;
+          }
         }
       }
-    } catch {
-      // Fall back to direct browser POST to Google Apps Script
-    }
-  }
 
-  // 2. Direct browser POST to Google Apps Script Web App URL using CORS-simple text/plain header
-  // (Apps Script parses e.postData.contents identically as JSON without triggering preflight rejection).
-  try {
-    const resp = await fetch(QUOTATION_DRIVE_WEBAPP_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(requestBody),
-      redirect: 'follow',
-      cache: 'no-store',
-    });
-
-    const text = await resp.text();
-    let parsed: any = null;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      // Try extracting JSON object if Apps Script wrapped output
-      const match = text.match(/\{[\s\S]*\}/);
-      if (match) {
-        try {
-          parsed = JSON.parse(match[0]);
-        } catch {
-          parsed = null;
-        }
+      if (parsed) {
+        return normalizeUploadResponse(parsed, requestBody.fileName);
       }
-    }
 
-    if (parsed) {
-      return normalizeUploadResponse(parsed, requestBody.fileName);
+      return {
+        success: false,
+        error: resp.ok
+          ? 'Unexpected non-JSON response from Google Apps Script'
+          : `Google Apps Script HTTP ${resp.status}`,
+      };
+    } catch (err) {
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : 'Failed to upload quotation PDF to Google Drive',
+      };
     }
+  })().finally(() => {
+    inFlightDriveUploads.delete(lockKey);
+  });
 
-    return {
-      success: false,
-      error: resp.ok
-        ? 'Unexpected non-JSON response from Google Apps Script'
-        : `Google Apps Script HTTP ${resp.status}`,
-    };
-  } catch (err) {
-    return {
-      success: false,
-      error: err instanceof Error ? err.message : 'Failed to upload quotation PDF to Google Drive',
-    };
-  }
+  inFlightDriveUploads.set(lockKey, runUpload);
+  return runUpload;
 }

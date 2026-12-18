@@ -542,9 +542,16 @@ export async function reconcileDeletedQuotationsOnServerApi(
   if (pending.length === 0) return;
   invalidateServerLookupCaches();
   try {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    try {
+      const idToken = auth.currentUser ? await auth.currentUser.getIdToken() : '';
+      if (idToken) headers.Authorization = `Bearer ${idToken}`;
+    } catch {
+      // ignore token error
+    }
     await fetch('/api/booking-quotations/reconcile', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({ criteriaList: pending }),
     });
   } catch {
@@ -651,6 +658,90 @@ export function subscribeToQuotations(
   );
 
   return unsubscribe;
+}
+
+/**
+ * Real-time listener on `bookingQuotations` collection so external cancellation markers
+ * or document deletions from line-oa-kx trigger immediate quotation removal & number release.
+ */
+export function subscribeToBookingQuotationsSignals(
+  onSignals: (notifications: QuotationDeleteNotification[]) => void,
+  onError?: (error: Error) => void
+): Unsubscribe {
+  if (!auth.currentUser) {
+    return () => {};
+  }
+
+  let hasInitialSnapshot = false;
+  const colRef = collection(db, BOOKING_QUOTATIONS_COLLECTION);
+
+  return onSnapshot(
+    colRef,
+    (snapshot) => {
+      const signals: QuotationDeleteNotification[] = [];
+      snapshot.docChanges().forEach((change) => {
+        const docId = change.doc.id;
+        const data = change.doc.data() as Record<string, any> | undefined;
+        if (!data) return;
+
+        if (change.type === 'added' || change.type === 'modified') {
+          if (hasExplicitCancelledBookingMarker(data)) {
+            const parsed = parseQuotationDeleteNotification(data);
+            signals.push(
+              parsed || {
+                quotationId: typeof data.quotationId === 'string' ? data.quotationId : undefined,
+                bookingId: typeof data.bookingId === 'string' ? data.bookingId : docId,
+                bookingCode: typeof data.bookingCode === 'string' ? data.bookingCode : undefined,
+                confirmationNumber:
+                  typeof data.confirmationNumber === 'string' ? data.confirmationNumber : undefined,
+                quotationNumber: isRealQuotationNumberToken(data.quotationNumber || data.quoteNumber)
+                  ? String(data.quotationNumber || data.quoteNumber).trim()
+                  : undefined,
+                customerName: typeof data.customerName === 'string' ? data.customerName : undefined,
+                jobTitle: typeof data.jobTitle === 'string' ? data.jobTitle : undefined,
+                reason: 'booking_cancelled',
+              }
+            );
+          }
+        } else if (change.type === 'removed' && hasInitialSnapshot) {
+          if (cleanedBookingDocIds.has(docId)) {
+            return;
+          }
+          const qId = typeof data.quotationId === 'string' ? data.quotationId.trim() : undefined;
+          const bId = typeof data.bookingId === 'string' ? data.bookingId.trim() : docId;
+          const bCode = typeof data.bookingCode === 'string' ? data.bookingCode.trim() : undefined;
+          const cNo =
+            typeof data.confirmationNumber === 'string' ? data.confirmationNumber.trim() : undefined;
+          const qNo = isRealQuotationNumberToken(data.quotationNumber || data.quoteNumber)
+            ? String(data.quotationNumber || data.quoteNumber).trim()
+            : undefined;
+          if (qId || bId || bCode || cNo || qNo) {
+            signals.push({
+              quotationId: qId,
+              bookingId: bId,
+              bookingCode: bCode,
+              confirmationNumber: cNo,
+              quotationNumber: qNo,
+              customerName: typeof data.customerName === 'string' ? data.customerName : undefined,
+              jobTitle: typeof data.jobTitle === 'string' ? data.jobTitle : undefined,
+              reason: 'booking_cancelled',
+            });
+          }
+        }
+      });
+
+      hasInitialSnapshot = true;
+      if (signals.length > 0) {
+        onSignals(signals);
+      }
+    },
+    (error) => {
+      console.warn('Firestore bookingQuotations listener notice:', error?.message || error);
+      if (onError) {
+        onError(error instanceof Error ? error : new Error(String(error)));
+      }
+    }
+  );
 }
 
 /**
@@ -901,6 +992,7 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
   }
 
   const safeQuotationDocId = sanitizeDocId(quotation.id);
+  cleanedCloudDocIds.delete(safeQuotationDocId);
   try {
     await setDoc(doc(db, QUOTATIONS_COLLECTION, safeQuotationDocId), firestorePayload, {
       merge: true,
@@ -927,6 +1019,7 @@ export async function saveQuotationToFirestore(quotation: Quotation): Promise<vo
     );
 
     for (const keyId of keysToWrite) {
+      cleanedBookingDocIds.delete(keyId);
       try {
         await setDoc(doc(db, BOOKING_QUOTATIONS_COLLECTION, keyId), sanitizedRecord, {
           merge: true,
@@ -1936,7 +2029,16 @@ export async function deleteQuotationFromFirestore(
     if (bookingCode) qs.set('bookingCode', bookingCode);
     if (confirmationNumber) qs.set('confirmationNumber', confirmationNumber);
     if (quotationNumber) qs.set('quotationNumber', quotationNumber);
-    fetch(`/api/booking-quotations?${qs.toString()}`, { method: 'DELETE' }).catch(() => {});
+    const headers: Record<string, string> = {};
+    if (auth.currentUser) {
+      try {
+        const idToken = await auth.currentUser.getIdToken();
+        if (idToken) headers.Authorization = `Bearer ${idToken}`;
+      } catch {
+        // ignore token error
+      }
+    }
+    fetch(`/api/booking-quotations?${qs.toString()}`, { method: 'DELETE', headers }).catch(() => {});
   }
 
   if (!auth.currentUser) {
@@ -1952,15 +2054,8 @@ export async function deleteQuotationFromFirestore(
     handleFirestoreError(error, OperationType.DELETE, `${QUOTATIONS_COLLECTION}/${safeId}`);
   }
 
-  const keysToClean = Array.from(
-    new Set(
-      [bookingId, bookingCode, confirmationNumber]
-        .filter((v): v is string => Boolean(v && v.trim()))
-        .map((v) => sanitizeDocId(v))
-    )
-  );
-
-  for (const keyId of keysToClean) {
+  const expandedBookingKeys = expandBookingDocKeysForCleanup(bookingId, bookingCode, confirmationNumber);
+  for (const keyId of expandedBookingKeys) {
     try {
       const bookingRef = doc(db, BOOKING_QUOTATIONS_COLLECTION, keyId);
       const snap = await getDoc(bookingRef);
@@ -1968,6 +2063,7 @@ export async function deleteQuotationFromFirestore(
         const data = snap.data() as Record<string, any> | undefined;
         const docQId = typeof data?.quotationId === 'string' ? data.quotationId.trim().toLowerCase() : '';
         if (!docQId || docQId === id.trim().toLowerCase()) {
+          cleanedBookingDocIds.add(keyId);
           await deleteDoc(bookingRef);
         }
       }
@@ -1978,7 +2074,39 @@ export async function deleteQuotationFromFirestore(
 }
 
 const cleanedCloudDocIds = new Set<string>();
+const cleanedBookingDocIds = new Set<string>();
 const cleaningCloudDocInFlight = new Map<string, Promise<void>>();
+const cleanupCriteriaInFlight = new Map<string, Promise<void>>();
+const cleanedCriteriaRecent = new Map<string, number>();
+
+function expandBookingDocKeysForCleanup(
+  bookingId?: string,
+  bookingCode?: string,
+  confirmationNumber?: string
+): string[] {
+  const rawKeys = [bookingId, bookingCode, confirmationNumber]
+    .filter((v): v is string => Boolean(v && v.trim()))
+    .flatMap((v) => {
+      const trimmed = v.trim();
+      const out = [trimmed];
+      let cur = trimmed;
+      for (let i = 0; i < 3; i++) {
+        const next = cur
+          .replace(/^(confirmation|confirm|booking|book|reservation|res|cf|bk|ref|kx)[-_:\/.\s]+/i, '')
+          .trim();
+        if (!next || next === cur) break;
+        const alnum = next.replace(/[^a-z0-9]/gi, '');
+        if (alnum.length >= 3 && /\d/.test(next)) {
+          out.push(next);
+          cur = next;
+        } else {
+          break;
+        }
+      }
+      return out;
+    });
+  return Array.from(new Set(rawKeys.map((v) => sanitizeDocId(v)))).slice(0, 10);
+}
 
 /**
  * Lightweight Firestore document cleanup when a signed-in session receives a local-first
@@ -1991,11 +2119,17 @@ export async function deleteQuotationDocOnlyIfAuthenticated(
   confirmationNumber?: string,
   bookingCode?: string
 ): Promise<void> {
-  if (!auth.currentUser || !id || id.startsWith('url-') || id.startsWith('rec-')) {
+  if (!auth.currentUser) {
     return;
   }
-  const safeId = sanitizeDocId(id);
-  if (cleanedCloudDocIds.has(safeId)) {
+  const hasRealId = Boolean(id && !id.startsWith('url-') && !id.startsWith('rec-'));
+  const keysToClean = expandBookingDocKeysForCleanup(bookingId, bookingCode, confirmationNumber);
+  if (!hasRealId && keysToClean.length === 0) {
+    return;
+  }
+
+  const safeId = hasRealId ? sanitizeDocId(id) : `booking:${keysToClean.join(',')}`;
+  if (hasRealId && cleanedCloudDocIds.has(safeId) && keysToClean.every((k) => cleanedBookingDocIds.has(k))) {
     return;
   }
   const existingPromise = cleaningCloudDocInFlight.get(safeId);
@@ -2004,25 +2138,21 @@ export async function deleteQuotationDocOnlyIfAuthenticated(
   }
 
   const work = (async () => {
-    try {
-      await deleteDoc(doc(db, QUOTATIONS_COLLECTION, safeId));
+    if (hasRealId && !cleanedCloudDocIds.has(safeId)) {
       cleanedCloudDocIds.add(safeId);
-    } catch {
-      // non-blocking local-first cleanup
+      try {
+        await deleteDoc(doc(db, QUOTATIONS_COLLECTION, safeId));
+      } catch {
+        cleanedCloudDocIds.delete(safeId);
+      }
     }
-    const rawKeys = [bookingId, bookingCode, confirmationNumber]
-      .filter((v): v is string => Boolean(v && v.trim()))
-      .flatMap((v) => {
-        const trimmed = v.trim();
-        const strippedPrefix = trimmed.replace(/^(confirmation|confirm|booking|book|reservation|res|cf|bk|ref)-+/i, '');
-        return strippedPrefix && strippedPrefix !== trimmed ? [trimmed, strippedPrefix] : [trimmed];
-      });
-    const keysToClean = Array.from(new Set(rawKeys.map((v) => sanitizeDocId(v)))).slice(0, 8);
     for (const keyId of keysToClean) {
+      if (cleanedBookingDocIds.has(keyId)) continue;
+      cleanedBookingDocIds.add(keyId);
       try {
         await deleteDoc(doc(db, BOOKING_QUOTATIONS_COLLECTION, keyId));
       } catch {
-        // non-blocking
+        cleanedBookingDocIds.delete(keyId);
       }
     }
   })().finally(() => {
@@ -2030,6 +2160,108 @@ export async function deleteQuotationDocOnlyIfAuthenticated(
   });
 
   cleaningCloudDocInFlight.set(safeId, work);
+  return work;
+}
+
+/**
+ * Resolves and deletes any matching quotation/booking docs directly from Cloud Firestore
+ * when a cancellation signal arrives without already knowing the Firestore doc IDs locally.
+ * Deduplicated per criteria signature to prevent redundant queries/writes.
+ */
+export async function deleteMatchingQuotationsInFirestoreIfAuthenticated(
+  criteria: QuotationDeleteNotification
+): Promise<void> {
+  if (!auth.currentUser) return;
+
+  const sig = [
+    (criteria.quotationId || '').trim().toLowerCase(),
+    (criteria.bookingId || '').trim().toLowerCase(),
+    (criteria.bookingCode || '').trim().toLowerCase(),
+    (criteria.confirmationNumber || '').trim().toLowerCase(),
+    (criteria.quotationNumber || '').trim().toLowerCase(),
+  ].join('|');
+  if (!sig || sig === '||||') return;
+
+  const now = Date.now();
+  const prevTs = cleanedCriteriaRecent.get(sig);
+  if (prevTs && now - prevTs < 15_000) return;
+
+  const existing = cleanupCriteriaInFlight.get(sig);
+  if (existing) return existing;
+
+  const work = (async () => {
+    cleanedCriteriaRecent.set(sig, now);
+    await deleteQuotationDocOnlyIfAuthenticated(
+      criteria.quotationId || '',
+      criteria.bookingId,
+      criteria.confirmationNumber,
+      criteria.bookingCode
+    );
+
+    try {
+      const [quotesSnap, bookingSnap] = await Promise.all([
+        runWithFirestoreTimeout(getDocs(query(collection(db, QUOTATIONS_COLLECTION), limit(100))), 2500),
+        runWithFirestoreTimeout(
+          getDocs(query(collection(db, BOOKING_QUOTATIONS_COLLECTION), limit(100))),
+          2500
+        ),
+      ]);
+
+      const deletePromises: Promise<void>[] = [];
+      if (quotesSnap) {
+        quotesSnap.forEach((d) => {
+          const data = d.data() as Record<string, any> | undefined;
+          if (!data) return;
+          if (doesRecordOrQuotationMatchDeleteCriteria({ ...data, id: data.id || d.id }, criteria)) {
+            cleanedCloudDocIds.add(d.id);
+            deletePromises.push(
+              deleteDoc(doc(db, QUOTATIONS_COLLECTION, d.id)).catch(() => {
+                cleanedCloudDocIds.delete(d.id);
+              })
+            );
+          }
+        });
+      }
+      if (bookingSnap) {
+        bookingSnap.forEach((d) => {
+          const data = d.data() as Record<string, any> | undefined;
+          if (!data) return;
+          const probed =
+            !data.bookingId && !data.bookingCode && !data.confirmationNumber
+              ? { ...data, bookingId: d.id }
+              : data;
+          if (doesRecordOrQuotationMatchDeleteCriteria(probed, criteria)) {
+            cleanedBookingDocIds.add(d.id);
+            deletePromises.push(
+              deleteDoc(doc(db, BOOKING_QUOTATIONS_COLLECTION, d.id)).catch(() => {
+                cleanedBookingDocIds.delete(d.id);
+              })
+            );
+            if (typeof data.quotationId === 'string' && data.quotationId.trim()) {
+              const qDocId = sanitizeDocId(data.quotationId);
+              if (!cleanedCloudDocIds.has(qDocId)) {
+                cleanedCloudDocIds.add(qDocId);
+                deletePromises.push(
+                  deleteDoc(doc(db, QUOTATIONS_COLLECTION, qDocId)).catch(() => {
+                    cleanedCloudDocIds.delete(qDocId);
+                  })
+                );
+              }
+            }
+          }
+        });
+      }
+      if (deletePromises.length > 0) {
+        await Promise.all(deletePromises);
+      }
+    } catch {
+      // non-blocking cleanup
+    }
+  })().finally(() => {
+    cleanupCriteriaInFlight.delete(sig);
+  });
+
+  cleanupCriteriaInFlight.set(sig, work);
   return work;
 }
 

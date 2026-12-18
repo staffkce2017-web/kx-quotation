@@ -226,6 +226,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
 
   // Handle Direct PDF File Generation, Drive Upload & Download
   const handleDownloadPDF = async () => {
+    if (isGeneratingPdf) return;
     setIsGeneratingPdf(true);
     setPdfError('');
     setPdfProgress('');
@@ -241,16 +242,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
         onProgress: setPdfProgress,
       });
 
-      const updatedMs = docQuotation.updatedAt ? Date.parse(docQuotation.updatedAt) : 0;
-      const fileUpdatedMs = docQuotation.fileUpdatedAt ? Date.parse(docQuotation.fileUpdatedAt) : 0;
-      const isDriveStaleOrRenamed =
-        !drivePdfUrl ||
-        docQuotation.fileName !== fileName ||
-        (Number.isFinite(updatedMs) &&
-          Number.isFinite(fileUpdatedMs) &&
-          updatedMs - fileUpdatedMs > 5000);
-
-      if (base64Data && pdfSelection === 'both' && isDriveStaleOrRenamed) {
+      if (base64Data && pdfSelection === 'both') {
         setPdfProgress('กำลังอัปโหลดไฟล์ PDF ไปยัง Google Drive...');
         const uploadRes = await uploadQuotationPdfToDrive({
           fileName,
